@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Real-Time Schwarzschild Black Hole — Gravitational Lensing</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: #e6ecf5;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    #hud {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: rgba(8, 10, 16, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      pointer-events: none;
+      line-height: 1.45;
+      font-size: 12px;
+      letter-spacing: 0.02em;
+    }
+
+    #hud .title {
+      font-weight: 600;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #f6c88a;
+      margin-bottom: 3px;
+    }
+
+    #hud .stats {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: rgba(230, 236, 245, 0.85);
+    }
+
+    #hud .hint {
+      margin-top: 3px;
+      font-size: 11px;
+      color: rgba(230, 236, 245, 0.55);
+    }
+
+    .lil-gui.root {
+      --background-color: rgba(10, 12, 18, 0.82);
+      --title-background-color: rgba(18, 22, 32, 0.92);
+      --widget-color: rgba(255, 255, 255, 0.1);
+      --focus-color: rgba(255, 255, 255, 0.18);
+      --hover-color: rgba(255, 255, 255, 0.16);
+      --number-color: #f6c88a;
+      --string-color: #9ecbff;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+      "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <div class="title">Schwarzschild Black Hole</div>
+    <div class="stats" id="stats">FPS: -- | Steps: 160 | DPR: 1.00</div>
+    <div class="hint">Drag to orbit · Scroll / pinch to zoom</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import GUI from 'lil-gui';
+
+    // =========================================================================
+    // 1. VERTEX & FRAGMENT SHADERS
+    // =========================================================================
+
+    const vertexShader = /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `;
+
+    const fragmentShader = /* glsl */ `
+      precision highp float;
+
+      varying vec2 vUv;
+
+      // Simulation & rendering uniforms
+      uniform float uTime;
+      uniform float uAspect;
+      uniform vec3  uCamPos;
+      uniform float uMass;            // Controls Schwarzschild radius r_s
+      uniform float uLensing;         // Scales gravitational deflection strength
+      uniform float uDiskInner;       // Accretion disk inner radius (world units)
+      uniform float uDiskOuter;       // Accretion disk outer radius (world units)
+      uniform float uDiskTilt;        // Accretion disk tilt around Z axis (radians)
+      uniform float uDiskBrightness;  // Emission multiplier
+      uniform float uDoppler;         // 1.0 = relativistic Doppler beaming on, 0.0 = off
+      uniform int   uRaySteps;        // Adaptive ray-march step budget (<= MAX_STEPS)
+
+      const float PI = 3.14159265359;
+      const int MAX_STEPS = 200;
+
+      // -----------------------------------------------------------------------
+      // Hash & Value/FBM Noise Utilities (3D & 2D, branch-free, no texture I/O)
+      // -----------------------------------------------------------------------
+      float hash12(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      vec3 hash33(vec3 p3) {
+        p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
+        p3 += dot(p3, p3.yxz + 33.33);
+        return fract((p3.xxy + p3.yxx) * p3.zyx);
+      }
+
+      float hash13(vec3 p3) {
+        p3 = fract(p3 * 0.1031);
+        p3 += dot(p3, p3.zyx + 31.32);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float valueNoise2D(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = hash12(i + vec2(0.0, 0.0));
+        float b = hash12(i + vec2(1.0, 0.0));
+        float c = hash12(i + vec2(0.0, 1.0));
+        float d = hash12(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }
+
+      float valueNoise3D(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        vec3 u = f * f * (3.0 - 2.0 * f);
+
+        float n000 = hash13(i + vec3(0.0, 0.0, 0.0));
+        float n100 = hash13(i + vec3(1.0, 0.0, 0.0));
+        float n010 = hash13(i + vec3(0.0, 1.0, 0.0));
+        float n110 = hash13(i + vec3(1.0, 1.0, 0.0));
+        float n001 = hash13(i + vec3(0.0, 0.0, 1.0));
+        float n101 = hash13(i + vec3(1.0, 0.0, 1.0));
+        float n011 = hash13(i + vec3(0.0, 1.0, 1.0));
+        float n111 = hash13(i + vec3(1.0, 1.0, 1.0));
+
+        float nx00 = mix(n000, n100, u.x);
+        float nx10 = mix(n010, n110, u.x);
+        float nx01 = mix(n001, n101, u.x);
+        float nx11 = mix(n011, n111, u.x);
+        float nxy0 = mix(nx00, nx10, u.y);
+        float nxy1 = mix(nx01, nx11, u.y);
+        return mix(nxy0, nxy1, u.z);
+      }
+
+      // 4-octave fractal Brownian motion with domain rotation to prevent grid alignment
+      float fbm2D(vec2 p) {
+        float sum = 0.0;
+        float amp = 0.52;
+        mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+        for (int i = 0; i < 4; i++) {
+          sum += amp * valueNoise2D(p);
+          p = rot * p * 2.06 + vec2(17.3, 9.2);
+          amp *= 0.5;
+        }
+        return sum;
+      }
+
+      float fbm3D(vec3 p) {
+        float sum = 0.0;
+        float amp = 0.5;
+        for (int i = 0; i < 3; i++) {
+          sum += amp * valueNoise3D(p);
+          p = p * 2.04 + vec3(11.7, 5.3, 19.1);
+          amp *= 0.5;
+        }
+        return sum;
+      }
+
+      // -----------------------------------------------------------------------
+      // Blackbody Radiation Color (Kelvin -> Linear HDR-friendly RGB)
+      // Maps cool deep red (~1200K) -> orange -> yellow -> white -> hot blue-white (~16000K)
+      // -----------------------------------------------------------------------
+      vec3 blackbodyColor(float kelvin) {
+        float t = clamp(kelvin, 900.0, 18000.0) * 0.01;
+        vec3 c;
+
+        // Red channel
+        if (t <= 66.0) {
+          c.r = 1.0;
+        } else {
+          float r = 329.698727446 * pow(max(t - 60.0, 1e-4), -0.1332047592);
+          c.r = clamp(r / 255.0, 0.0, 1.0);
+        }
+
+        // Green channel
+        if (t <= 66.0) {
+          float g = 99.4708025861 * log(max(t, 1.0)) - 161.1195681661;
+          c.g = clamp(g / 255.0, 0.0, 1.0);
+        } else {
+          float g = 288.1221695283 * pow(max(t - 60.0, 1e-4), -0.0755148492);
+          c.g = clamp(g / 255.0, 0.0, 1.0);
+        }
+
+        // Blue channel
+        if (t >= 66.0) {
+          c.b = 1.0;
+        } else if (t <= 19.0) {
+          c.b = 0.0;
+        } else {
+          float b = 138.5177312231 * log(max(t - 10.0, 1.0)) - 305.0447927307;
+          c.b = clamp(b / 255.0, 0.0, 1.0);
+        }
+
+        // Deep ember falloff below ~2400K so outer disk cools to rich crimson
+        float coolFactor = smoothstep(850.0, 2600.0, kelvin);
+        c.g *= mix(0.28, 1.0, coolFactor);
+        c.r *= mix(0.42, 1.0, smoothstep(800.0, 1900.0, kelvin));
+
+        // Convert sRGB approximation to linear space for physically consistent bloom/tonemapping
+        return pow(max(c, vec3(0.0)), vec3(2.2));
+      }
+
+      // -----------------------------------------------------------------------
+      // Coordinate Transform: World Space -> Tilted Accretion Disk Local Space
+      // In disk-local space, the equatorial disk plane is strictly y == 0.
+      // -----------------------------------------------------------------------
+      vec3 worldToDisk(vec3 p, float cosT, float sinT) {
+        return vec3(
+          p.x * cosT + p.y * sinT,
+         -p.x * sinT + p.y * cosT,
+          p.z
+        );
+      }
+
+      // -----------------------------------------------------------------------
+      // Approximate Geodesic Acceleration (1 / r^2 Radial Deflection)
+      // For a unit-speed ray with renormalized direction:
+      //   d(dir)/ds = -k / r^2 * r_hat_perp
+      // Exact analytical integration of this rule yields:
+      //   r_photon = k,   b_critical = e * k
+      // Choosing k = 1.25 * r_s * uLensing places the photon sphere cleanly
+      // outside the event horizon r_s while keeping per-step arithmetic tiny.
+      // -----------------------------------------------------------------------
+      vec3 gravitationalAccel(vec3 pos, float rs, float lensing) {
+        float r2 = dot(pos, pos);
+        float invR = inversesqrt(max(r2, 1e-4));
+        float k = 1.25 * rs * lensing;
+        return -k * pos * (invR * invR * invR);
+      }
+
+      // -----------------------------------------------------------------------
+      // Procedural Cubemap Starfield + Galactic Band (Seamless 360-deg Lensing)
+      // Uses equiangular cube-face projection so stars near behind the black
+      // hole stretch cleanly into crisp Einstein rings without pole pinching.
+      // -----------------------------------------------------------------------
+      vec3 evalStarLayer(vec2 eqUv, float faceId, float gridScale, float density, float sizeScale) {
+        vec2 g = eqUv * gridScale;
+        vec2 cell = floor(g);
+        vec2 f = fract(g);
+
+        vec3 rnd = hash33(vec3(cell, faceId * 19.37 + gridScale));
+        if (rnd.x > density) return vec3(0.0);
+
+        // Keep star centers away from cell edges so no 3x3 neighbor lookup is required
+        vec2 center = 0.18 + 0.64 * rnd.yz;
+        vec2 delta = f - center;
+        float dist2 = dot(delta, delta);
+
+        // Power-law stellar magnitude distribution
+        float mag = pow(hash13(vec3(cell, faceId * 7.13 + 3.0)), 4.5);
+        float radius = mix(0.018, 0.068, mag) * sizeScale;
+        float core = exp(-dist2 / max(radius * radius, 1e-5));
+
+        // Stellar spectral class temperature: M (3200K) to O/B (14000K)
+        float temp = mix(3400.0, 13500.0, hash13(vec3(cell + 13.1, faceId * 5.7)));
+        vec3 col = blackbodyColor(temp);
+
+        return col * core * mix(0.35, 3.8, mag);
+      }
+
+      vec3 sampleStarfield(vec3 dir) {
+        vec3 d = normalize(dir);
+        vec3 ad = abs(d);
+
+        // Determine dominant cube face and equiangular coordinates in [-1, 1]
+        float faceId;
+        vec2 uv;
+        if (ad.x >= ad.y && ad.x >= ad.z) {
+          faceId = d.x > 0.0 ? 0.0 : 1.0;
+          uv = vec2(d.z / ad.x, d.y / ad.x);
+        } else if (ad.y >= ad.x && ad.y >= ad.z) {
+          faceId = d.y > 0.0 ? 2.0 : 3.0;
+          uv = vec2(d.x / ad.y, d.z / ad.y);
+        } else {
+          faceId = d.z > 0.0 ? 4.0 : 5.0;
+          uv = vec2(d.x / ad.z, d.y / ad.z);
+        }
+
+        // Equiangular warp equalizes solid angle per grid cell across cube faces
+        vec2 eqUv = atan(uv) * (4.0 / PI);
+
+        // Three multi-scale star layers
+        vec3 stars = vec3(0.0);
+        stars += evalStarLayer(eqUv, faceId, 26.0, 0.16, 1.05);
+        stars += evalStarLayer(eqUv, faceId, 62.0, 0.24, 0.85) * 0.75;
+        stars += evalStarLayer(eqUv, faceId, 135.0, 0.30, 0.65) * 0.38;
+
+        // Curated bright background beacon stars positioned to showcase Einstein arcs/rings
+        vec3 beacon1 = normalize(vec3(0.06, -0.05, -1.0));
+        float b1Dot = max(dot(d, beacon1), 0.0);
+        float b1Ang = acos(clamp(b1Dot, -1.0, 1.0));
+        stars += blackbodyColor(10500.0) * exp(-b1Ang * b1Ang * 22000.0) * 3.2;
+
+        vec3 beacon2 = normalize(vec3(-0.34, 0.18, -0.92));
+        float b2Ang = acos(clamp(dot(d, beacon2), -1.0, 1.0));
+        stars += blackbodyColor(4600.0) * exp(-b2Ang * b2Ang * 18000.0) * 2.4;
+
+        // Subtle tilted galactic plane & dark dust lanes (warps visibly around the hole)
+        vec3 galNormal = normalize(vec3(0.32, 0.86, -0.39));
+        float galLat = dot(d, galNormal);
+        float band = exp(-galLat * galLat * 14.0);
+        float nebula = fbm3D(d * 3.8 + vec3(1.2, -0.7, 2.5));
+        float dustRift = smoothstep(0.38, 0.68, fbm3D(d * 7.5 + vec3(4.1, 2.3, -1.7)));
+
+        vec3 galCol = mix(vec3(0.012, 0.020, 0.045), vec3(0.055, 0.042, 0.032), nebula);
+        galCol *= band * (0.35 + 0.65 * nebula) * (1.0 - 0.55 * dustRift);
+
+        // Deep cosmic background floor
+        vec3 bg = vec3(0.0015, 0.0022, 0.0042) + galCol + stars;
+        return bg;
+      }
+
+      // -----------------------------------------------------------------------
+      // Accretion Disk Shading (Flow-Blended Keplerian Shear + Relativistic Beaming)
+      // Evaluated at exact segment-plane intersection points so there is zero
+      // slicing/banding even at low adaptive step counts.
+      // -----------------------------------------------------------------------
+      vec4 evaluateAccretionDisk(
+        vec3 hitLocal,
+        vec3 rayDirLocal,
+        float rs,
+        float rIn,
+        float rOut
+      ) {
+        float r = length(hitLocal.xz);
+        if (r < rIn || r > rOut) return vec4(0.0);
+
+        float radialNorm = clamp((r - rIn) / max(rOut - rIn, 0.001), 0.0, 1.0);
+
+        // Soft inner plunge edge and wispy outer boundary
+        float innerEdge = smoothstep(0.0, 0.08, radialNorm);
+        float outerEdge = 1.0 - smoothstep(0.45, 1.0, radialNorm);
+        float radialEnvelope = innerEdge * outerEdge;
+
+        // Keplerian differential angular velocity: omega(r) ~ r^(-3/2)
+        float omega = 1.65 * pow(rIn / max(r, rIn), 1.35);
+
+        // Two-phase flow-map advection creates continuous infinite differential
+        // rotation without UV seams at +/-pi and without long-term twist windup.
+        float cycleSpeed = 0.14;
+        float phase0 = fract(uTime * cycleSpeed);
+        float phase1 = fract(uTime * cycleSpeed + 0.5);
+        float w0 = 1.0 - abs(2.0 * phase0 - 1.0);
+        float w1 = 1.0 - abs(2.0 * phase1 - 1.0);
+
+        float logSpiral = 2.85 * log(max(r, 0.05));
+
+        float a0 = (phase0 - 0.5) * omega * 4.2 + logSpiral;
+        float a1 = (phase1 - 0.5) * omega * 4.2 + logSpiral;
+
+        mat2 rot0 = mat2(cos(a0), -sin(a0), sin(a0), cos(a0));
+        mat2 rot1 = mat2(cos(a1), -sin(a1), sin(a1), cos(a1));
+
+        // Stretch radially slightly less than azimuthally to accentuate sheared filaments
+        vec2 p0 = rot0 * hitLocal.xz * 0.92;
+        vec2 p1 = rot1 * hitLocal.xz * 0.92;
+
+        float turb0 = fbm2D(p0 + vec2(0.0, 1.3));
+        float turb1 = fbm2D(p1 + vec2(3.7, -2.1));
+        float turb = turb0 * w0 + turb1 * w1;
+
+        // Fine sheared spiral streaks & concentric plasma rings
+        float fine0 = fbm2D(p0 * 2.4 - vec2(4.2, 1.8));
+        float fine1 = fbm2D(p1 * 2.4 - vec2(4.2, 1.8));
+        float fine = fine0 * w0 + fine1 * w1;
+
+        float rings = 0.65 + 0.35 * sin(r * 5.2 - uTime * 0.9 + turb * 5.0);
+        float filaments = smoothstep(0.22, 0.85, turb * 0.68 + fine * 0.42);
+        float plasmaDensity = radialEnvelope * (0.28 + 0.95 * filaments) * rings;
+
+        // Thin-disk thermal temperature profile T(r) ~ r^(-3/4)
+        // Hot incandescent white-yellow inner rim (~7800K) cooling to deep red (~1300K)
+        float tempNorm = pow(rIn / max(r, rIn), 0.78);
+        float restKelvin = mix(1250.0, 7600.0, tempNorm);
+        restKelvin *= mix(0.84, 1.18, fine);
+
+        // Relativistic Doppler beaming & frequency shift
+        // Gas orbits counter-clockwise when viewed from +Y, so the left side
+        // approaches the observer (brighter, bluer) and the right side recedes (dimmer, redder).
+        float dopplerFactor = 1.0;
+        if (uDoppler > 0.5) {
+          // Orbital velocity beta = v/c = sqrt(r_s / (2r)), clamped for numerical stability
+          float beta = clamp(sqrt(rs / max(2.0 * r, rs * 1.15)), 0.0, 0.56);
+          float gamma = inversesqrt(1.0 - beta * beta);
+
+          vec3 tangent = normalize(vec3(hitLocal.z, 0.0, -hitLocal.x));
+          // Physical photon travels opposite to our backward-traced ray direction
+          float cosTheta = dot(tangent, -normalize(rayDirLocal));
+
+          // Special-relativistic Doppler factor g = 1 / [gamma * (1 - beta * cosTheta)]
+          dopplerFactor = 1.0 / (gamma * (1.0 - beta * cosTheta));
+
+          // Mild gravitational redshift near the inner edge
+          float gravRedshift = sqrt(max(0.28, 1.0 - 0.85 * rs / max(r, rs * 1.05)));
+          dopplerFactor *= mix(1.0, gravRedshift, 0.35);
+        }
+
+        // Blackbody transformation under Doppler shift: T_obs = g * T_rest, I_obs ~ g^3.2 * I_rest
+        float obsKelvin = restKelvin * dopplerFactor;
+        vec3 baseColor = blackbodyColor(obsKelvin);
+
+        // Slight blue-white spectral boost on strongly approaching plasma
+        if (uDoppler > 0.5 && dopplerFactor > 1.05) {
+          float blueBoost = smoothstep(1.05, 1.55, dopplerFactor);
+          baseColor = mix(baseColor, baseColor * vec3(0.84, 0.94, 1.18), blueBoost * 0.55);
+        }
+
+        float beamingIntensity = pow(clamp(dopplerFactor, 0.35, 1.85), 3.2);
+
+        // Hotter inner emission peak + grazing path-length enhancement when viewed edge-on
+        float thermalRadiance = pow(tempNorm, 1.75) * 3.1 + 0.35;
+        float grazingBoost = clamp(0.32 / max(abs(rayDirLocal.y), 0.16), 0.75, 1.65);
+
+        vec3 emission = baseColor * plasmaDensity * thermalRadiance * beamingIntensity * uDiskBrightness * grazingBoost;
+        float opacity = clamp(plasmaDensity * 1.25 * grazingBoost, 0.0, 0.94);
+
+        return vec4(emission, opacity);
+      }
+
+      // -----------------------------------------------------------------------
+      // Main Fragment Shader — Fixed-Step Geodesic Ray Marcher (RK2 Midpoint)
+      // -----------------------------------------------------------------------
+      void main() {
+        // Construct pinhole camera basis pointing toward the black hole at origin
+        vec3 ro = uCamPos;
+        vec3 forward = normalize(-ro);
+        vec3 right = normalize(cross(forward, vec3(0.0, 1.0, 0.0)));
+        vec3 up = cross(right, forward);
+
+        vec2 ndc = vUv * 2.0 - 1.0;
+        ndc.x *= uAspect;
+        float fovScale = tan(radians(44.0) * 0.5);
+        vec3 rd = normalize(forward + (ndc.x * right + ndc.y * up) * fovScale);
+
+        // Physical scale parameters
+        float rs = max(uMass, 0.15);
+        float rIn = max(uDiskInner, rs * 1.55);
+        float rOut = max(uDiskOuter, rIn + 0.8);
+
+        // Precompute disk tilt trig once per fragment
+        float cosT = cos(uDiskTilt);
+        float sinT = sin(uDiskTilt);
+
+        // Fixed step size calibrated to camera distance, disk span, and adaptive step count
+        float camDist = length(ro);
+        float totalSpan = camDist + max(rOut, 9.0) * 1.45;
+        float dt = clamp(totalSpan / float(max(uRaySteps, 60)), 0.13, 0.36);
+
+        // Ray state
+        vec3 pos = ro;
+        vec3 dir = rd;
+        vec3 prevLocal = worldToDisk(pos, cosT, sinT);
+
+        vec3 accumColor = vec3(0.0);
+        float transmittance = 1.0;
+        float totalBend = 0.0;
+        bool hitHorizon = false;
+
+        float rPh = 1.25 * rs * uLensing;
+        float escapeR2 = (camDist + rOut + 12.0);
+        escapeR2 *= escapeR2;
+
+        // Fixed-step RK2 (midpoint) approximate geodesic integration
+        for (int i = 0; i < MAX_STEPS; i++) {
+          if (i >= uRaySteps) break;
+
+          // Midpoint RK2 step using 1/r^2 gravitational deflection
+          vec3 acc1 = gravitationalAccel(pos, rs, uLensing);
+          vec3 midPos = pos + 0.5 * dir * dt;
+          vec3 acc2 = gravitationalAccel(midPos, rs, uLensing);
+
+          vec3 nextDir = normalize(dir + acc2 * dt);
+          vec3 nextPos = pos + normalize(dir + 0.5 * acc1 * dt) * dt;
+
+          // Track cumulative angular bending (used to isolate true photon-sphere rays)
+          totalBend += length(nextDir - dir);
+
+          // Exact segment-vs-sphere event horizon capture test (prevents tunneling)
+          vec3 seg = nextPos - pos;
+          float segLen2 = dot(seg, seg);
+          float tClose = clamp(-dot(pos, seg) / max(segLen2, 1e-6), 0.0, 1.0);
+          vec3 closestPt = pos + seg * tClose;
+          float rClose2 = dot(closestPt, closestPt);
+
+          if (rClose2 <= rs * rs) {
+            hitHorizon = true;
+            break;
+          }
+
+          // Check exact crossing of the thin tilted accretion disk plane (local y == 0)
+          vec3 currLocal = worldToDisk(nextPos, cosT, sinT);
+          if ((prevLocal.y > 0.0 && currLocal.y <= 0.0) || (prevLocal.y < 0.0 && currLocal.y >= 0.0)) {
+            float denom = prevLocal.y - currLocal.y;
+            float tHit = abs(denom) > 1e-6 ? clamp(prevLocal.y / denom, 0.0, 1.0) : 0.5;
+            vec3 hitLocal = mix(prevLocal, currLocal, tHit);
+            vec3 dirLocal = worldToDisk(normalize(dir + nextDir), cosT, sinT);
+
+            vec4 diskSample = evaluateAccretionDisk(hitLocal, dirLocal, rs, rIn, rOut);
+            if (diskSample.a > 0.001) {
+              accumColor += transmittance * diskSample.rgb;
+              transmittance *= (1.0 - diskSample.a);
+              if (transmittance < 0.01) break;
+            }
+          }
+
+          // Bright, thin photon ring emitted by strongly deflected rays grazing r_ph
+          if (uLensing > 0.08) {
+            float rMid = sqrt(max(rClose2, 1e-4));
+            float distPh = (rMid - rPh) / rs;
+            // Tight Gaussian hugging the photon sphere, gated by deflection angle so
+            // rays falling straight into the horizon contribute zero inner glow
+            float ringProfile = exp(-distPh * distPh * 52.0);
+            float bendGate = smoothstep(0.55, 1.65, totalBend);
+
+            // Subtle Doppler tinting along the photon ring
+            vec3 ringTint = vec3(1.0, 0.80, 0.55);
+            if (uDoppler > 0.5) {
+              vec3 locMid = worldToDisk(closestPt, cosT, sinT);
+              vec3 locDir = worldToDisk(nextDir, cosT, sinT);
+              vec3 tanVec = normalize(vec3(locMid.z, 0.0, -locMid.x) + vec3(1e-4));
+              float approach = dot(tanVec, -locDir);
+              ringTint = mix(vec3(1.0, 0.58, 0.30), vec3(0.84, 0.93, 1.0), clamp(0.5 + 0.5 * approach, 0.0, 1.0));
+              ringTint *= mix(0.62, 1.48, clamp(0.5 + 0.5 * approach, 0.0, 1.0));
+            }
+
+            accumColor += transmittance * ringTint * ringProfile * bendGate * dt * 0.92 * uDiskBrightness;
+          }
+
+          pos = nextPos;
+          dir = nextDir;
+          prevLocal = currLocal;
+
+          // Early exit once ray is moving outward well beyond the strong-field region
+          float r2Now = dot(pos, pos);
+          if (r2Now > escapeR2 && dot(pos, dir) > 0.0) {
+            break;
+          }
+        }
+
+        // Escaped rays sample the lensed procedural cubemap starfield
+        if (!hitHorizon && transmittance > 0.005) {
+          vec3 bg = sampleStarfield(dir);
+
+          // Subtle Einstein-ring magnification brightening for strongly lensed background light
+          float magnification = 1.0 + 0.45 * smoothstep(0.25, 1.4, totalBend);
+          accumColor += transmittance * bg * magnification;
+        }
+
+        // Output linear HDR radiance; UnrealBloomPass + OutputPass handle bloom & ACES tonemapping
+        gl_FragColor = vec4(max(accumColor, vec3(0.0)), 1.0);
+      }
+    `;
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, RENDERER & POST-PROCESSING PIPELINE
+    // =========================================================================
+
+    const MAX_PIXEL_RATIO = 1.5;
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: false,
+      powerPreference: 'high-performance',
+    });
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    // Simulation parameters bound to lil-gui
+    const params = {
+      mass: 1.0,
+      diskInner: 2.6,
+      diskOuter: 9.5,
+      diskTilt: 12.0,
+      diskBrightness: 1.35,
+      dopplerBeaming: true,
+      lensingStrength: 1.0,
+      bloomStrength: 0.55,
+      autoOrbit: true,
+    };
+
+    const uniforms = {
+      uTime:           { value: 0.0 },
+      uAspect:         { value: window.innerWidth / Math.max(window.innerHeight, 1) },
+      uCamPos:         { value: new THREE.Vector3(0, 4.5, 21.5) },
+      uMass:           { value: params.mass },
+      uLensing:        { value: params.lensingStrength },
+      uDiskInner:      { value: params.diskInner },
+      uDiskOuter:      { value: params.diskOuter },
+      uDiskTilt:       { value: THREE.MathUtils.degToRad(params.diskTilt) },
+      uDiskBrightness: { value: params.diskBrightness },
+      uDoppler:        { value: params.dopplerBeaming ? 1.0 : 0.0 },
+      uRaySteps:       { value: 160 },
+    };
+
+    const quadMaterial = new THREE.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms,
+      depthWrite: false,
+      depthTest: false,
+    });
+
+    const fullscreenQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), quadMaterial);
+    scene.add(fullscreenQuad);
+
+    // Use HalfFloat HDR render target when supported so UnrealBloomPass blooms true HDR peaks
+    const supportsHalfFloat =
+      renderer.capabilities.isWebGL2 &&
+      (renderer.extensions.has('EXT_color_buffer_float') ||
+       renderer.extensions.has('EXT_color_buffer_half_float'));
+
+    const renderTarget = new THREE.WebGLRenderTarget(
+      window.innerWidth,
+      window.innerHeight,
+      {
+        type: supportsHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+      }
+    );
+
+    const composer = new EffectComposer(renderer, renderTarget);
+    const renderPass = new RenderPass(scene, orthoCamera);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      params.bloomStrength,
+      0.42, // Bloom radius
+      0.88  // HDR threshold
+    );
+    const outputPass = new OutputPass();
+
+    composer.addPass(renderPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
+
+    let activePixelRatio = 1.0;
+
+    function handleResize() {
+      const width = window.innerWidth;
+      const height = Math.max(window.innerHeight, 1);
+      activePixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+
+      renderer.setPixelRatio(activePixelRatio);
+      renderer.setSize(width, height);
+      composer.setPixelRatio(activePixelRatio);
+      composer.setSize(width, height);
+      bloomPass.resolution.set(width * activePixelRatio, height * activePixelRatio);
+
+      uniforms.uAspect.value = width / height;
+    }
+
+    handleResize();
+    window.addEventListener('resize', handleResize);
+
+    // =========================================================================
+    // 3. INTERACTIVE SPHERICAL ORBIT CAMERA WITH SMOOTH INERTIA & PINCH ZOOM
+    // =========================================================================
+
+    const orbit = {
+      theta: 0.15,
+      phi: 0.19,            // ~11 deg elevation to highlight primary & lensed far-side arcs
+      radius: 22.5,
+      targetTheta: 0.15,
+      targetPhi: 0.19,
+      targetRadius: 22.5,
+      minRadius: 8.5,
+      maxRadius: 34.0,
+      minPhi: -Math.PI * 0.47,
+      maxPhi: Math.PI * 0.47,
+      damping: 7.5,
+      autoSpeed: 0.11,
+    };
+
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    const activePointers = new Map();
+    let prevPinchDist = null;
+
+    const canvas = renderer.domElement;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1) {
+        isDragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        prevPinchDist = null;
+      } else if (activePointers.size === 2) {
+        isDragging = false;
+        const pts = Array.from(activePointers.values());
+        prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1 && isDragging) {
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+
+        orbit.targetTheta -= dx * 0.0055;
+        orbit.targetPhi = THREE.MathUtils.clamp(
+          orbit.targetPhi + dy * 0.0055,
+          orbit.minPhi,
+          orbit.maxPhi
+        );
+      } else if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (prevPinchDist !== null && dist > 1) {
+          const scale = prevPinchDist / dist;
+          orbit.targetRadius = THREE.MathUtils.clamp(
+            orbit.targetRadius * scale,
+            orbit.minRadius,
+            orbit.maxRadius
+          );
+        }
+        prevPinchDist = dist;
+      }
+    });
+
+    function releasePointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) prevPinchDist = null;
+      if (activePointers.size === 1) {
+        const [remaining] = activePointers.values();
+        isDragging = true;
+        lastX = remaining.x;
+        lastY = remaining.y;
+      } else {
+        isDragging = false;
+      }
+    }
+
+    canvas.addEventListener('pointerup', releasePointer);
+    canvas.addEventListener('pointercancel', releasePointer);
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = Math.exp(e.deltaY * 0.0011);
+      orbit.targetRadius = THREE.MathUtils.clamp(
+        orbit.targetRadius * zoomFactor,
+        orbit.minRadius,
+        orbit.maxRadius
+      );
+    }, { passive: false });
+
+    // =========================================================================
+    // 4. LIL-GUI CONTROLS
+    // =========================================================================
+
+    const gui = new GUI({ title: 'Black Hole Controls', width: 270 });
+
+    const bhFolder = gui.addFolder('Black Hole & Lensing');
+    bhFolder.add(params, 'mass', 0.4, 2.2, 0.01)
+      .name('Black Hole Mass')
+      .onChange((v) => { uniforms.uMass.value = v; });
+
+    bhFolder.add(params, 'lensingStrength', 0.0, 1.8, 0.01)
+      .name('Lensing Strength')
+      .onChange((v) => { uniforms.uLensing.value = v; });
+
+    const diskFolder = gui.addFolder('Accretion Disk');
+    let outerCtrl;
+    const innerCtrl = diskFolder.add(params, 'diskInner', 1.6, 6.0, 0.05)
+      .name('Inner Radius')
+      .onChange((v) => {
+        if (v > params.diskOuter - 1.0) {
+          params.diskOuter = Math.min(16.0, v + 1.0);
+          uniforms.uDiskOuter.value = params.diskOuter;
+          if (outerCtrl) outerCtrl.updateDisplay();
+        }
+        uniforms.uDiskInner.value = v;
+      });
+
+    outerCtrl = diskFolder.add(params, 'diskOuter', 4.0, 16.0, 0.1)
+      .name('Outer Radius')
+      .onChange((v) => {
+        if (v < params.diskInner + 1.0) {
+          params.diskInner = Math.max(1.6, v - 1.0);
+          uniforms.uDiskInner.value = params.diskInner;
+          innerCtrl.updateDisplay();
+        }
+        uniforms.uDiskOuter.value = v;
+      });
+
+    diskFolder.add(params, 'diskTilt', -60, 60, 0.5)
+      .name('Disk Tilt (°)')
+      .onChange((v) => { uniforms.uDiskTilt.value = THREE.MathUtils.degToRad(v); });
+
+    diskFolder.add(params, 'diskBrightness', 0.2, 3.0, 0.05)
+      .name('Disk Brightness')
+      .onChange((v) => { uniforms.uDiskBrightness.value = v; });
+
+    diskFolder.add(params, 'dopplerBeaming')
+      .name('Doppler Beaming')
+      .onChange((v) => { uniforms.uDoppler.value = v ? 1.0 : 0.0; });
+
+    const renderFolder = gui.addFolder('Post-Processing & Camera');
+    renderFolder.add(params, 'bloomStrength', 0.0, 2.0, 0.02)
+      .name('Bloom Strength')
+      .onChange((v) => {
+        bloomPass.strength = v;
+        bloomPass.enabled = v > 0.001;
+      });
+
+    renderFolder.add(params, 'autoOrbit').name('Auto-Orbit');
+
+    bhFolder.open();
+    diskFolder.open();
+    renderFolder.open();
+
+    // =========================================================================
+    // 5. ADAPTIVE QUALITY & ANIMATION LOOP
+    // =========================================================================
+
+    const statsEl = document.getElementById('stats');
+    const quality = {
+      steps: 160,
+      minSteps: 96,
+      maxSteps: 184,
+      frames: 0,
+      accumTime: 0,
+      warmupLeft: 1.0,
+      displayedFps: 60,
+    };
+
+    let prevNow = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min((now - prevNow) * 0.001, 0.1);
+      prevNow = now;
+
+      uniforms.uTime.value += dt;
+
+      // Auto-orbit when idle
+      if (params.autoOrbit && !isDragging && activePointers.size === 0) {
+        orbit.targetTheta += orbit.autoSpeed * dt;
+      }
+
+      // Exponential smoothing for buttery camera inertia
+      const alpha = 1.0 - Math.exp(-orbit.damping * dt);
+      orbit.theta += (orbit.targetTheta - orbit.theta) * alpha;
+      orbit.phi += (orbit.targetPhi - orbit.phi) * alpha;
+      orbit.radius += (orbit.targetRadius - orbit.radius) * alpha;
+
+      const cosPhi = Math.cos(orbit.phi);
+      uniforms.uCamPos.value.set(
+        orbit.radius * cosPhi * Math.sin(orbit.theta),
+        orbit.radius * Math.sin(orbit.phi),
+        orbit.radius * cosPhi * Math.cos(orbit.theta)
+      );
+
+      // Adaptive ray-step governor (monitors 0.5s rolling FPS windows)
+      if (quality.warmupLeft > 0) {
+        quality.warmupLeft -= dt;
+      } else {
+        quality.frames++;
+        quality.accumTime += dt;
+
+        if (quality.accumTime >= 0.5) {
+          const fps = quality.frames / quality.accumTime;
+          quality.displayedFps = Math.round(fps);
+
+          if (fps < 45 && quality.steps > quality.minSteps) {
+            // Step down faster when heavily GPU-bound
+            const drop = fps < 30 ? 20 : 12;
+            quality.steps = Math.max(quality.minSteps, quality.steps - drop);
+            uniforms.uRaySteps.value = quality.steps;
+          } else if (fps > 56 && quality.steps < quality.maxSteps) {
+            // Hysteresis band (45–56 FPS) prevents step oscillation
+            quality.steps = Math.min(quality.maxSteps, quality.steps + 8);
+            uniforms.uRaySteps.value = quality.steps;
+          }
+
+          statsEl.textContent =
+            `FPS: ${quality.displayedFps} | Steps: ${quality.steps} | DPR: ${activePixelRatio.toFixed(2)}`;
+
+          quality.frames = 0;
+          quality.accumTime = 0;
+        }
+      }
+
+      composer.render();
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

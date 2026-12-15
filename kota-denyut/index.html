@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kota Denyut 3D — Visualisasi Riwayat Percakapan</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(12, 18, 32, 0.84);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pagi: #F59E0B;
+      --siang: #06B6D4;
+      --sore: #F97316;
+      --malam: #6366F1;
+      --user: #22C55E;
+      --assistant: #38BDF8;
+      --mixed: #FACC15;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 13px;
+    }
+    #canvas-container { position: fixed; inset: 0; }
+
+    /* Glass panels */
+    .hud-panel {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Top Bar */
+    #top-bar {
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 10px 14px; z-index: 20;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 12px var(--accent);
+    }
+    .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+    .brand span { font-size: 11px; color: var(--muted); display: block; }
+
+    .controls-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search-input {
+      background: rgba(15, 23, 42, 0.9); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; width: 210px; outline: none; font-size: 12px;
+    }
+    .search-input:focus { border-color: var(--accent); }
+
+    .btn {
+      background: rgba(30, 41, 59, 0.85); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; cursor: pointer; font-size: 12px; font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); }
+    .btn.active { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); color: #fff; }
+
+    /* Left Filter & Legend Panel */
+    #left-panel {
+      position: fixed; top: 76px; left: 14px; width: 248px;
+      padding: 12px; z-index: 15; display: flex; flex-direction: column; gap: 12px;
+      max-height: calc(100vh - 180px); overflow-y: auto;
+    }
+    .section-title {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.9px;
+      color: var(--muted); font-weight: 700; margin-bottom: 6px;
+    }
+    .pill-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .pill-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .pill {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 8px; border-radius: 7px; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(15, 23, 42, 0.7);
+      font-size: 11px; user-select: none; transition: opacity 0.15s, border-color 0.15s;
+    }
+    .pill.off { opacity: 0.35; }
+    .swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+    .swatch-round { border-radius: 50%; }
+
+    .stats-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      font-size: 11px; color: var(--muted);
+    }
+    .stat-box {
+      background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 8px; padding: 6px 8px;
+    }
+    .stat-box strong { display: block; color: var(--text); font-size: 13px; margin-top: 2px; }
+
+    /* Right Inspection Panel */
+    #inspect-panel {
+      position: fixed; top: 76px; right: 14px; width: 320px;
+      padding: 14px; z-index: 15;
+      max-height: calc(100vh - 180px); overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .inspect-header {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    }
+    .inspect-title { font-size: 14px; font-weight: 700; line-height: 1.35; color: #f8fafc; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .snippet-box {
+      background: rgba(15, 23, 42, 0.85); border-left: 3px solid var(--accent);
+      padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.45;
+      color: #cbd5e1; word-break: break-word;
+    }
+    .kv-list { display: grid; grid-template-columns: 115px 1fr; gap: 5px 8px; font-size: 12px; }
+    .kv-k { color: var(--muted); }
+    .kv-v { color: var(--text); font-weight: 500; word-break: break-all; }
+    .empty-hint { color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+    /* Bottom Timeline Bar */
+    #timeline-bar {
+      position: fixed; bottom: 14px; left: 14px; right: 14px;
+      padding: 10px 16px; z-index: 20;
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    #time-slider {
+      flex: 1; min-width: 200px; accent-color: var(--accent); cursor: pointer;
+    }
+    #time-label { font-weight: 600; min-width: 155px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* Hover Tooltip */
+    #hover-tip {
+      position: fixed; pointer-events: none; z-index: 30; display: none;
+      background: rgba(7, 11, 20, 0.92); border: 1px solid var(--accent);
+      border-radius: 8px; padding: 7px 10px; max-width: 270px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.55); font-size: 11px;
+    }
+    #hover-tip strong { display: block; color: #fff; margin-bottom: 2px; font-size: 12px; }
+    #hover-tip span { color: var(--muted); }
+
+    /* Loader Overlay (untuk fallback file://) */
+    #loader-overlay {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(7, 11, 20, 0.88); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #loader-overlay.hidden { display: none; }
+    .drop-card {
+      width: 440px; max-width: 92vw; padding: 28px; text-align: center;
+      border: 2px dashed rgba(56, 189, 248, 0.45);
+    }
+    .drop-card.dragover { border-color: #22c55e; background: rgba(34, 197, 94, 0.1); }
+    .drop-card h2 { font-size: 18px; margin-bottom: 8px; }
+    .drop-card p { color: var(--muted); font-size: 12px; line-height: 1.55; margin-bottom: 16px; }
+    #file-input { display: none; }
+
+    .hud-hidden #left-panel,
+    .hud-hidden #inspect-panel { display: none !important; }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top Bar -->
+  <header id="top-bar" class="hud-panel">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Kota Denyut 3D</h1>
+        <span id="subtitle">Memuat data.visual.json…</span>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <input id="search-input" class="search-input" type="search" placeholder="Cari judul / cuplikan / ID… (Enter)" />
+      <button class="btn" data-cam="overview">Overview</button>
+      <button class="btn" data-cam="street">Koridor</button>
+      <button class="btn" data-cam="top">Atas</button>
+      <button class="btn" data-cam="latest">Terbaru</button>
+      <button class="btn" id="btn-hud">Sembunyikan HUD</button>
+      <button class="btn" id="btn-open-file">Muat JSON</button>
+    </div>
+  </header>
+
+  <!-- Left Panel: Filter, Legenda & Statistik -->
+  <aside id="left-panel" class="hud-panel">
+    <div>
+      <div class="section-title">Distrik Jam (Warna Fasad)</div>
+      <div class="pill-grid" id="hour-filters">
+        <div class="pill" data-hb="pagi"><span class="swatch" style="background:var(--pagi)"></span>Pagi (05–10)</div>
+        <div class="pill" data-hb="siang"><span class="swatch" style="background:var(--siang)"></span>Siang (11–14)</div>
+        <div class="pill" data-hb="sore"><span class="swatch" style="background:var(--sore)"></span>Sore (15–18)</div>
+        <div class="pill" data-hb="malam"><span class="swatch" style="background:var(--malam)"></span>Malam (19–04)</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Dominasi Role (Mahkota)</div>
+      <div class="pill-grid-3" id="role-filters">
+        <div class="pill" data-role="user"><span class="swatch swatch-round" style="background:var(--user)"></span>User</div>
+        <div class="pill" data-role="assistant"><span class="swatch swatch-round" style="background:var(--assistant)"></span>Asst</div>
+        <div class="pill" data-role="mixed"><span class="swatch swatch-round" style="background:var(--mixed)"></span>Mixed</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Pemetaan Geometri</div>
+      <div style="font-size:11px; color:var(--muted); line-height:1.5;">
+        • <b>Tinggi</b>: log(1 + jumlah pesan)<br/>
+        • <b>Tapak</b>: log(1 + panjang konten)<br/>
+        • <b>Sumbu Z</b>: Kronologi + interval sesi<br/>
+        • <b>Kedipan Jendela</b>: Tempo pesan &amp; recency
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Metrik Live</div>
+      <div class="stats-grid">
+        <div class="stat-box">Gedung Aktif<strong id="stat-visible">0</strong></div>
+        <div class="stat-box">FPS<strong id="stat-fps">--</strong></div>
+        <div class="stat-box">Total Sesi<strong id="stat-sessions">0</strong></div>
+        <div class="stat-box">Total Pesan<strong id="stat-msgs">0</strong></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Panel: Inspection Panel -->
+  <aside id="inspect-panel" class="hud-panel">
+    <div class="inspect-header">
+      <div>
+        <div class="section-title" style="margin-bottom:2px;">Inspeksi Gedung</div>
+        <div class="inspect-title" id="ins-title">Pilih gedung di kota 3D</div>
+      </div>
+      <button class="btn" id="btn-unpin" style="display:none; padding:3px 7px; font-size:11px;">Lepas</button>
+    </div>
+
+    <div id="ins-empty" class="empty-hint">
+      Arahkan kursor untuk pratinjau cepat, atau <b>klik gedung</b> untuk mengunci inspeksi &amp; memfokuskan kamera.
+    </div>
+
+    <div id="ins-body" style="display:none; flex-direction:column; gap:10px;">
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <span class="badge" id="ins-badge-hb">PAGI</span>
+        <span class="badge" id="ins-badge-role">ASSISTANT</span>
+        <span class="badge" id="ins-badge-cluster" style="display:none; background:rgba(250,204,21,0.18);">KLASTER</span>
+      </div>
+
+      <div>
+        <div class="section-title">Cuplikan (≤100 karakter)</div>
+        <div class="snippet-box" id="ins-snippet"></div>
+      </div>
+
+      <div class="kv-list">
+        <div class="kv-k">Timestamp</div><div class="kv-v" id="ins-ts"></div>
+        <div class="kv-k">Role Dominan</div><div class="kv-v" id="ins-role"></div>
+        <div class="kv-k">Panjang Konten</div><div class="kv-v" id="ins-len"></div>
+        <div class="kv-k">Panjang THINK</div><div class="kv-v" id="ins-think"></div>
+        <div class="kv-k">Jumlah Pesan</div><div class="kv-v" id="ins-msgs"></div>
+        <div class="kv-k">Zona Waktu</div><div class="kv-v" id="ins-hb"></div>
+        <div class="kv-k">Model Utama</div><div class="kv-v" id="ins-model"></div>
+        <div class="kv-k">Session ID</div><div class="kv-v" id="ins-id"></div>
+        <div class="kv-k">Metadata/Anomali</div><div class="kv-v" id="ins-meta"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Timeline Bar -->
+  <footer id="timeline-bar" class="hud-panel">
+    <button class="btn" id="btn-play">▶ Putar</button>
+    <button class="btn" id="btn-speed">1x</button>
+    <button class="btn active" id="btn-window-mode" title="Ubah antara mode kumulatif dan jendela 30 hari">Mode: Kumulatif</button>
+    <input id="time-slider" type="range" min="0" max="1000" value="1000" />
+    <div id="time-label">--</div>
+  </footer>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tip"></div>
+
+  <!-- Loader / Fallback File Picker -->
+  <div id="loader-overlay">
+    <div class="hud-panel drop-card" id="drop-zone">
+      <h2>Muat <code>data.visual.json</code></h2>
+      <p id="loader-msg">
+        Mencoba memuat <code>./data.visual.json</code> secara otomatis…<br/>
+        Jika dibuka langsung via <code>file://</code>, tarik file <b>data.visual.json</b> ke kotak ini atau klik tombol di bawah.
+      </p>
+      <button class="btn active" id="btn-pick-file" style="padding:9px 18px; font-size:13px;">Pilih data.visual.json</button>
+      <input type="file" id="file-input" accept=".json,application/json" />
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- State Utama ---
+    let dataset = null;
+    let buildings = [];
+    let activeHourBuckets = new Set(['pagi', 'siang', 'sore', 'malam']);
+    let activeRoles = new Set(['user', 'assistant', 'mixed']);
+    let searchQuery = '';
+    let sliderProgress = 1.0; // 0..1
+    let isPlaying = false;
+    let playSpeed = 1;
+    let windowMode = 'cumulative'; // 'cumulative' | 'window30d'
+    let hoveredIdx = -1;
+    let pinnedIdx = -1;
+
+    // --- Warna ---
+    const FACADE_HEX = { pagi: 0xF59E0B, siang: 0x06B6D4, sore: 0xF97316, malam: 0x6366F1 };
+    const CROWN_HEX = { user: 0x22C55E, assistant: 0x38BDF8, mixed: 0xFACC15 };
+    const FACADE_CSS = { pagi: '#F59E0B', siang: '#06B6D4', sore: '#F97316', malam: '#6366F1' };
+    const CROWN_CSS = { user: '#22C55E', assistant: '#38BDF8', mixed: '#FACC15' };
+
+    // --- Inisialisasi Scene Three.js ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b14);
+    scene.fog = new THREE.FogExp2(0x070b14, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.5, 2400);
+    camera.position.set(95, 78, 175);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minDistance = 8;
+    controls.maxDistance = 900;
+
+    // Pencahayaan
+    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.85));
+    const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.35);
+    dirLight.position.set(120, 220, 140);
+    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight(0x818cf8, 0.55);
+    rimLight.position.set(-140, 80, -180);
+    scene.add(rimLight);
+
+    // Grup dinamis kota
+    const cityGroup = new THREE.Group();
+    scene.add(cityGroup);
+
+    let bodyMesh = null;
+    let crownMesh = null;
+    let windowMesh = null;
+    let wavePlane = null;
+    let highlightBox = null;
+
+    // Animasi transisi kamera
+    let camAnim = null;
+    function flyCameraTo(pos, target, durationMs = 750) {
+      camAnim = {
+        startTime: performance.now(),
+        duration: durationMs,
+        fromPos: camera.position.clone(),
+        toPos: pos.clone(),
+        fromTarget: controls.target.clone(),
+        toTarget: target.clone(),
+      };
+    }
+
+    // --- Tekstur Prosedural Fasad & Jendela ---
+    function createFacadeTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, 128, 256);
+      // Garis lantai arsitektural
+      ctx.fillStyle = '#334155';
+      for (let y = 0; y < 256; y += 16) ctx.fillRect(0, y, 128, 3);
+      // Kisi kolom vertikal
+      ctx.fillStyle = '#0f172a';
+      for (let x = 0; x < 128; x += 16) ctx.fillRect(x, 0, 3, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createWindowAlphaTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, 128, 256);
+      for (let y = 6; y < 252; y += 16) {
+        for (let x = 5; x < 124; x += 16) {
+          // Variasi jendela menyala deterministik
+          const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+          const lit = (hash - Math.floor(hash)) > 0.28;
+          if (lit) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x, y, 9, 7);
+          }
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createLaneLabelSprite(text, hexColor) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.72)';
+      ctx.fillRect(8, 8, 240, 48);
+      ctx.strokeStyle = hexColor;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(8, 8, 240, 48);
+      ctx.fillStyle = hexColor;
+      ctx.font = 'bold 24px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 33);
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(18, 4.5, 1);
+      return sp;
+    }
+
+    // Latar Bintang Halus
+    function buildStarfield() {
+      const count = 900;
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 1600;
+        pos[i * 3 + 1] = 60 + Math.random() * 520;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 1800;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 1.4, transparent: true, opacity: 0.45 });
+      scene.add(new THREE.Points(geo, mat));
+    }
+    buildStarfield();
+
+    // --- Bangun Kota dari data.visual.json ---
+    const dummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+    const baseWindowColors = [];
+    const visibleFlags = [];
+    const recencyFactors = [];
+
+    function clearCity() {
+      while (cityGroup.children.length > 0) {
+        const ch = cityGroup.children[0];
+        cityGroup.remove(ch);
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) {
+          if (Array.isArray(ch.material)) ch.material.forEach(m => m.dispose());
+          else ch.material.dispose();
+        }
+      }
+      bodyMesh = crownMesh = windowMesh = wavePlane = highlightBox = null;
+    }
+
+    function buildCity(data) {
+      clearCity();
+      dataset = data;
+      buildings = data.buildings || [];
+      const meta = data.meta || {};
+      const minZ = (meta.minZ ?? -400) - 35;
+      const maxZ = (meta.maxZ ?? 400) + 35;
+      const zSpan = Math.max(120, maxZ - minZ);
+
+      // Update header & stats
+      document.getElementById('subtitle').textContent =
+        `${meta.sourceFile || 'data.visual.json'} · ${buildings.length} gedung (${meta.aggregationStrategy || '1:1'})`;
+      document.getElementById('stat-sessions').textContent = (meta.totalRawSessions ?? buildings.length).toLocaleString('id-ID');
+      document.getElementById('stat-msgs').textContent = (meta.totalRawMessages ?? 0).toLocaleString('id-ID');
+
+      // 1. Lantai Kota + Grid + 4 Jalur Distrik
+      const groundGeo = new THREE.PlaneGeometry(150, zSpan + 60);
+      const groundMat = new THREE.MeshStandardMaterial({
+        color: 0x0b1220, roughness: 0.85, metalness: 0.15,
+      });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(0, -0.05, (minZ + maxZ) * 0.5);
+      cityGroup.add(ground);
+
+      const grid = new THREE.GridHelper(Math.max(160, zSpan + 60), 64, 0x1e293b, 0x0f172a);
+      grid.position.set(0, 0.01, (minZ + maxZ) * 0.5);
+      cityGroup.add(grid);
+
+      const lanes = meta.lanes || { pagi: -36, siang: -12, sore: 12, malam: 36 };
+      for (const [hb, lx] of Object.entries(lanes)) {
+        const stripGeo = new THREE.PlaneGeometry(0.45, zSpan);
+        const stripMat = new THREE.MeshBasicMaterial({
+          color: FACADE_HEX[hb] || 0x38bdf8, transparent: true, opacity: 0.32,
+        });
+        const strip = new THREE.Mesh(stripGeo, stripMat);
+        strip.rotation.x = -Math.PI / 2;
+        strip.position.set(lx, 0.04, (minZ + maxZ) * 0.5);
+        cityGroup.add(strip);
+
+        // Label distrik di ujung terbaru & terlama
+        const lblFront = createLaneLabelSprite(hb.toUpperCase(), FACADE_CSS[hb] || '#38bdf8');
+        lblFront.position.set(lx, 5, maxZ + 8);
+        cityGroup.add(lblFront);
+
+        const lblBack = createLaneLabelSprite(hb.toUpperCase(), FACADE_CSS[hb] || '#38bdf8');
+        lblBack.position.set(lx, 5, minZ - 8);
+        cityGroup.add(lblBack);
+      }
+
+      // Garis gelombang timeline kronologis
+      const waveGeo = new THREE.PlaneGeometry(124, 1.4);
+      const waveMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, transparent: true, opacity: 0.75, side: THREE.DoubleSide,
+      });
+      wavePlane = new THREE.Mesh(waveGeo, waveMat);
+      wavePlane.rotation.x = -Math.PI / 2;
+      wavePlane.position.set(0, 0.14, maxZ);
+      cityGroup.add(wavePlane);
+
+      // 2. InstancedMesh Badan Gedung, Mahkota Role, & Jendela Berkedip
+      const count = buildings.length;
+      const facadeTex = createFacadeTexture();
+      const winAlphaTex = createWindowAlphaTexture();
+
+      const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        map: facadeTex, roughness: 0.48, metalness: 0.35,
+      });
+      bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+      bodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      const crownGeo = new THREE.BoxGeometry(1, 1, 1);
+      const crownMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      crownMesh = new THREE.InstancedMesh(crownGeo, crownMat, count);
+      crownMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      const winGeo = new THREE.BoxGeometry(1, 1, 1);
+      const winMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        alphaMap: winAlphaTex,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      windowMesh = new THREE.InstancedMesh(winGeo, winMat, count);
+      windowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      baseWindowColors.length = count;
+      visibleFlags.length = count;
+      recencyFactors.length = count;
+
+      for (let i = 0; i < count; i++) {
+        const b = buildings[i];
+        tmpColor.setHex(FACADE_HEX[b.hb] ?? 0x64748b);
+        bodyMesh.setColorAt(i, tmpColor);
+
+        tmpColor.setHex(CROWN_HEX[b.role] ?? 0x38bdf8);
+        crownMesh.setColorAt(i, tmpColor);
+
+        baseWindowColors[i] = new THREE.Color(CROWN_HEX[b.role] ?? 0x38bdf8)
+          .lerp(new THREE.Color(FACADE_HEX[b.hb] ?? 0x38bdf8), 0.35);
+        windowMesh.setColorAt(i, baseWindowColors[i]);
+      }
+
+      bodyMesh.instanceColor.needsUpdate = true;
+      crownMesh.instanceColor.needsUpdate = true;
+      windowMesh.instanceColor.needsUpdate = true;
+
+      cityGroup.add(bodyMesh);
+      cityGroup.add(crownMesh);
+      cityGroup.add(windowMesh);
+
+      // Kotak sorotan (hover/pin)
+      const hlGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+      const hlMat = new THREE.LineBasicMaterial({ color: 0xffffff });
+      highlightBox = new THREE.LineSegments(hlGeo, hlMat);
+      highlightBox.visible = false;
+      cityGroup.add(highlightBox);
+
+      pinnedIdx = -1;
+      hoveredIdx = -1;
+      updateTimelineAndFilters();
+      setCameraPreset('overview', false);
+    }
+
+    // --- Pembaruan Filter & Timeline Slider ---
+    function getActiveCutoffMs() {
+      if (!dataset || !dataset.meta) return Date.now();
+      const { minTsMs, maxTsMs } = dataset.meta;
+      return minTsMs + sliderProgress * (maxTsMs - minTsMs);
+    }
+
+    function updateTimelineAndFilters() {
+      if (!dataset || !bodyMesh) return;
+      const cutoffMs = getActiveCutoffMs();
+      const windowSpanMs = 30 * 24 * 3600 * 1000; // 30 hari
+      const q = searchQuery.trim().toLowerCase();
+
+      const d = new Date(cutoffMs);
+      document.getElementById('time-label').textContent = d.toLocaleDateString('id-ID', {
+        day: '2-digit', month: 'short', year: 'numeric',
+      });
+
+      let visibleCount = 0;
+      let waveZ = dataset.meta.minZ ?? -300;
+
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
+        const inTime = windowMode === 'cumulative'
+          ? b.ms <= cutoffMs + 1000
+          : (b.ms <= cutoffMs + 1000 && b.ms >= cutoffMs - windowSpanMs);
+        const inHour = activeHourBuckets.has(b.hb);
+        const inRole = activeRoles.has(b.role);
+        const inSearch = !q ||
+          (b.title && b.title.toLowerCase().includes(q)) ||
+          (b.snip && b.snip.toLowerCase().includes(q)) ||
+          (b.id && b.id.toLowerCase().includes(q));
+
+        const vis = inTime && inHour && inRole && inSearch;
+        visibleFlags[i] = vis;
+
+        if (b.ms <= cutoffMs + 1000) waveZ = Math.max(waveZ, b.z);
+
+        // Faktor kebaruan (gedung terdekat dengan slider menyala paling terang)
+        const ageDays = Math.max(0, (cutoffMs - b.ms) / (24 * 3600 * 1000));
+        recencyFactors[i] = vis ? Math.exp(-ageDays / 24) : 0;
+
+        if (vis) {
+          visibleCount++;
+          // Badan
+          dummy.position.set(b.x, b.h * 0.5, b.z);
+          dummy.scale.set(b.w, b.h, b.w);
+          dummy.updateMatrix();
+          bodyMesh.setMatrixAt(i, dummy.matrix);
+
+          // Mahkota role di puncak gedung
+          dummy.position.set(b.x, b.h + 0.38, b.z);
+          dummy.scale.set(b.w * 0.86, 0.72, b.w * 0.86);
+          dummy.updateMatrix();
+          crownMesh.setMatrixAt(i, dummy.matrix);
+
+          // Lapisan jendela menyala
+          dummy.position.set(b.x, b.h * 0.5, b.z);
+          dummy.scale.set(b.w * 1.025, b.h * 0.94, b.w * 1.025);
+          dummy.updateMatrix();
+          windowMesh.setMatrixAt(i, dummy.matrix);
+        } else {
+          dummy.position.set(0, -9999, 0);
+          dummy.scale.set(0.0001, 0.0001, 0.0001);
+          dummy.updateMatrix();
+          bodyMesh.setMatrixAt(i, dummy.matrix);
+          crownMesh.setMatrixAt(i, dummy.matrix);
+          windowMesh.setMatrixAt(i, dummy.matrix);
+        }
+      }
+
+      bodyMesh.instanceMatrix.needsUpdate = true;
+      crownMesh.instanceMatrix.needsUpdate = true;
+      windowMesh.instanceMatrix.needsUpdate = true;
+      if (wavePlane) wavePlane.position.z = waveZ + 1.5;
+
+      document.getElementById('stat-visible').textContent = visibleCount.toLocaleString('id-ID');
+      updateHighlightMesh();
+    }
+
+    function updateHighlightMesh() {
+      if (!highlightBox) return;
+      const targetIdx = pinnedIdx >= 0 ? pinnedIdx : hoveredIdx;
+      if (targetIdx >= 0 && visibleFlags[targetIdx]) {
+        const b = buildings[targetIdx];
+        highlightBox.visible = true;
+        highlightBox.position.set(b.x, (b.h + 0.8) * 0.5, b.z);
+        highlightBox.scale.set(b.w + 0.65, b.h + 1.2, b.w + 0.65);
+        highlightBox.material.color.setHex(pinnedIdx >= 0 ? 0x22c55e : 0xffffff);
+      } else {
+        highlightBox.visible = false;
+      }
+    }
+
+    // --- Inspection Panel ---
+    function showInspection(idx, isPinned) {
+      const emptyEl = document.getElementById('ins-empty');
+      const bodyEl = document.getElementById('ins-body');
+      const unpinBtn = document.getElementById('btn-unpin');
+
+      if (idx < 0 || !buildings[idx]) {
+        document.getElementById('ins-title').textContent = 'Pilih gedung di kota 3D';
+        emptyEl.style.display = 'block';
+        bodyEl.style.display = 'none';
+        unpinBtn.style.display = 'none';
+        return;
+      }
+
+      const b = buildings[idx];
+      emptyEl.style.display = 'none';
+      bodyEl.style.display = 'flex';
+      unpinBtn.style.display = isPinned ? 'inline-block' : 'none';
+
+      document.getElementById('ins-title').textContent = b.title || 'Tanpa Judul';
+      const hbBadge = document.getElementById('ins-badge-hb');
+      hbBadge.textContent = b.hb.toUpperCase();
+      hbBadge.style.background = `${FACADE_CSS[b.hb] || '#64748b'}28`;
+      hbBadge.style.color = FACADE_CSS[b.hb] || '#e2e8f0';
+
+      const roleBadge = document.getElementById('ins-badge-role');
+      roleBadge.textContent = `ROLE: ${b.role.toUpperCase()}`;
+      roleBadge.style.background = `${CROWN_CSS[b.role] || '#38bdf8'}28`;
+      roleBadge.style.color = CROWN_CSS[b.role] || '#e2e8f0';
+
+      const clBadge = document.getElementById('ins-badge-cluster');
+      if (b.cl > 1) {
+        clBadge.style.display = 'inline-flex';
+        clBadge.textContent = `KLASTER ${b.cl} SESI`;
+      } else {
+        clBadge.style.display = 'none';
+      }
+
+      document.getElementById('ins-snippet').textContent = b.snip || '(Kosong)';
+      document.getElementById('ins-ts').textContent = b.ts;
+      document.getElementById('ins-role').textContent = `${b.role} (rasio user ${(b.uRatio * 100).toFixed(1)}%)`;
+      document.getElementById('ins-len').textContent = `${b.len.toLocaleString('id-ID')} karakter`;
+      document.getElementById('ins-think').textContent = `${b.think.toLocaleString('id-ID')} karakter (terpisah)`;
+      document.getElementById('ins-msgs').textContent = `${b.msgs} (User ${b.uMsgs} · Asst ${b.aMsgs})`;
+      document.getElementById('ins-hb').textContent = b.hb;
+      document.getElementById('ins-model').textContent = b.model;
+      document.getElementById('ins-id').textContent = b.id;
+
+      const metaNotes = [];
+      if (b.files > 0) metaNotes.push(`${b.files} file`);
+      if (b.search > 0) metaNotes.push(`${b.search} pencarian`);
+      if (b.branch > 0) metaNotes.push(`${b.branch} cabang`);
+      if (b.empty > 0) metaNotes.push(`${b.empty} pesan tanpa teks`);
+      document.getElementById('ins-meta').textContent = metaNotes.length ? metaNotes.join(' · ') : 'Normal';
+    }
+
+    // --- Raycasting (Throttled 30 Hz = 33 ms) ---
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const hoverTip = document.getElementById('hover-tip');
+    let lastRaycastMs = 0;
+    let isPointerDown = false;
+    let downPos = { x: 0, y: 0 };
+
+    function performRaycast(clientX, clientY) {
+      if (!bodyMesh) return -1;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(bodyMesh, false);
+      if (hits.length > 0 && hits[0].instanceId !== undefined && visibleFlags[hits[0].instanceId]) {
+        return hits[0].instanceId;
+      }
+      return -1;
+    }
+
+    renderer.domElement.addEventListener('pointermove', (ev) => {
+      const now = performance.now();
+      if (now - lastRaycastMs < 33) return; // 30 Hz throttle
+      lastRaycastMs = now;
+
+      const idx = performRaycast(ev.clientX, ev.clientY);
+      hoveredIdx = idx;
+      renderer.domElement.style.cursor = idx >= 0 ? 'pointer' : 'grab';
+
+      if (idx >= 0) {
+        const b = buildings[idx];
+        hoverTip.style.display = 'block';
+        hoverTip.style.left = `${Math.min(window.innerWidth - 285, ev.clientX + 14)}px`;
+        hoverTip.style.top = `${Math.min(window.innerHeight - 95, ev.clientY + 14)}px`;
+        hoverTip.innerHTML = `<strong>${escapeHtml(b.title)}</strong><span>${b.ts.slice(0, 16).replace('T', ' ')} · ${b.msgs} pesan · ${b.hb}</span>`;
+        if (pinnedIdx < 0) showInspection(idx, false);
+      } else {
+        hoverTip.style.display = 'none';
+        if (pinnedIdx < 0) showInspection(-1, false);
+      }
+      updateHighlightMesh();
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (ev) => {
+      isPointerDown = true;
+      downPos = { x: ev.clientX, y: ev.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (ev) => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      const dist = Math.hypot(ev.clientX - downPos.x, ev.clientY - downPos.y);
+      if (dist > 6) return; // Abaikan drag kamera
+
+      const idx = performRaycast(ev.clientX, ev.clientY);
+      if (idx >= 0) {
+        pinnedIdx = idx;
+        showInspection(idx, true);
+        updateHighlightMesh();
+        const b = buildings[idx];
+        flyCameraTo(
+          new THREE.Vector3(b.x + 26, Math.max(18, b.h + 14), b.z + 32),
+          new THREE.Vector3(b.x, b.h * 0.5, b.z)
+        );
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // --- Preset Kamera ---
+    function setCameraPreset(name, animate = true) {
+      const minZ = dataset?.meta?.minZ ?? -300;
+      const maxZ = dataset?.meta?.maxZ ?? 300;
+      let pos, tgt;
+      if (name === 'street') {
+        pos = new THREE.Vector3(0, 14, maxZ + 45);
+        tgt = new THREE.Vector3(0, 10, maxZ - 140);
+      } else if (name === 'top') {
+        pos = new THREE.Vector3(0, 340, 15);
+        tgt = new THREE.Vector3(0, 0, 0);
+      } else if (name === 'latest') {
+        pos = new THREE.Vector3(62, 46, maxZ + 55);
+        tgt = new THREE.Vector3(0, 10, maxZ - 35);
+      } else {
+        // overview
+        pos = new THREE.Vector3(120, 95, maxZ * 0.55 + 110);
+        tgt = new THREE.Vector3(0, 8, (minZ + maxZ) * 0.5);
+      }
+      if (animate) flyCameraTo(pos, tgt);
+      else {
+        camera.position.copy(pos);
+        controls.target.copy(tgt);
+        controls.update();
+      }
+    }
+
+    // --- Event Listeners UI ---
+    document.querySelectorAll('[data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam, true));
+    });
+
+    document.getElementById('btn-hud').addEventListener('click', (e) => {
+      document.body.classList.toggle('hud-hidden');
+      e.target.textContent = document.body.classList.contains('hud-hidden') ? 'Tampilkan HUD' : 'Sembunyikan HUD';
+    });
+
+    document.getElementById('btn-unpin').addEventListener('click', () => {
+      pinnedIdx = -1;
+      showInspection(-1, false);
+      updateHighlightMesh();
+    });
+
+    document.querySelectorAll('#hour-filters .pill').forEach(el => {
+      el.addEventListener('click', () => {
+        const hb = el.dataset.hb;
+        if (activeHourBuckets.has(hb)) { activeHourBuckets.delete(hb); el.classList.add('off'); }
+        else { activeHourBuckets.add(hb); el.classList.remove('off'); }
+        updateTimelineAndFilters();
+      });
+    });
+
+    document.querySelectorAll('#role-filters .pill').forEach(el => {
+      el.addEventListener('click', () => {
+        const r = el.dataset.role;
+        if (activeRoles.has(r)) { activeRoles.delete(r); el.classList.add('off'); }
+        else { activeRoles.add(r); el.classList.remove('off'); }
+        updateTimelineAndFilters();
+      });
+    });
+
+    const searchInput = document.getElementById('search-input');
+    searchInput.addEventListener('input', () => {
+      searchQuery = searchInput.value;
+      updateTimelineAndFilters();
+    });
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const firstIdx = visibleFlags.findIndex(v => v);
+        if (firstIdx >= 0) {
+          pinnedIdx = firstIdx;
+          showInspection(firstIdx, true);
+          updateHighlightMesh();
+          const b = buildings[firstIdx];
+          flyCameraTo(
+            new THREE.Vector3(b.x + 26, Math.max(18, b.h + 14), b.z + 32),
+            new THREE.Vector3(b.x, b.h * 0.5, b.z)
+          );
+        }
+      }
+    });
+
+    const sliderEl = document.getElementById('time-slider');
+    sliderEl.addEventListener('input', () => {
+      sliderProgress = Number(sliderEl.value) / 1000;
+      updateTimelineAndFilters();
+    });
+
+    const btnPlay = document.getElementById('btn-play');
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      if (isPlaying && sliderProgress >= 0.999) {
+        sliderProgress = 0;
+        sliderEl.value = '0';
+      }
+      btnPlay.textContent = isPlaying ? '⏸ Jeda' : '▶ Putar';
+      btnPlay.classList.toggle('active', isPlaying);
+    });
+
+    const speeds = [1, 2, 5];
+    let speedIdx = 0;
+    document.getElementById('btn-speed').addEventListener('click', (e) => {
+      speedIdx = (speedIdx + 1) % speeds.length;
+      playSpeed = speeds[speedIdx];
+      e.target.textContent = `${playSpeed}x`;
+    });
+
+    document.getElementById('btn-window-mode').addEventListener('click', (e) => {
+      windowMode = windowMode === 'cumulative' ? 'window30d' : 'cumulative';
+      e.target.textContent = windowMode === 'cumulative' ? 'Mode: Kumulatif' : 'Mode: Jendela 30 Hari';
+      updateTimelineAndFilters();
+    });
+
+    // --- File Loader (Fetch + Drag & Drop / File Picker) ---
+    const overlay = document.getElementById('loader-overlay');
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+
+    document.getElementById('btn-pick-file').addEventListener('click', () => fileInput.click());
+    document.getElementById('btn-open-file').addEventListener('click', () => overlay.classList.remove('hidden'));
+
+    function loadJsonText(text) {
+      try {
+        const parsed = JSON.parse(text);
+        if (!Array.isArray(parsed.buildings)) throw new Error('Field "buildings" tidak ditemukan.');
+        buildCity(parsed);
+        overlay.classList.add('hidden');
+      } catch (err) {
+        document.getElementById('loader-msg').innerHTML =
+          `<span style="color:#f87171">Gagal membaca JSON: ${escapeHtml(err.message)}</span><br/>Pastikan memilih file <b>data.visual.json</b> hasil dari <code>preprocess.js</code>.`;
+      }
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => loadJsonText(reader.result);
+      reader.readAsText(f);
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => loadJsonText(reader.result);
+      reader.readAsText(f);
+    });
+
+    async function tryAutoFetch() {
+      try {
+        const res = await fetch('./data.visual.json');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        buildCity(json);
+        overlay.classList.add('hidden');
+      } catch (_) {
+        document.getElementById('loader-msg').innerHTML =
+          `Tidak dapat memuat otomatis <code>./data.visual.json</code> (kemungkinan dibuka via <code>file://</code>).<br/>Tarik file <b>data.visual.json</b> ke sini atau klik tombol di bawah.`;
+      }
+    }
+    tryAutoFetch();
+
+    // --- Loop Animasi 60 FPS ---
+    const clock = new THREE.Clock();
+    let fpsFrames = 0;
+    let fpsLastMs = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.1, clock.getDelta());
+      const elapsed = clock.elapsedTime;
+
+      // Putar timeline otomatis
+      if (isPlaying && dataset) {
+        sliderProgress += dt * 0.045 * playSpeed;
+        if (sliderProgress >= 1) {
+          sliderProgress = 1;
+          isPlaying = false;
+          btnPlay.textContent = '▶ Putar';
+          btnPlay.classList.remove('active');
+        }
+        sliderEl.value = String(Math.round(sliderProgress * 1000));
+        updateTimelineAndFilters();
+      }
+
+      // Animasi kedipan jendela (frekuensi tempo percakapan + boost recency slider)
+      if (windowMesh && buildings.length > 0) {
+        for (let i = 0; i < buildings.length; i++) {
+          if (!visibleFlags[i]) continue;
+          const b = buildings[i];
+          const pulse = 0.5 + 0.5 * Math.sin(elapsed * b.br * Math.PI * 2 + b.ph);
+          const recencyBoost = 0.35 + recencyFactors[i] * 0.95;
+          const intensity = (0.28 + pulse * 0.72) * recencyBoost;
+          tmpColor.copy(baseWindowColors[i]).multiplyScalar(intensity);
+          windowMesh.setColorAt(i, tmpColor);
+        }
+        windowMesh.instanceColor.needsUpdate = true;
+      }
+
+      // Animasi fly-to kamera
+      if (camAnim) {
+        const t = Math.min(1, (performance.now() - camAnim.startTime) / camAnim.duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, ease);
+        controls.target.lerpVectors(camAnim.fromTarget, camAnim.toTarget, ease);
+        if (t >= 1) camAnim = null;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      // Meter FPS tiap 500 ms
+      fpsFrames++;
+      const now = performance.now();
+      if (now - fpsLastMs >= 500) {
+        const fps = Math.round((fpsFrames * 1000) / (now - fpsLastMs));
+        document.getElementById('stat-fps').textContent = String(fps);
+        fpsFrames = 0;
+        fpsLastMs = now;
+      }
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

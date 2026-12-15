@@ -1,0 +1,2432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>京都の夢 — A Peaceful Night in Kyoto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&family=Noto+Serif+JP:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-navy: #090d1a;
+      --glass-bg: rgba(12, 16, 30, 0.48);
+      --glass-bg-hover: rgba(24, 30, 52, 0.68);
+      --glass-border: rgba(246, 239, 230, 0.14);
+      --glass-border-active: rgba(247, 184, 201, 0.5);
+      --cream: #f6efe6;
+      --cream-muted: rgba(246, 239, 230, 0.68);
+      --sakura: #f7b8c9;
+      --lantern: #ff9c54;
+      --vermilion: #d94e3b;
+      --shadow-soft: 0 12px 36px rgba(4, 6, 15, 0.45);
+      --radius-pill: 999px;
+      --radius-card: 16px;
+      --transition: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-navy);
+      color: var(--cream);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Subtle cinematic vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, transparent 55%, rgba(5, 8, 18, 0.58) 100%);
+      transition: opacity 0.8s ease;
+    }
+
+    /* UI Layer */
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 26px 32px 28px;
+      transition: opacity 0.6s ease;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    body.cinematic-active .top-bar {
+      opacity: 0.22;
+      transform: translateY(-6px);
+    }
+
+    body.cinematic-active .top-bar:hover {
+      opacity: 0.95;
+      transform: translateY(0);
+    }
+
+    /* Glass Panels */
+    .glass-panel {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-soft);
+      transition: background var(--transition), border-color var(--transition), transform var(--transition);
+    }
+
+    /* Brand / Title Panel */
+    .title-panel {
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .jp-seal {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(247, 184, 201, 0.35);
+      background: linear-gradient(145deg, rgba(217, 78, 59, 0.25), rgba(247, 184, 201, 0.1));
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: var(--sakura);
+    }
+
+    .title-text h1 {
+      font-family: 'Noto Serif JP', serif;
+      font-weight: 400;
+      font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+      letter-spacing: 0.14em;
+      line-height: 1.2;
+      color: var(--cream);
+      text-shadow: 0 2px 14px rgba(247, 184, 201, 0.25);
+    }
+
+    .title-text .subtitle {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      color: var(--sakura);
+      margin-top: 2px;
+    }
+
+    .location-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 7px;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cream-muted);
+    }
+
+    .location-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--lantern);
+      box-shadow: 0 0 8px var(--lantern);
+    }
+
+    /* Right Telemetry Panel (Clock & Weather) */
+    .atmosphere-panel {
+      padding: 14px 20px;
+      text-align: right;
+      min-width: 215px;
+    }
+
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    #live-clock {
+      font-family: 'Inter', sans-serif;
+      font-weight: 300;
+      font-size: 1.45rem;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+      color: var(--cream);
+    }
+
+    .clock-zone {
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      color: var(--sakura);
+      text-transform: uppercase;
+    }
+
+    .weather-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--cream-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .weather-divider {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(246, 239, 230, 0.35);
+    }
+
+    /* Interactive Poetic Toast */
+    .poetic-toast {
+      position: fixed;
+      bottom: 102px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 12;
+      pointer-events: none;
+      padding: 10px 20px;
+      border-radius: var(--radius-pill);
+      background: rgba(12, 16, 30, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(247, 184, 201, 0.28);
+      color: var(--cream);
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+    }
+
+    .poetic-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom Control Dock */
+    .bottom-dock-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hint-text {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(246, 239, 230, 0.48);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+      transition: opacity 0.6s ease;
+    }
+
+    body.cinematic-active .hint-text {
+      opacity: 0;
+    }
+
+    .control-dock {
+      padding: 8px 10px;
+      border-radius: var(--radius-pill);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--cream-muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      padding: 9px 15px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition);
+      white-space: nowrap;
+    }
+
+    .ctrl-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn:hover {
+      color: var(--cream);
+      background: rgba(246, 239, 230, 0.08);
+    }
+
+    .ctrl-btn.active {
+      color: var(--cream);
+      background: rgba(247, 184, 201, 0.16);
+      border-color: var(--glass-border-active);
+      box-shadow: 0 0 18px rgba(247, 184, 201, 0.14);
+    }
+
+    .ctrl-btn.active svg {
+      color: var(--sakura);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(246, 239, 230, 0.12);
+      margin: 0 2px;
+    }
+
+    /* Loading & Error Overlays */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 40%, #141c36 0%, #070a14 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-emblem {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1px solid rgba(247, 184, 201, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--sakura);
+      box-shadow: 0 0 32px rgba(247, 184, 201, 0.18);
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 22px rgba(247, 184, 201, 0.15); }
+      50% { transform: scale(1.05); box-shadow: 0 0 38px rgba(247, 184, 201, 0.35); }
+    }
+
+    .loader-title {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 1.5rem;
+      letter-spacing: 0.25em;
+      color: var(--cream);
+    }
+
+    .loader-sub {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 1rem;
+      color: var(--cream-muted);
+    }
+
+    .loader-bar-track {
+      width: 180px;
+      height: 2px;
+      background: rgba(246, 239, 230, 0.12);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .loader-bar-fill {
+      width: 35%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--lantern), var(--sakura));
+      border-radius: 2px;
+      transition: width 0.35s ease;
+    }
+
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(8, 11, 22, 0.94);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      gap: 14px;
+    }
+
+    #error-overlay.visible {
+      display: flex;
+    }
+
+    #error-overlay h2 {
+      font-family: 'Noto Serif JP', serif;
+      color: var(--sakura);
+      font-weight: 400;
+    }
+
+    #error-overlay p {
+      max-width: 440px;
+      color: var(--cream-muted);
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+      .ui-layer {
+        padding: 16px 16px 18px;
+      }
+      .top-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .atmosphere-panel {
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 16px;
+        min-width: 0;
+      }
+      .clock-row, .weather-row {
+        justify-content: flex-start;
+        margin-top: 0;
+      }
+      .ctrl-btn {
+        padding: 8px 11px;
+        font-size: 0.72rem;
+      }
+      .ctrl-btn span {
+        display: none;
+      }
+      .dock-sep {
+        display: none;
+      }
+      .poetic-toast {
+        font-size: 0.88rem;
+        white-space: normal;
+        text-align: center;
+        max-width: 86vw;
+      }
+    }
+  </style>
+
+  <!-- Three.js & OrbitControls via CDN Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loader-emblem">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M4 7h16M6 10h12M8 7v13M16 7v13M3 5c5 1.8 13 1.8 18 0" />
+      </svg>
+    </div>
+    <div class="loader-title">京都の夢</div>
+    <div class="loader-sub">Crafting a peaceful Kyoto nightscape...</div>
+    <div class="loader-bar-track">
+      <div class="loader-bar-fill" id="loader-progress"></div>
+    </div>
+  </div>
+
+  <!-- Error Fallback Overlay -->
+  <div id="error-overlay">
+    <h2>Unable to Initialize 3D Scene</h2>
+    <p id="error-message">Your browser may not support WebGL or the 3D graphics library could not be loaded. Please try refreshing or using a modern browser with hardware acceleration enabled.</p>
+  </div>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <!-- Poetic Interaction Toast -->
+  <div class="poetic-toast" id="poetic-toast"></div>
+
+  <!-- Minimalist Japanese Glassmorphism UI -->
+  <div class="ui-layer">
+    <header class="top-bar">
+      <div class="glass-panel title-panel">
+        <div class="jp-seal" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M3 6c5.5 2 12.5 2 18 0M5 9.5h14M8 8v12M16 8v12" />
+          </svg>
+        </div>
+        <div class="title-text">
+          <h1>京都の夢</h1>
+          <div class="subtitle">A Dreamlike Journey Through Kyoto</div>
+          <div class="location-badge">
+            <span class="location-dot"></span>
+            <span>Kyoto, Japan</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-panel atmosphere-panel">
+        <div class="clock-row">
+          <span id="live-clock">21:45:00</span>
+          <span class="clock-zone">JST</span>
+        </div>
+        <div class="weather-row" id="weather-info">
+          <span id="weather-temp">14°C</span>
+          <span class="weather-divider"></span>
+          <span id="weather-cond">After Rain · Light Mist</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="bottom-dock-wrap">
+      <div class="hint-text">Drag to orbit · Scroll to zoom · Click lanterns, torii, or sakura trees</div>
+      <nav class="glass-panel control-dock" aria-label="Environment Controls">
+        <button class="ctrl-btn" id="btn-atmosphere" title="Toggle Night / Day Atmosphere">
+          <svg id="icon-atmosphere" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <span id="label-atmosphere">Night</span>
+        </button>
+
+        <button class="ctrl-btn active" id="btn-sakura" title="Toggle Falling Sakura Petals">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3c2 2.5 3.5 5 2 8 3-1.5 5.5 0 7 2.5-2.5 1.5-5 2-7.5.5 1.5 2.5 1 5.5-1.5 7.5-2.5-2-3-5-1.5-7.5-2.5 1.5-5 1-7.5-.5C4.5 11 7 9.5 10 11c-1.5-3 0-5.5 2-8z" />
+          </svg>
+          <span>Sakura</span>
+        </button>
+
+        <button class="ctrl-btn" id="btn-audio" title="Toggle Ambient Japanese Soundscape">
+          <svg id="icon-audio" viewBox="0 0 24 24">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <span id="label-audio">Sound Off</span>
+        </button>
+
+        <div class="dock-sep"></div>
+
+        <button class="ctrl-btn" id="btn-cinematic" title="Toggle Cinematic Camera Tour">
+          <svg viewBox="0 0 24 24">
+            <rect x="2" y="6" width="15" height="12" rx="2" />
+            <polygon points="17 10 22 7 22 17 17 14 17 10" />
+          </svg>
+          <span>Cinematic</span>
+        </button>
+
+        <button class="ctrl-btn" id="btn-reset" title="Reset Camera Position">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <polyline points="3 3 3 8 8 8" />
+          </svg>
+          <span>Reset</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. ERROR HANDLING & LOADING UTILITIES
+    // =========================================================================
+    const loadingScreen = document.getElementById('loading-screen');
+    const loaderProgress = document.getElementById('loader-progress');
+    const errorOverlay = document.getElementById('error-overlay');
+    const errorMessage = document.getElementById('error-message');
+
+    function showError(msg) {
+      errorMessage.textContent = msg;
+      errorOverlay.classList.add('visible');
+      loadingScreen.classList.add('hidden');
+    }
+
+    function setProgress(pct) {
+      loaderProgress.style.width = `${pct}%`;
+    }
+
+    // Check WebGL availability
+    try {
+      const testCanvas = document.createElement('canvas');
+      const gl = testCanvas.getContext('webgl2') || testCanvas.getContext('webgl');
+      if (!gl) throw new Error('WebGL is not supported by your browser or graphics driver.');
+    } catch (err) {
+      showError(err.message);
+      throw err;
+    }
+
+    // =========================================================================
+    // 2. LIVE KYOTO DIGITAL CLOCK & POETIC TOAST
+    // =========================================================================
+    const clockEl = document.getElementById('live-clock');
+    function updateKyotoClock() {
+      const now = new Date();
+      try {
+        const jst = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Tokyo',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).format(now);
+        clockEl.textContent = jst;
+      } catch {
+        clockEl.textContent = now.toTimeString().slice(0, 8);
+      }
+    }
+    updateKyotoClock();
+    const clockInterval = setInterval(updateKyotoClock, 1000);
+
+    const toastEl = document.getElementById('poetic-toast');
+    let toastTimer = null;
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 3600);
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL TEXTURES (Zero external image dependencies)
+    // =========================================================================
+    const disposables = { geometries: [], materials: [], textures: [] };
+    const trackTex = (t) => { disposables.textures.push(t); return t; };
+    const trackGeo = (g) => { disposables.geometries.push(g); return g; };
+    const trackMat = (m) => { disposables.materials.push(m); return m; };
+
+    // Wet Kyoto Stone Pavement (Diffuse + Roughness + Bump)
+    function createWetStoneTextures() {
+      const size = 512;
+      const diffCanvas = document.createElement('canvas');
+      const roughCanvas = document.createElement('canvas');
+      const bumpCanvas = document.createElement('canvas');
+      diffCanvas.width = roughCanvas.width = bumpCanvas.width = size;
+      diffCanvas.height = roughCanvas.height = bumpCanvas.height = size;
+
+      const dCtx = diffCanvas.getContext('2d');
+      const rCtx = roughCanvas.getContext('2d');
+      const bCtx = bumpCanvas.getContext('2d');
+
+      // Mortar base (damp dark slate)
+      dCtx.fillStyle = '#181c26';
+      dCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#383838'; // shiny wet crevices
+      rCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#151515';
+      bCtx.fillRect(0, 0, size, size);
+
+      // Irregular traditional Kyoto flagstones
+      const rows = 10;
+      const rowH = size / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = (r % 2) * -28;
+        while (x < size) {
+          const w = 52 + Math.floor(Math.sin(r * 13.7 + x * 0.17) * 18 + 18);
+          const pad = 3.5;
+          const shade = 38 + Math.floor(((Math.sin(r * 7.3 + x * 0.31) + 1) * 0.5) * 26);
+          const blueTint = 8 + Math.floor(((Math.cos(r * 4.1 + x * 0.2) + 1) * 0.5) * 10);
+
+          dCtx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + blueTint})`;
+          dCtx.fillRect(x + pad, r * rowH + pad, w - pad * 2, rowH - pad * 2);
+
+          // Subtle wet sheen variation per stone
+          const roughVal = 55 + Math.floor(((Math.sin(r * 11.1 + x * 0.43) + 1) * 0.5) * 85);
+          rCtx.fillStyle = `rgb(${roughVal},${roughVal},${roughVal})`;
+          rCtx.fillRect(x + pad, r * rowH + pad, w - pad * 2, rowH - pad * 2);
+
+          // Raised stone bump
+          bCtx.fillStyle = `rgb(185,185,185)`;
+          bCtx.fillRect(x + pad, r * rowH + pad, w - pad * 2, rowH - pad * 2);
+
+          // Fine mineral grain
+          for (let g = 0; g < 16; g++) {
+            const gx = x + pad + Math.random() * Math.max(2, w - pad * 2);
+            const gy = r * rowH + pad + Math.random() * Math.max(2, rowH - pad * 2);
+            dCtx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
+            dCtx.fillRect(gx, gy, 2, 2);
+          }
+          x += w;
+        }
+      }
+
+      // Glossy damp rain patches in roughness map
+      for (let p = 0; p < 7; p++) {
+        const px = Math.random() * size;
+        const py = Math.random() * size;
+        const pr = 40 + Math.random() * 75;
+        const grad = rCtx.createRadialGradient(px, py, 4, px, py, pr);
+        grad.addColorStop(0, 'rgba(12, 12, 12, 0.85)');
+        grad.addColorStop(1, 'rgba(12, 12, 12, 0)');
+        rCtx.fillStyle = grad;
+        rCtx.beginPath();
+        rCtx.arc(px, py, pr, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+
+      const setupRepeat = (canvas, isSRGB = false) => {
+        const tex = trackTex(new THREE.CanvasTexture(canvas));
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3, 14);
+        tex.anisotropy = 4;
+        if (isSRGB) tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      };
+
+      return {
+        map: setupRepeat(diffCanvas, true),
+        roughnessMap: setupRepeat(roughCanvas, false),
+        bumpMap: setupRepeat(bumpCanvas, false)
+      };
+    }
+
+    // Warm Shoji Paper Window Lattice Texture
+    function createShojiTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+
+      const grad = ctx.createRadialGradient(128, 138, 12, 128, 128, 150);
+      grad.addColorStop(0, '#ffe8b8');
+      grad.addColorStop(0.65, '#f2b166');
+      grad.addColorStop(1, '#c97538');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Wooden Kumiko grid
+      ctx.strokeStyle = '#2d1c14';
+      ctx.lineWidth = 5;
+      for (let i = 0; i <= 4; i++) {
+        const pos = i * 64;
+        ctx.beginPath(); ctx.moveTo(pos, 0); ctx.lineTo(pos, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, pos); ctx.lineTo(256, pos); ctx.stroke();
+      }
+      ctx.lineWidth = 10;
+      ctx.strokeRect(0, 0, 256, 256);
+
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Traditional Kawara Roof Tile Texture
+    function createRoofTileTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1f232e';
+      ctx.fillRect(0, 0, 256, 256);
+
+      for (let y = 0; y < 256; y += 24) {
+        for (let x = 0; x < 256; x += 20) {
+          const grad = ctx.createLinearGradient(x, y, x + 20, y);
+          grad.addColorStop(0, '#161922');
+          grad.addColorStop(0.5, '#303748');
+          grad.addColorStop(1, '#14171f');
+          ctx.fillStyle = grad;
+          ctx.fillRect(x, y, 19, 22);
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(0, y + 21, 256, 3);
+      }
+
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 2);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Soft Radial Glow Sprite (for lanterns, moon halo, volumetric-like aura)
+    function createRadialGlowTexture(innerColor, midColor, outerColor = 'rgba(0,0,0,0)') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grad.addColorStop(0, innerColor);
+      grad.addColorStop(0.32, midColor);
+      grad.addColorStop(1, outerColor);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Procedural Full Moon Surface Texture
+    function createMoonTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(110, 105, 10, 128, 128, 128);
+      grad.addColorStop(0, '#fffcf2');
+      grad.addColorStop(0.75, '#f4e8cf');
+      grad.addColorStop(1, '#d8c9aa');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Subtle lunar maria
+      for (let i = 0; i < 24; i++) {
+        const x = 35 + Math.random() * 186;
+        const y = 35 + Math.random() * 186;
+        const r = 10 + Math.random() * 34;
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, 'rgba(130, 138, 155, 0.22)');
+        g.addColorStop(1, 'rgba(130, 138, 155, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Soft Cloud Puff Texture
+    function createCloudTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      const puffs = [
+        [150, 135, 95], [240, 115, 115], [340, 132, 92], [200, 150, 80], [295, 152, 85]
+      ];
+      puffs.forEach(([x, y, r]) => {
+        const g = ctx.createRadialGradient(x, y, 10, x, y, r);
+        g.addColorStop(0, 'rgba(220, 228, 255, 0.34)');
+        g.addColorStop(0.55, 'rgba(175, 190, 230, 0.14)');
+        g.addColorStop(1, 'rgba(150, 165, 210, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    setProgress(20);
+
+    // =========================================================================
+    // 4. CORE THREE.JS SETUP (Scene, Camera, Renderer, OrbitControls)
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const nightFogColor = new THREE.Color('#0c1226');
+    const dayFogColor = new THREE.Color('#d7d0db');
+    scene.fog = new THREE.FogExp2(nightFogColor.getHex(), 0.0145);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 260);
+    // Start slightly elevated for cinematic initial crane-in
+    camera.position.set(-4, 13.5, 36);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.enablePan = true;
+    controls.panSpeed = 0.55;
+    controls.rotateSpeed = 0.65;
+    controls.zoomSpeed = 0.8;
+    controls.minDistance = 6;
+    controls.maxDistance = 42;
+    controls.minPolarAngle = 0.22;
+    controls.maxPolarAngle = Math.PI / 2 - 0.045; // Prevent going below ground
+    controls.target.set(0, 3.8, -6);
+
+    const defaultCamPos = new THREE.Vector3(2.4, 4.1, 23.5);
+    const defaultTarget = new THREE.Vector3(0.4, 4.2, -9.0);
+
+    // Camera transition state
+    let introActive = true;
+    let introProgress = 0;
+    let resetActive = false;
+    let cinematicMode = false;
+    let cinematicTime = 0;
+
+    // Cancel automatic camera moves if the user interacts manually
+    controls.addEventListener('start', () => {
+      introActive = false;
+      resetActive = false;
+      if (cinematicMode) {
+        cinematicMode = false;
+        document.getElementById('btn-cinematic').classList.remove('active');
+        document.body.classList.remove('cinematic-active');
+      }
+    });
+
+    // =========================================================================
+    // 5. SKY DOME, MOON, STARS, CLOUDS & DISTANT KYOTO MOUNTAINS
+    // =========================================================================
+    const skyUniforms = {
+      uTopColor: { value: new THREE.Color('#050816') },
+      uMidColor: { value: new THREE.Color('#131c3d') },
+      uBottomColor: { value: new THREE.Color('#272445') }
+    };
+
+    const skyMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vWorldPosition;
+        void main() {
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = worldPosition.xyz;
+          gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uBottomColor;
+        varying vec3 vWorldPosition;
+        void main() {
+          float h = normalize(vWorldPosition).y;
+          vec3 col = mix(uBottomColor, uMidColor, smoothstep(-0.05, 0.28, h));
+          col = mix(col, uTopColor, smoothstep(0.24, 0.85, h));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    }));
+    const skyDome = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(175, 32, 20)), skyMat);
+    scene.add(skyDome);
+
+    // Large Glowing Moon
+    const moonGroup = new THREE.Group();
+    const moonTex = createMoonTexture();
+    const moonMat = trackMat(new THREE.MeshBasicMaterial({ map: moonTex, fog: false }));
+    const moonMesh = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(7.2, 32, 32)), moonMat);
+    moonGroup.add(moonMesh);
+
+    const moonGlowTex = createRadialGlowTexture('rgba(255, 245, 220, 0.72)', 'rgba(185, 205, 255, 0.22)', 'rgba(0,0,0,0)');
+    const moonHaloMat = trackMat(new THREE.SpriteMaterial({
+      map: moonGlowTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    }));
+    const moonHalo = new THREE.Sprite(moonHaloMat);
+    moonHalo.scale.set(42, 42, 1);
+    moonGroup.add(moonHalo);
+
+    moonGroup.position.set(-24, 42, -98);
+    scene.add(moonGroup);
+
+    // Twinkling Night Stars
+    const starCount = 420;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(0.18 + Math.random() * 0.82);
+      const r = 148 + Math.random() * 15;
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.cos(phi);
+      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = trackGeo(new THREE.BufferGeometry());
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = trackMat(new THREE.PointsMaterial({
+      color: '#f5f0ff',
+      size: 0.75,
+      transparent: true,
+      opacity: 0.85,
+      fog: false,
+      depthWrite: false
+    }));
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    // Slowly Drifting Clouds
+    const cloudTex = createCloudTexture();
+    const cloudMat = trackMat(new THREE.MeshBasicMaterial({
+      map: cloudTex,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }));
+    const clouds = [];
+    for (let i = 0; i < 12; i++) {
+      const cloud = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(42 + Math.random() * 24, 16 + Math.random() * 8)), cloudMat);
+      cloud.position.set(-90 + i * 18 + Math.random() * 10, 32 + Math.random() * 16, -65 - Math.random() * 48);
+      cloud.rotation.y = (Math.random() - 0.5) * 0.25;
+      cloud.userData.speed = 0.28 + Math.random() * 0.32;
+      scene.add(cloud);
+      clouds.push(cloud);
+    }
+
+    // Distant Layered Kyoto Mountains (Higashiyama Silhouette)
+    function createMountainRing(radius, heightBase, heightAmp, color, yOffset, seed) {
+      const segs = 72;
+      const geo = trackGeo(new THREE.CylinderGeometry(radius, radius * 1.06, 1, segs, 1, true));
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y > 0) {
+          const angle = Math.atan2(pos.getZ(i), pos.getX(i));
+          const ridge =
+            Math.sin(angle * 3 + seed) * 0.45 +
+            Math.sin(angle * 7 + seed * 2.1) * 0.28 +
+            Math.cos(angle * 13 + seed * 0.7) * 0.14 +
+            Math.sin(angle * 21 - seed) * 0.08;
+          pos.setY(i, heightBase + (ridge + 0.8) * heightAmp);
+        } else {
+          pos.setY(i, -6);
+        }
+      }
+      geo.computeVertexNormals();
+      const mat = trackMat(new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.96,
+        metalness: 0.02,
+        side: THREE.BackSide
+      }));
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = yOffset;
+      scene.add(mesh);
+      return mat;
+    }
+    const farMtnMat = createMountainRing(115, 8, 16, '#0d1428', -1, 1.4);
+    const nearMtnMat = createMountainRing(86, 4, 11, '#121a30', -1.5, 4.2);
+
+    // =========================================================================
+    // 6. LIGHTING SYSTEM (Moonlight, Ambient, Warm Lanterns, Sakura Glow)
+    // =========================================================================
+    const ambientLight = new THREE.AmbientLight('#273259', 0.65);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight('#5c78c4', '#1d1624', 0.65);
+    scene.add(hemiLight);
+
+    const moonLight = new THREE.DirectionalLight('#9cb8ff', 1.45);
+    moonLight.position.set(-22, 34, -26);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.set(1024, 1024);
+    moonLight.shadow.camera.near = 5;
+    moonLight.shadow.camera.far = 115;
+    moonLight.shadow.camera.left = -36;
+    moonLight.shadow.camera.right = 36;
+    moonLight.shadow.camera.top = 36;
+    moonLight.shadow.camera.bottom = -36;
+    moonLight.shadow.bias = -0.0008;
+    scene.add(moonLight);
+
+    // Strategic warm lantern point lights (budgeted for smooth FPS)
+    const lanternLights = [];
+    const lanternLightCoords = [
+      { pos: [-5.2, 3.6, 17.5], color: '#ff8a3d', intensity: 14, dist: 16 },
+      { pos: [5.2, 3.6, 17.5], color: '#ff8238', intensity: 14, dist: 16 },
+      { pos: [0, 3.4, 11.0], color: '#ff9b52', intensity: 13, dist: 16 },     // Bridge
+      { pos: [0, 4.4, 2.8], color: '#ff7b3b', intensity: 16, dist: 18 },      // Torii Gate
+      { pos: [-5.5, 3.6, -9.5], color: '#ff8a3d', intensity: 15, dist: 17 },
+      { pos: [5.5, 3.6, -12.0], color: '#ff8238', intensity: 15, dist: 17 },
+      { pos: [-9.5, 5.2, -25.5], color: '#ff9648', intensity: 18, dist: 22 }, // Temple
+      { pos: [5.5, 7.5, -31.5], color: '#ff8e42', intensity: 22, dist: 28 }   // Pagoda
+    ];
+
+    lanternLightCoords.forEach((cfg, idx) => {
+      const pl = new THREE.PointLight(cfg.color, cfg.intensity, cfg.dist, 1.55);
+      pl.position.set(...cfg.pos);
+      scene.add(pl);
+      lanternLights.push({
+        light: pl,
+        baseIntensity: cfg.intensity,
+        phase: idx * 1.7 + Math.random() * 3,
+        boost: 0
+      });
+    });
+
+    // Soft pink sakura illumination
+    const sakuraLight1 = new THREE.PointLight('#ff9ec0', 8, 18, 1.5);
+    sakuraLight1.position.set(-7.5, 5.5, 7.5);
+    scene.add(sakuraLight1);
+
+    const sakuraLight2 = new THREE.PointLight('#ffb0cc', 8, 18, 1.5);
+    sakuraLight2.position.set(8.0, 5.8, -4.5);
+    scene.add(sakuraLight2);
+
+    setProgress(40);
+
+    // =========================================================================
+    // 7. WET KYOTO STONE STREET, PUDDLES, REFLECTIONS & ANIMATED STREAM
+    // =========================================================================
+    const stoneTextures = createWetStoneTextures();
+
+    // Surrounding dark earth / moss ground
+    const terrainMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#131720',
+      roughness: 0.92,
+      metalness: 0.05
+    }));
+    const terrain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(180, 180)), terrainMat);
+    terrain.rotation.x = -Math.PI / 2;
+    terrain.position.y = -0.08;
+    terrain.receiveShadow = true;
+    scene.add(terrain);
+
+    // Main Wet Stone Street (split before and after the stream at z=11)
+    const streetMat = trackMat(new THREE.MeshStandardMaterial({
+      map: stoneTextures.map,
+      roughnessMap: stoneTextures.roughnessMap,
+      bumpMap: stoneTextures.bumpMap,
+      bumpScale: 0.06,
+      roughness: 0.28,
+      metalness: 0.22
+    }));
+
+    // South street section (z = 14.5 to 36)
+    const streetSouth = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(10.5, 22)), streetMat);
+    streetSouth.rotation.x = -Math.PI / 2;
+    streetSouth.position.set(0, 0.01, 25.5);
+    streetSouth.receiveShadow = true;
+    scene.add(streetSouth);
+
+    // North street section (z = -44 to 7.5)
+    const streetNorth = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(10.5, 52)), streetMat);
+    streetNorth.rotation.x = -Math.PI / 2;
+    streetNorth.position.set(0, 0.01, -18.5);
+    streetNorth.receiveShadow = true;
+    scene.add(streetNorth);
+
+    // Stone Curbs along the street
+    const curbMat = trackMat(new THREE.MeshStandardMaterial({ color: '#2b303c', roughness: 0.72 }));
+    [-5.3, 5.3].forEach((x) => {
+      const curbN = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.45, 0.2, 52)), curbMat);
+      curbN.position.set(x, 0.08, -18.5);
+      curbN.receiveShadow = true;
+      scene.add(curbN);
+
+      const curbS = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.45, 0.2, 22)), curbMat);
+      curbS.position.set(x, 0.08, 25.5);
+      curbS.receiveShadow = true;
+      scene.add(curbS);
+    });
+
+    // Glossy Rain Puddles + Warm Reflection Decals
+    const puddleMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#101829',
+      roughness: 0.04,
+      metalness: 0.85,
+      transparent: true,
+      opacity: 0.78
+    }));
+    const puddleData = [
+      { x: -1.6, z: 18.2, sx: 2.3, sz: 1.5, rot: 0.3 },
+      { x: 2.1, z: 4.5, sx: 1.9, sz: 1.3, rot: -0.4 },
+      { x: -1.4, z: -4.2, sx: 2.6, sz: 1.6, rot: 0.15 },
+      { x: 1.8, z: -13.5, sx: 2.2, sz: 1.4, rot: -0.25 },
+      { x: -0.8, z: -22.0, sx: 2.8, sz: 1.7, rot: 0.1 }
+    ];
+    const puddleGeo = trackGeo(new THREE.CircleGeometry(1, 20));
+    puddleData.forEach((p) => {
+      const m = new THREE.Mesh(puddleGeo, puddleMat);
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = p.rot;
+      m.scale.set(p.sx, p.sz, 1);
+      m.position.set(p.x, 0.025, p.z);
+      m.receiveShadow = true;
+      scene.add(m);
+    });
+
+    // Subtle glowing reflection pools on wet pavement under key lanterns
+    const warmReflTex = createRadialGlowTexture('rgba(255, 145, 68, 0.42)', 'rgba(255, 95, 50, 0.14)', 'rgba(0,0,0,0)');
+    const warmReflMat = trackMat(new THREE.MeshBasicMaterial({
+      map: warmReflTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.72
+    }));
+    const reflectionSpots = [
+      [-3.5, 17.8], [3.5, 17.8], [0, 2.8], [-3.6, -9.5], [3.6, -12.0], [-3.2, -19.5], [3.4, -21.5]
+    ];
+    const reflPlanes = [];
+    reflectionSpots.forEach(([x, z]) => {
+      const rp = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.5, 7.5)), warmReflMat);
+      rp.rotation.x = -Math.PI / 2;
+      rp.position.set(x, 0.032, z);
+      scene.add(rp);
+      reflPlanes.push(rp);
+    });
+
+    // Animated Kyoto Stream (Custom GLSL Ripple Shader) running across z = 11
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uDeepColor: { value: new THREE.Color('#091326') },
+      uShallowColor: { value: new THREE.Color('#182a4a') },
+      uLanternGlow: { value: new THREE.Color('#ff8e47') },
+      uDayFactor: { value: 0.0 }
+    };
+    const waterMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: waterUniforms,
+      transparent: true,
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec3 pos = position;
+          pos.z += sin(pos.x * 1.4 + uTime * 1.8) * 0.03 + cos(pos.y * 2.2 - uTime * 1.4) * 0.02;
+          vec4 wp = modelMatrix * vec4(pos, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uDeepColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uLanternGlow;
+        uniform float uDayFactor;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+
+        void main() {
+          float wave1 = sin(vWorldPos.x * 2.2 + uTime * 2.0 + sin(vWorldPos.z * 3.0)) * 0.5 + 0.5;
+          float wave2 = cos(vWorldPos.x * 3.8 - uTime * 1.6 + vWorldPos.z * 4.5) * 0.5 + 0.5;
+          float ripple = wave1 * 0.55 + wave2 * 0.45;
+
+          vec3 col = mix(uDeepColor, uShallowColor, ripple * 0.65);
+
+          // Shimmering moonlight / sunlight streak
+          float shimmer = smoothstep(0.76, 0.98, ripple) * (0.28 + uDayFactor * 0.25);
+          col += vec3(0.75, 0.85, 1.0) * shimmer;
+
+          // Warm lantern reflection near bridge center
+          float bridgeGlow = exp(-abs(vWorldPos.x) * 0.22) * (1.0 - uDayFactor * 0.72);
+          col += uLanternGlow * bridgeGlow * (0.28 + ripple * 0.38);
+
+          gl_FragColor = vec4(col, 0.92);
+        }
+      `
+    }));
+
+    const streamMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(96, 7.2, 64, 12)), waterMat);
+    streamMesh.rotation.x = -Math.PI / 2;
+    streamMesh.position.set(0, -0.35, 11.0);
+    scene.add(streamMesh);
+
+    // Stone Embankment Walls along the stream
+    const bankMat = trackMat(new THREE.MeshStandardMaterial({ color: '#272c38', roughness: 0.85 }));
+    [7.4, 14.6].forEach((z) => {
+      const bank = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(96, 0.7, 0.55)), bankMat);
+      bank.position.set(0, -0.25, z);
+      bank.receiveShadow = true;
+      scene.add(bank);
+    });
+
+    // =========================================================================
+    // 8. SHARED ARCHITECTURAL MATERIALS & INTERACTIVE REGISTRY
+    // =========================================================================
+    const interactiveObjects = [];
+    function registerInteractive(obj, type, message) {
+      obj.userData.interactive = true;
+      obj.userData.type = type;
+      obj.userData.message = message;
+      interactiveObjects.push(obj);
+    }
+
+    const shojiTex = createShojiTexture();
+    const roofTex = createRoofTileTexture();
+
+    const darkWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: '#251a15', roughness: 0.82 }));
+    const warmWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: '#4d3020', roughness: 0.76 }));
+    const plasterMat = trackMat(new THREE.MeshStandardMaterial({ color: '#cfc5b7', roughness: 0.88 }));
+    const vermilionMat = trackMat(new THREE.MeshStandardMaterial({ color: '#b83227', roughness: 0.55, metalness: 0.08 }));
+    const goldMat = trackMat(new THREE.MeshStandardMaterial({ color: '#d4a652', roughness: 0.32, metalness: 0.78 }));
+    const stoneMat = trackMat(new THREE.MeshStandardMaterial({ color: '#585d6b', roughness: 0.88 }));
+    const roofMat = trackMat(new THREE.MeshStandardMaterial({ map: roofTex, color: '#2b3242', roughness: 0.52, metalness: 0.16 }));
+    const shojiMat = trackMat(new THREE.MeshStandardMaterial({
+      map: shojiTex,
+      emissive: new THREE.Color('#ff9d47'),
+      emissiveMap: shojiTex,
+      emissiveIntensity: 0.95,
+      roughness: 0.6
+    }));
+
+    // =========================================================================
+    // 9. TRADITIONAL JAPANESE ARCHED BRIDGE (Taiko-bashi)
+    // =========================================================================
+    function buildBridge() {
+      const group = new THREE.Group();
+      group.position.set(0, 0, 11.0);
+
+      const plankCount = 19;
+      const span = 8.4;
+      const width = 5.4;
+      const archH = 1.05;
+
+      const plankGeo = trackGeo(new THREE.BoxGeometry(width, 0.16, 0.44));
+      for (let i = 0; i < plankCount; i++) {
+        const t = i / (plankCount - 1);
+        const z = (t - 0.5) * span;
+        const y = Math.sin(t * Math.PI) * archH;
+        const slope = Math.cos(t * Math.PI) * (archH * Math.PI / span);
+
+        const plank = new THREE.Mesh(plankGeo, warmWoodMat);
+        plank.position.set(0, y, z);
+        plank.rotation.x = -Math.atan(slope);
+        plank.castShadow = true;
+        plank.receiveShadow = true;
+        group.add(plank);
+      }
+
+      // Vermilion railings & gold giboshi finials
+      const postGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.09, 1.15, 8));
+      const finialGeo = trackGeo(new THREE.SphereGeometry(0.11, 10, 8));
+
+      [-width / 2 + 0.16, width / 2 - 0.16].forEach((sideX) => {
+        const railPoints = [];
+        for (let i = 0; i <= 12; i++) {
+          const t = i / 12;
+          const z = (t - 0.5) * span;
+          const y = Math.sin(t * Math.PI) * archH + 0.98;
+          railPoints.push(new THREE.Vector3(sideX, y, z));
+
+          if (i % 3 === 0) {
+            const post = new THREE.Mesh(postGeo, vermilionMat);
+            post.position.set(sideX, y - 0.45, z);
+            post.castShadow = true;
+            group.add(post);
+
+            const finial = new THREE.Mesh(finialGeo, goldMat);
+            finial.position.set(sideX, y + 0.16, z);
+            group.add(finial);
+          }
+        }
+        const curve = new THREE.CatmullRomCurve3(railPoints);
+        const topRail = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(curve, 24, 0.075, 8, false)), vermilionMat);
+        topRail.castShadow = true;
+        group.add(topRail);
+
+        const midPoints = railPoints.map((p) => new THREE.Vector3(p.x, p.y - 0.42, p.z));
+        const midRail = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(midPoints), 24, 0.05, 6, false)), darkWoodMat);
+        group.add(midRail);
+      });
+
+      registerInteractive(group, 'bridge', 'Taiko-bashi Bridge — listen to the gentle Kyoto stream beneath.');
+      scene.add(group);
+    }
+    buildBridge();
+
+    // =========================================================================
+    // 10. TRADITIONAL TORII GATE
+    // =========================================================================
+    function buildToriiGate(x, z, scale = 1) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      group.scale.setScalar(scale);
+
+      // Left & Right Pillars (Hashira) with stone bases (Kamebara)
+      [-2.7, 2.7].forEach((px) => {
+        const base = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.48, 0.85, 14)), stoneMat);
+        base.position.set(px, 0.42, 0);
+        base.castShadow = true;
+        group.add(base);
+
+        const pillar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.34, 6.2, 16)), vermilionMat);
+        pillar.position.set(px * 0.96, 3.4, 0);
+        pillar.rotation.z = px > 0 ? 0.035 : -0.035;
+        pillar.castShadow = true;
+        pillar.receiveShadow = true;
+        group.add(pillar);
+      });
+
+      // Lower tie beam (Nuki)
+      const nuki = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.6, 0.38, 0.32)), vermilionMat);
+      nuki.position.set(0, 5.15, 0);
+      nuki.castShadow = true;
+      group.add(nuki);
+
+      // Curved upper lintel (Kasagi & Shimaki)
+      const kasagiCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-4.45, 6.72, 0),
+        new THREE.Vector3(-2.2, 6.38, 0),
+        new THREE.Vector3(0, 6.32, 0),
+        new THREE.Vector3(2.2, 6.38, 0),
+        new THREE.Vector3(4.45, 6.72, 0)
+      ]);
+      const shimaki = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(kasagiCurve, 28, 0.24, 8, false)), vermilionMat);
+      shimaki.scale.set(1, 0.85, 1.35);
+      shimaki.castShadow = true;
+      group.add(shimaki);
+
+      const capCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-4.6, 6.95, 0),
+        new THREE.Vector3(-2.2, 6.62, 0),
+        new THREE.Vector3(0, 6.56, 0),
+        new THREE.Vector3(2.2, 6.62, 0),
+        new THREE.Vector3(4.6, 6.95, 0)
+      ]);
+      const kasagiCap = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(capCurve, 28, 0.19, 8, false)), darkWoodMat);
+      kasagiCap.scale.set(1, 0.72, 1.55);
+      kasagiCap.castShadow = true;
+      group.add(kasagiCap);
+
+      // Central Tablet (Gakuzuka)
+      const tablet = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.68, 1.05, 0.18)), darkWoodMat);
+      tablet.position.set(0, 5.75, 0.05);
+      group.add(tablet);
+      const tabletTrim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.42, 0.76, 0.2)), goldMat);
+      tabletTrim.position.set(0, 5.75, 0.06);
+      group.add(tabletTrim);
+
+      registerInteractive(group, 'torii', 'Sacred Torii Gate — stepping from the mundane into the serene.');
+      scene.add(group);
+    }
+    buildToriiGate(0, 2.8, 1.05);
+
+    // =========================================================================
+    // 11. MACHIYA WOODEN TOWNHOUSES (Flanking the Kyoto Street)
+    // =========================================================================
+    const lanternAnchorPositions = []; // Collect positions for InstancedMesh Akachochin lanterns
+
+    function buildMachiyaHouse(x, z, facingRight, variant = 0) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      group.rotation.y = facingRight ? Math.PI / 2 : -Math.PI / 2;
+
+      const width = 6.8 + (variant % 2) * 1.0;
+      const depth = 5.4;
+      const h1 = 3.2;
+      const h2 = 2.6;
+
+      // Stone foundation
+      const base = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width + 0.2, 0.35, depth + 0.2)), stoneMat);
+      base.position.y = 0.17;
+      base.receiveShadow = true;
+      group.add(base);
+
+      // Ground Floor (Dark Yakisugi timber)
+      const f1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width, h1, depth)), darkWoodMat);
+      f1.position.y = 0.35 + h1 / 2;
+      f1.castShadow = true;
+      f1.receiveShadow = true;
+      group.add(f1);
+
+      // Glowing Shoji Doorway & Lattice Windows (front face at +depth/2)
+      const door = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.9, 2.2)), shojiMat);
+      door.position.set(-width * 0.2, 1.45, depth / 2 + 0.03);
+      group.add(door);
+
+      const win1 = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.2, 1.45)), shojiMat);
+      win1.position.set(width * 0.22, 1.85, depth / 2 + 0.03);
+      group.add(win1);
+
+      // Traditional Noren curtain over entrance
+      const norenColor = variant % 2 === 0 ? '#243554' : '#6e282b';
+      const norenMat = trackMat(new THREE.MeshStandardMaterial({ color: norenColor, roughness: 0.9 }));
+      const noren = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.85, 0.72, 0.06)), norenMat);
+      noren.position.set(-width * 0.2, 2.35, depth / 2 + 0.42);
+      group.add(noren);
+
+      // Ground Floor Eave / Awning
+      const eave = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width + 0.5, 0.18, 1.5)), roofMat);
+      eave.position.set(0, 3.32, depth / 2 + 0.52);
+      eave.rotation.x = 0.24;
+      eave.castShadow = true;
+      group.add(eave);
+
+      // Second Floor (Plaster + dark wood framing)
+      const f2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width - 0.25, h2, depth - 0.3)), plasterMat);
+      f2.position.y = 0.35 + h1 + h2 / 2;
+      f2.castShadow = true;
+      group.add(f2);
+
+      // Upper glowing shoji windows
+      [-width * 0.22, width * 0.22].forEach((wx) => {
+        const uw = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.6, 1.25)), shojiMat);
+        uw.position.set(wx, 0.35 + h1 + h2 * 0.52, (depth - 0.3) / 2 + 0.03);
+        group.add(uw);
+      });
+
+      // Pitched Gable Roof (Kawara Tiles)
+      const roofSlopeGeo = trackGeo(new THREE.BoxGeometry(width + 1.2, 0.22, depth * 0.74));
+      const frontRoof = new THREE.Mesh(roofSlopeGeo, roofMat);
+      frontRoof.position.set(0, 0.35 + h1 + h2 + 0.65, depth * 0.28);
+      frontRoof.rotation.x = 0.42;
+      frontRoof.castShadow = true;
+      group.add(frontRoof);
+
+      const backRoof = new THREE.Mesh(roofSlopeGeo, roofMat);
+      backRoof.position.set(0, 0.35 + h1 + h2 + 0.65, -depth * 0.28);
+      backRoof.rotation.x = -0.42;
+      backRoof.castShadow = true;
+      group.add(backRoof);
+
+      // Roof Ridge Beam
+      const ridge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width + 1.35, 0.3, 0.35)), darkWoodMat);
+      ridge.position.set(0, 0.35 + h1 + h2 + 1.48, 0);
+      group.add(ridge);
+
+      // Record world positions for hanging Akachochin lanterns under the eave
+      group.updateMatrixWorld(true);
+      [-width * 0.34, width * 0.32].forEach((lx) => {
+        const localPos = new THREE.Vector3(lx, 2.78, depth / 2 + 1.02);
+        localPos.applyMatrix4(group.matrixWorld);
+        lanternAnchorPositions.push(localPos);
+      });
+
+      scene.add(group);
+    }
+
+    // Place Machiya townhouses flanking both sides of the Kyoto street
+    buildMachiyaHouse(-9.1, 19.2, true, 0);
+    buildMachiyaHouse(9.1, 19.2, false, 1);
+    buildMachiyaHouse(-9.2, -3.5, true, 1);
+    buildMachiyaHouse(9.2, -4.5, false, 0);
+    buildMachiyaHouse(-9.0, -12.0, true, 0);
+    buildMachiyaHouse(9.1, -13.2, false, 1);
+    buildMachiyaHouse(-9.2, -20.2, true, 1);
+    buildMachiyaHouse(9.2, -21.5, false, 0);
+
+    // =========================================================================
+    // 12. FIVE-STORY TRADITIONAL PAGODA (Gojunoto — Yasaka Inspiration)
+    // =========================================================================
+    function buildPagoda(x, z) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+
+      // Raised Stone Plinth
+      const plinth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.5, 1.8, 10.5)), stoneMat);
+      plinth.position.y = 0.9;
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      group.add(plinth);
+
+      let currentY = 1.8;
+      const tiers = 5;
+
+      for (let i = 0; i < tiers; i++) {
+        const scale = 1 - i * 0.135;
+        const bodyW = 6.2 * scale;
+        const bodyH = 2.65 * (1 - i * 0.06);
+        const roofW = 9.4 * scale;
+
+        // Tier wooden core
+        const core = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(bodyW, bodyH, bodyW)), darkWoodMat);
+        core.position.y = currentY + bodyH / 2;
+        core.castShadow = true;
+        core.receiveShadow = true;
+        group.add(core);
+
+        // Vermilion accent corner pillars
+        const half = bodyW / 2 - 0.12;
+        [[-half, -half], [half, -half], [-half, half], [half, half]].forEach(([cx, cz]) => {
+          const p = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14 * scale, 0.14 * scale, bodyH, 8)), vermilionMat);
+          p.position.set(cx, currentY + bodyH / 2, cz);
+          group.add(p);
+        });
+
+        // Warm glowing lattice window on front & sides
+        const winW = bodyW * 0.42;
+        const winH = bodyH * 0.52;
+        const winFront = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(winW, winH)), shojiMat);
+        winFront.position.set(0, currentY + bodyH * 0.5, bodyW / 2 + 0.03);
+        group.add(winFront);
+
+        const winLeft = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(winW, winH)), shojiMat);
+        winLeft.rotation.y = -Math.PI / 2;
+        winLeft.position.set(-bodyW / 2 - 0.03, currentY + bodyH * 0.5, 0);
+        group.add(winLeft);
+
+        // Dramatic Sweeping Tier Roof (4-sided pyramid frustum)
+        const roofCone = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(bodyW * 0.58, roofW * 0.72, 1.35 * scale + 0.4, 4, 1)),
+          roofMat
+        );
+        roofCone.rotation.y = Math.PI / 4;
+        roofCone.position.y = currentY + bodyH + (0.62 * scale);
+        roofCone.castShadow = true;
+        roofCone.receiveShadow = true;
+        group.add(roofCone);
+
+        // Subtle upturned corner eave accents
+        const eaveTrim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(roofW * 0.96, 0.14, roofW * 0.96)), darkWoodMat);
+        eaveTrim.position.y = currentY + bodyH + 0.06;
+        group.add(eaveTrim);
+
+        currentY += bodyH + 0.95 * scale + 0.25;
+      }
+
+      // Golden/Bronze Spire (Sorin)
+      const spire = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.22, 5.2, 10)), goldMat);
+      spire.position.y = currentY + 2.4;
+      group.add(spire);
+
+      // Decorative rings along the spire
+      for (let r = 0; r < 5; r++) {
+        const ring = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.32 - r * 0.03, 0.05, 6, 12)), goldMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = currentY + 1.0 + r * 0.52;
+        group.add(ring);
+      }
+
+      registerInteractive(group, 'pagoda', 'Five-Story Pagoda (Gojunoto) — rising softly into the Kyoto moonlight.');
+      scene.add(group);
+    }
+    buildPagoda(5.4, -35.5);
+
+    // =========================================================================
+    // 13. TRADITIONAL JAPANESE TEMPLE HALL (Hondo)
+    // =========================================================================
+    function buildTemple(x, z) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      group.rotation.y = 0.42;
+
+      // Elevated Stone Terrace & Steps
+      const terrace = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(14, 1.5, 10)), stoneMat);
+      terrace.position.y = 0.75;
+      terrace.receiveShadow = true;
+      group.add(terrace);
+
+      for (let s = 0; s < 5; s++) {
+        const step = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 0.3, 0.6)), stoneMat);
+        step.position.set(0, 0.15 + s * 0.3, 5.2 + (4 - s) * 0.55);
+        step.receiveShadow = true;
+        group.add(step);
+      }
+
+      // Main Sanctuary Hall
+      const hall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.5, 4.4, 7.2)), darkWoodMat);
+      hall.position.y = 1.5 + 2.2;
+      hall.castShadow = true;
+      hall.receiveShadow = true;
+      group.add(hall);
+
+      // Glowing Sanctuary Doors
+      const sanctuaryGlow = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.6, 3.0)), shojiMat);
+      sanctuaryGlow.position.set(0, 3.3, 3.63);
+      group.add(sanctuaryGlow);
+
+      // Vermilion Veranda Columns
+      for (let cx = -4.8; cx <= 4.8; cx += 2.4) {
+        const col = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.2, 0.22, 4.4, 10)), vermilionMat);
+        col.position.set(cx, 3.7, 4.35);
+        col.castShadow = true;
+        group.add(col);
+      }
+
+      // Grand Sweeping Irimoya Roof
+      const mainRoof = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.2, 9.6, 3.4, 4, 1)), roofMat);
+      mainRoof.rotation.y = Math.PI / 4;
+      mainRoof.scale.set(1.22, 1, 0.92);
+      mainRoof.position.y = 7.45;
+      mainRoof.castShadow = true;
+      group.add(mainRoof);
+
+      const topRidge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.2, 0.42, 0.55)), goldMat);
+      topRidge.position.y = 9.15;
+      group.add(topRidge);
+
+      registerInteractive(group, 'temple', 'Kiyomizu-inspired Temple Hall — glowing softly in evening prayer.');
+      scene.add(group);
+    }
+    buildTemple(-12.2, -31.5);
+
+    // =========================================================================
+    // 14. STONE LANTERNS (Ishidoro) & INSTANCED AKACHOCHIN LANTERNS
+    // =========================================================================
+    function buildStoneLantern(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+
+      const ped = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.36, 1.1, 6)), stoneMat);
+      ped.position.y = 0.55;
+      ped.castShadow = true;
+      g.add(ped);
+
+      const fireBox = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.42, 6)),
+        trackMat(new THREE.MeshStandardMaterial({
+          color: '#ffcf96',
+          emissive: '#ff8a36',
+          emissiveIntensity: 1.5
+        }))
+      );
+      fireBox.position.y = 1.32;
+      g.add(fireBox);
+
+      const cap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.54, 0.42, 6)), stoneMat);
+      cap.position.y = 1.72;
+      cap.castShadow = true;
+      g.add(cap);
+
+      scene.add(g);
+    }
+    [
+      [-3.8, 15.2], [3.8, 15.2],
+      [-3.8, 6.8], [3.8, 6.8],
+      [-4.2, 2.2], [4.2, 2.2],
+      [-6.8, -24.5], [-10.2, -23.0]
+    ].forEach(([x, z]) => buildStoneLantern(x, z));
+
+    // Add a few festival lanterns strung gracefully across the street
+    const stringLanternCoords = [
+      new THREE.Vector3(-4.2, 4.7, 16.5),
+      new THREE.Vector3(-1.4, 4.35, 16.5),
+      new THREE.Vector3(1.4, 4.35, 16.5),
+      new THREE.Vector3(4.2, 4.7, 16.5),
+      new THREE.Vector3(-4.0, 4.6, -7.8),
+      new THREE.Vector3(-1.3, 4.25, -7.8),
+      new THREE.Vector3(1.3, 4.25, -7.8),
+      new THREE.Vector3(4.0, 4.6, -7.8)
+    ];
+    stringLanternCoords.forEach((p) => lanternAnchorPositions.push(p));
+
+    // InstancedMesh for all Akachochin Lanterns (Bodies + Caps)
+    const lanternCount = lanternAnchorPositions.length;
+    const lanternBodyGeo = trackGeo(new THREE.SphereGeometry(0.26, 12, 10));
+    lanternBodyGeo.scale(1, 1.48, 1);
+
+    const lanternBodyMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#ff6e3a',
+      emissive: new THREE.Color('#ff7326'),
+      emissiveIntensity: 2.1,
+      roughness: 0.4
+    }));
+
+    const lanternCapGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.86, 10));
+    const lanternBodiesInst = new THREE.InstancedMesh(lanternBodyGeo, lanternBodyMat, lanternCount);
+    const lanternCapsInst = new THREE.InstancedMesh(lanternCapGeo, darkWoodMat, lanternCount);
+
+    const dummy = new THREE.Object3D();
+    const lanternGlowTex = createRadialGlowTexture('rgba(255, 165, 85, 0.65)', 'rgba(255, 92, 45, 0.2)', 'rgba(0,0,0,0)');
+    const lanternGlowMat = trackMat(new THREE.SpriteMaterial({
+      map: lanternGlowTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    const lanternSprites = [];
+
+    lanternAnchorPositions.forEach((pos, idx) => {
+      dummy.position.copy(pos);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      lanternBodiesInst.setMatrixAt(idx, dummy.matrix);
+      lanternCapsInst.setMatrixAt(idx, dummy.matrix);
+
+      // Volumetric-inspired glow halo sprite around each lantern
+      const sp = new THREE.Sprite(lanternGlowMat);
+      sp.position.copy(pos);
+      sp.scale.set(2.3, 2.3, 1);
+      scene.add(sp);
+      lanternSprites.push(sp);
+    });
+
+    lanternBodiesInst.instanceMatrix.needsUpdate = true;
+    lanternCapsInst.instanceMatrix.needsUpdate = true;
+    registerInteractive(lanternBodiesInst, 'lantern', 'Akachochin Paper Lantern — warm light dancing after the rain.');
+    scene.add(lanternBodiesInst);
+    scene.add(lanternCapsInst);
+
+    setProgress(65);
+
+    // =========================================================================
+    // 15. SCULPTED 3D CHERRY BLOSSOM (SAKURA) TREES + INSTANCED BLOSSOMS
+    // =========================================================================
+    const barkMat = trackMat(new THREE.MeshStandardMaterial({ color: '#2b201d', roughness: 0.92 }));
+    const sakuraTreeGroups = [];
+    const blossomTransforms = [];
+
+    function buildSakuraTree(x, z, scale = 1, seed = 1) {
+      const treeGroup = new THREE.Group();
+      treeGroup.position.set(x, 0, z);
+
+      // Curved main trunk
+      const trunkCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(Math.sin(seed) * 0.4 * scale, 1.7 * scale, Math.cos(seed) * 0.3 * scale),
+        new THREE.Vector3(Math.sin(seed + 1) * 0.8 * scale, 3.6 * scale, Math.cos(seed + 1) * 0.45 * scale)
+      ]);
+      const trunk = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(trunkCurve, 10, 0.28 * scale, 8, false)), barkMat);
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      treeGroup.add(trunk);
+
+      const canopyPivot = new THREE.Group();
+      const trunkTop = trunkCurve.getPoint(1);
+      canopyPivot.position.copy(trunkTop);
+      treeGroup.add(canopyPivot);
+
+      // Organic branching limbs
+      const branchCount = 5;
+      for (let b = 0; b < branchCount; b++) {
+        const angle = (b / branchCount) * Math.PI * 2 + seed;
+        const reach = (2.1 + ((b * 17) % 10) * 0.14) * scale;
+        const lift = (1.3 + ((b * 13) % 10) * 0.14) * scale;
+
+        const bCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, -0.3 * scale, 0),
+          new THREE.Vector3(Math.cos(angle) * reach * 0.55, lift * 0.6, Math.sin(angle) * reach * 0.55),
+          new THREE.Vector3(Math.cos(angle) * reach, lift, Math.sin(angle) * reach)
+        ]);
+        const branch = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(bCurve, 7, 0.1 * scale, 6, false)), barkMat);
+        branch.castShadow = true;
+        canopyPivot.add(branch);
+
+        // Collect blossom cluster positions along the branch end
+        const tip = bCurve.getPoint(1);
+        const mid = bCurve.getPoint(0.65);
+        [mid, tip].forEach((anchor, aIdx) => {
+          const clusterCount = aIdx === 1 ? 15 : 8;
+          for (let c = 0; c < clusterCount; c++) {
+            const rx = (Math.sin(seed * 7 + b * 11 + c * 3.1) * 1.45) * scale;
+            const ry = (Math.cos(seed * 5 + b * 7 + c * 2.3) * 0.85 + 0.25) * scale;
+            const rz = (Math.sin(seed * 3 + b * 13 + c * 4.7) * 1.45) * scale;
+            const worldPos = new THREE.Vector3(
+              x + trunkTop.x + anchor.x + rx,
+              trunkTop.y + anchor.y + ry,
+              z + trunkTop.z + anchor.z + rz
+            );
+            blossomTransforms.push({
+              pos: worldPos,
+              scale: (0.48 + ((c * 19 + b * 7) % 10) * 0.065) * scale,
+              rot: new THREE.Euler(c * 0.7, b * 1.1, seed),
+              colorMix: ((c * 23 + b * 5) % 100) / 100
+            });
+          }
+        });
+      }
+
+      treeGroup.userData.swayPivot = canopyPivot;
+      treeGroup.userData.swayPhase = seed * 1.9;
+      registerInteractive(treeGroup, 'sakura', 'Weeping Kyoto Sakura — a breeze shakes loose a shower of petals.');
+      scene.add(treeGroup);
+      sakuraTreeGroups.push(treeGroup);
+    }
+
+    // Place 9 lush Sakura trees framing the stream, bridge, Torii gate, temple, and pagoda
+    const sakuraPlacements = [
+      [-6.8, 14.8, 1.05, 1.2],
+      [7.2, 14.5, 1.12, 2.5],
+      [-7.4, 6.2, 1.18, 3.8],
+      [7.5, 5.8, 1.05, 5.1],
+      [-6.8, -7.8, 0.96, 6.4],
+      [7.2, -8.5, 1.1, 7.7],
+      [-6.5, -24.0, 1.15, 8.9],
+      [11.8, -28.0, 1.25, 10.2],
+      [-1.5, -36.0, 1.3, 11.6]
+    ];
+    sakuraPlacements.forEach(([x, z, s, seed]) => buildSakuraTree(x, z, s, seed));
+
+    // Single InstancedMesh for ALL Sakura Blossoms (Massive draw-call optimization!)
+    const blossomGeo = trackGeo(new THREE.DodecahedronGeometry(0.68, 0));
+    const blossomMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.75,
+      emissive: new THREE.Color('#6b2d44'),
+      emissiveIntensity: 0.34
+    }));
+
+    const blossomInst = new THREE.InstancedMesh(blossomGeo, blossomMat, blossomTransforms.length);
+    const colWhite = new THREE.Color('#fff1f5');
+    const colPink = new THREE.Color('#ffb7cb');
+    const colDeepPink = new THREE.Color('#f28dab');
+    const tmpColor = new THREE.Color();
+
+    blossomTransforms.forEach((bt, idx) => {
+      dummy.position.copy(bt.pos);
+      dummy.rotation.copy(bt.rot);
+      dummy.scale.set(bt.scale * 1.15, bt.scale * 0.85, bt.scale);
+      dummy.updateMatrix();
+      blossomInst.setMatrixAt(idx, dummy.matrix);
+
+      if (bt.colorMix < 0.35) {
+        tmpColor.copy(colWhite).lerp(colPink, bt.colorMix / 0.35);
+      } else {
+        tmpColor.copy(colPink).lerp(colDeepPink, (bt.colorMix - 0.35) / 0.65);
+      }
+      blossomInst.setColorAt(idx, tmpColor);
+    });
+    blossomInst.instanceMatrix.needsUpdate = true;
+    blossomInst.instanceColor.needsUpdate = true;
+    registerInteractive(blossomInst, 'sakura', 'Cherry Blossoms (Sakura) — delicate petals glowing in the night air.');
+    scene.add(blossomInst);
+
+    // =========================================================================
+    // 16. FALLING & FLOATING SAKURA PETALS (InstancedMesh)
+    // =========================================================================
+    const petalCount = 460;
+    const petalShape = new THREE.Shape();
+    petalShape.moveTo(0, 0);
+    petalShape.bezierCurveTo(0.08, 0.06, 0.1, 0.16, 0.02, 0.22);
+    petalShape.lineTo(0, 0.18);
+    petalShape.lineTo(-0.02, 0.22);
+    petalShape.bezierCurveTo(-0.1, 0.16, -0.08, 0.06, 0, 0);
+
+    const petalGeo = trackGeo(new THREE.ShapeGeometry(petalShape, 5));
+    const petalMat = trackMat(new THREE.MeshBasicMaterial({
+      color: '#ffd1e0',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92
+    }));
+
+    const petalInst = new THREE.InstancedMesh(petalGeo, petalMat, petalCount);
+    const petals = [];
+    let sakuraEnabled = true;
+
+    for (let i = 0; i < petalCount; i++) {
+      const p = {
+        x: (Math.random() - 0.5) * 34,
+        y: 1 + Math.random() * 16,
+        z: -36 + Math.random() * 60,
+        vy: -(0.38 + Math.random() * 0.48),
+        vx: 0.18 + Math.random() * 0.26,
+        vz: (Math.random() - 0.5) * 0.2,
+        rx: Math.random() * Math.PI * 2,
+        ry: Math.random() * Math.PI * 2,
+        rz: Math.random() * Math.PI * 2,
+        vrx: (Math.random() - 0.5) * 2.2,
+        vry: (Math.random() - 0.5) * 2.2,
+        scale: 0.55 + Math.random() * 0.85,
+        phase: Math.random() * Math.PI * 2
+      };
+      petals.push(p);
+
+      tmpColor.setHex(Math.random() > 0.35 ? 0xffc0d4 : 0xfff0f5);
+      petalInst.setColorAt(i, tmpColor);
+    }
+    petalInst.instanceColor.needsUpdate = true;
+    scene.add(petalInst);
+
+    // Burst helper when user clicks a sakura tree
+    function triggerSakuraBurst(worldPoint) {
+      let burst = 0;
+      for (let i = 0; i < petalCount && burst < 38; i++) {
+        if (Math.random() < 0.25) {
+          petals[i].x = worldPoint.x + (Math.random() - 0.5) * 3.5;
+          petals[i].y = Math.max(3.0, worldPoint.y + (Math.random() - 0.3) * 2.5);
+          petals[i].z = worldPoint.z + (Math.random() - 0.5) * 3.5;
+          petals[i].vy = -(0.55 + Math.random() * 0.55);
+          burst++;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 17. FLOATING ATMOSPHERIC PARTICLES (Fireflies / Mist Motes)
+    // =========================================================================
+    const moteCount = 140;
+    const motePos = new Float32Array(moteCount * 3);
+    const motePhases = new Float32Array(moteCount);
+    for (let i = 0; i < moteCount; i++) {
+      motePos[i * 3] = (Math.random() - 0.5) * 30;
+      motePos[i * 3 + 1] = 0.5 + Math.random() * 9.5;
+      motePos[i * 3 + 2] = -34 + Math.random() * 58;
+      motePhases[i] = Math.random() * Math.PI * 2;
+    }
+    const moteGeo = trackGeo(new THREE.BufferGeometry());
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const moteTex = createRadialGlowTexture('rgba(255, 230, 175, 0.95)', 'rgba(255, 195, 120, 0.3)', 'rgba(0,0,0,0)');
+    const moteMat = trackMat(new THREE.PointsMaterial({
+      map: moteTex,
+      size: 0.42,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    const motes = new THREE.Points(moteGeo, moteMat);
+    scene.add(motes);
+
+    setProgress(85);
+
+    // =========================================================================
+    // 18. PROCEDURAL AMBIENT JAPANESE AUDIO (Web Audio API — User Triggered)
+    // =========================================================================
+    let audioCtx = null;
+    let masterGain = null;
+    let audioPlaying = false;
+    let kotoTimer = null;
+
+    // Japanese In-Sen Pentatonic Scale frequencies (D4, Eb4, G4, A4, C5, D5, Eb5, G5)
+    const inSenNotes = [293.66, 311.13, 392.0, 440.0, 523.25, 587.33, 622.25, 783.99];
+
+    function initAudio() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.0001;
+      masterGain.connect(audioCtx.destination);
+
+      // Gentle Stream / Rain ambience (filtered pink-ish noise)
+      const bufSize = audioCtx.sampleRate * 3;
+      const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const out = noiseBuf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.95 * b2 + w * 0.048;
+        out[i] = (b0 + b1 + b2) * 0.14;
+      }
+      const noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      noiseSrc.loop = true;
+
+      const streamFilter = audioCtx.createBiquadFilter();
+      streamFilter.type = 'lowpass';
+      streamFilter.frequency.value = 520;
+
+      const streamGain = audioCtx.createGain();
+      streamGain.gain.value = 0.24;
+      noiseSrc.connect(streamFilter).connect(streamGain).connect(masterGain);
+      noiseSrc.start();
+
+      // Warm Ethereal Drone Pad (D3 + A3)
+      [146.83, 220.0].forEach((freq) => {
+        const osc = audioCtx.createOscillator();
+        const padGain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        padGain.gain.value = 0.035;
+        osc.connect(padGain).connect(masterGain);
+        osc.start();
+      });
+    }
+
+    function playKotoPluck(freqOverride = null) {
+      if (!audioCtx || !audioPlaying) return;
+      const now = audioCtx.currentTime;
+      const freq = freqOverride || inSenNotes[Math.floor(Math.random() * inSenNotes.length)];
+
+      const osc = audioCtx.createOscillator();
+      const harmonic = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const env = audioCtx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      harmonic.type = 'sine';
+      harmonic.frequency.setValueAtTime(freq * 2, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2200, now);
+      filter.frequency.exponentialRampToValueAtTime(380, now + 2.8);
+
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.11, now + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+
+      osc.connect(filter);
+      harmonic.connect(filter);
+      filter.connect(env).connect(masterGain);
+
+      osc.start(now);
+      harmonic.start(now);
+      osc.stop(now + 3.5);
+      harmonic.stop(now + 3.5);
+    }
+
+    function scheduleKoto() {
+      if (!audioPlaying) return;
+      playKotoPluck();
+      kotoTimer = setTimeout(scheduleKoto, 1600 + Math.random() * 2600);
+    }
+
+    function toggleAudio() {
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      audioPlaying = !audioPlaying;
+      const btn = document.getElementById('btn-audio');
+      const label = document.getElementById('label-audio');
+      const icon = document.getElementById('icon-audio');
+
+      if (audioPlaying) {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setTargetAtTime(0.65, audioCtx.currentTime, 0.5);
+        btn.classList.add('active');
+        label.textContent = 'Sound On';
+        icon.innerHTML = '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+        scheduleKoto();
+      } else {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.35);
+        clearTimeout(kotoTimer);
+        btn.classList.remove('active');
+        label.textContent = 'Sound Off';
+        icon.innerHTML = '<path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+      }
+    }
+
+    // =========================================================================
+    // 19. RAYCASTING INTERACTION (Click Landmarks, Lanterns, Sakura)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, true);
+      renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 6) return; // Ignore orbit drag
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, true);
+      if (hits.length === 0) return;
+
+      let obj = hits[0].object;
+      while (obj && !obj.userData.interactive && obj.parent) obj = obj.parent;
+      if (!obj || !obj.userData.interactive) return;
+
+      showToast(obj.userData.message);
+      if (audioPlaying) playKotoPluck(inSenNotes[Math.floor(Math.random() * 4) + 3]);
+
+      if (obj.userData.type === 'sakura') {
+        triggerSakuraBurst(hits[0].point);
+      } else if (obj.userData.type === 'lantern') {
+        lanternLights.forEach((l) => { l.boost = 1.0; });
+      }
+    });
+
+    // =========================================================================
+    // 20. DAY / NIGHT TRANSITION & UI CONTROLS
+    // =========================================================================
+    let isDayMode = false;
+    let dayFactor = 0; // Smoothly lerped 0 (Night) -> 1 (Day)
+
+    const palette = {
+      nightTop: new THREE.Color('#050816'),
+      dayTop: new THREE.Color('#6b9bd1'),
+      nightMid: new THREE.Color('#131c3d'),
+      dayMid: new THREE.Color('#b6cfe8'),
+      nightBot: new THREE.Color('#272445'),
+      dayBot: new THREE.Color('#f7d8cc'),
+      nightMoonLight: new THREE.Color('#9cb8ff'),
+      daySunLight: new THREE.Color('#fff1dc'),
+      nightAmbient: new THREE.Color('#273259'),
+      dayAmbient: new THREE.Color('#b0bcd4'),
+      nightHemiSky: new THREE.Color('#5c78c4'),
+      dayHemiSky: new THREE.Color('#cbe2ff'),
+      nightHemiGnd: new THREE.Color('#1d1624'),
+      dayHemiGnd: new THREE.Color('#6e6268'),
+      nightFarMtn: new THREE.Color('#0d1428'),
+      dayFarMtn: new THREE.Color('#8e9ab5'),
+      nightNearMtn: new THREE.Color('#121a30'),
+      dayNearMtn: new THREE.Color('#6c7b96')
+    };
+
+    document.getElementById('btn-atmosphere').addEventListener('click', () => {
+      isDayMode = !isDayMode;
+      const btn = document.getElementById('btn-atmosphere');
+      const label = document.getElementById('label-atmosphere');
+      const icon = document.getElementById('icon-atmosphere');
+      const temp = document.getElementById('weather-temp');
+      const cond = document.getElementById('weather-cond');
+
+      btn.classList.toggle('active', isDayMode);
+      if (isDayMode) {
+        label.textContent = 'Morning';
+        icon.innerHTML = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>';
+        temp.textContent = '19°C';
+        cond.textContent = 'Soft Dawn · Sakura Breeze';
+        showToast('Soft Kyoto morning light warms the wet stone street.');
+      } else {
+        label.textContent = 'Night';
+        icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+        temp.textContent = '14°C';
+        cond.textContent = 'After Rain · Light Mist';
+        showToast('Night returns to Kyoto — lanterns awaken along the lane.');
+      }
+    });
+
+    document.getElementById('btn-sakura').addEventListener('click', (e) => {
+      sakuraEnabled = !sakuraEnabled;
+      petalInst.visible = sakuraEnabled;
+      e.currentTarget.classList.toggle('active', sakuraEnabled);
+    });
+
+    document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+
+    document.getElementById('btn-cinematic').addEventListener('click', (e) => {
+      cinematicMode = !cinematicMode;
+      introActive = false;
+      resetActive = false;
+      e.currentTarget.classList.toggle('active', cinematicMode);
+      document.body.classList.toggle('cinematic-active', cinematicMode);
+      if (cinematicMode) showToast('Cinematic tour engaged — sit back and drift through Kyoto.');
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      cinematicMode = false;
+      introActive = false;
+      resetActive = true;
+      document.getElementById('btn-cinematic').classList.remove('active');
+      document.body.classList.remove('cinematic-active');
+    });
+
+    // =========================================================================
+    // 21. ANIMATION LOOP (Optimized, Zero Per-Frame Allocations)
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const camGoalPos = new THREE.Vector3();
+    const camGoalTarget = new THREE.Vector3();
+    let animFrameId = null;
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Smooth Day / Night Atmosphere Interpolation
+      const targetDay = isDayMode ? 1 : 0;
+      if (Math.abs(dayFactor - targetDay) > 0.001) {
+        dayFactor += (targetDay - dayFactor) * Math.min(1, dt * 2.2);
+
+        skyUniforms.uTopColor.value.copy(palette.nightTop).lerp(palette.dayTop, dayFactor);
+        skyUniforms.uMidColor.value.copy(palette.nightMid).lerp(palette.dayMid, dayFactor);
+        skyUniforms.uBottomColor.value.copy(palette.nightBot).lerp(palette.dayBot, dayFactor);
+
+        scene.fog.color.copy(nightFogColor).lerp(dayFogColor, dayFactor);
+        scene.fog.density = 0.0145 - dayFactor * 0.0045;
+
+        moonLight.color.copy(palette.nightMoonLight).lerp(palette.daySunLight, dayFactor);
+        moonLight.intensity = 1.45 + dayFactor * 1.35;
+        ambientLight.color.copy(palette.nightAmbient).lerp(palette.dayAmbient, dayFactor);
+        ambientLight.intensity = 0.65 + dayFactor * 0.55;
+        hemiLight.color.copy(palette.nightHemiSky).lerp(palette.dayHemiSky, dayFactor);
+        hemiLight.groundColor.copy(palette.nightHemiGnd).lerp(palette.dayHemiGnd, dayFactor);
+
+        farMtnMat.color.copy(palette.nightFarMtn).lerp(palette.dayFarMtn, dayFactor);
+        nearMtnMat.color.copy(palette.nightNearMtn).lerp(palette.dayNearMtn, dayFactor);
+
+        starMat.opacity = Math.max(0, 0.85 * (1 - dayFactor * 1.4));
+        moonHaloMat.opacity = 0.88 - dayFactor * 0.45;
+        moonGroup.position.y = 42 + dayFactor * 8;
+
+        shojiMat.emissiveIntensity = 0.95 - dayFactor * 0.72;
+        lanternBodyMat.emissiveIntensity = 2.1 - dayFactor * 1.5;
+        lanternGlowMat.opacity = 0.85 * (1 - dayFactor * 0.8);
+        warmReflMat.opacity = 0.72 * (1 - dayFactor * 0.82);
+        moteMat.opacity = 0.72 * (1 - dayFactor * 0.65);
+
+        sakuraLight1.intensity = 8 * (1 - dayFactor * 0.85);
+        sakuraLight2.intensity = 8 * (1 - dayFactor * 0.85);
+        waterUniforms.uDayFactor.value = dayFactor;
+      }
+
+      // 2. Water Ripples & Drifting Clouds
+      waterUniforms.uTime.value = elapsed;
+      for (let i = 0; i < clouds.length; i++) {
+        clouds[i].position.x += clouds[i].userData.speed * dt;
+        if (clouds[i].position.x > 115) clouds[i].position.x = -115;
+      }
+
+      // 3. Gentle Lantern Flickering
+      const nightLightScale = 1 - dayFactor * 0.82;
+      for (let i = 0; i < lanternLights.length; i++) {
+        const l = lanternLights[i];
+        const flicker = Math.sin(elapsed * 3.1 + l.phase) * 0.08 + Math.sin(elapsed * 7.3 + l.phase) * 0.04;
+        if (l.boost > 0) l.boost = Math.max(0, l.boost - dt * 1.4);
+        l.light.intensity = l.baseIntensity * (1 + flicker + l.boost * 0.55) * nightLightScale;
+      }
+
+      // 4. Gentle Wind Sway on Sakura Tree Canopies
+      for (let i = 0; i < sakuraTreeGroups.length; i++) {
+        const tg = sakuraTreeGroups[i];
+        const p = tg.userData.swayPhase;
+        tg.userData.swayPivot.rotation.z = Math.sin(elapsed * 0.9 + p) * 0.025;
+        tg.userData.swayPivot.rotation.x = Math.cos(elapsed * 0.7 + p) * 0.018;
+      }
+
+      // 5. Falling & Floating Sakura Petals
+      if (sakuraEnabled) {
+        const windX = Math.sin(elapsed * 0.45) * 0.35 + 0.25;
+        for (let i = 0; i < petalCount; i++) {
+          const p = petals[i];
+          p.y += p.vy * dt;
+          p.x += (p.vx + windX + Math.sin(elapsed * 1.4 + p.phase) * 0.28) * dt;
+          p.z += (p.vz + Math.cos(elapsed * 1.1 + p.phase) * 0.22) * dt;
+          p.rx += p.vrx * dt;
+          p.ry += p.vry * dt;
+
+          if (p.y < 0.05 || p.x > 20) {
+            p.y = 11 + Math.random() * 8;
+            p.x = -17 + Math.random() * 28;
+            p.z = -34 + Math.random() * 58;
+          }
+
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(p.rx, p.ry, p.rz);
+          dummy.scale.setScalar(p.scale);
+          dummy.updateMatrix();
+          petalInst.setMatrixAt(i, dummy.matrix);
+        }
+        petalInst.instanceMatrix.needsUpdate = true;
+      }
+
+      // 6. Floating Atmospheric Motes
+      const mArr = moteGeo.attributes.position.array;
+      for (let i = 0; i < moteCount; i++) {
+        mArr[i * 3 + 1] += Math.sin(elapsed * 0.8 + motePhases[i]) * 0.004;
+        mArr[i * 3] += Math.cos(elapsed * 0.5 + motePhases[i]) * 0.003;
+      }
+      moteGeo.attributes.position.needsUpdate = true;
+
+      // 7. Camera Choreography (Intro Glide / Reset / Cinematic Mode)
+      if (introActive) {
+        introProgress = Math.min(1, introProgress + dt * 0.28);
+        const ease = 1 - Math.pow(1 - introProgress, 3);
+        camera.position.lerpVectors(new THREE.Vector3(-4, 13.5, 36), defaultCamPos, ease);
+        controls.target.lerpVectors(new THREE.Vector3(0, 5.5, -14), defaultTarget, ease);
+        if (introProgress >= 1) introActive = false;
+      } else if (resetActive) {
+        camera.position.lerp(defaultCamPos, Math.min(1, dt * 3.5));
+        controls.target.lerp(defaultTarget, Math.min(1, dt * 3.5));
+        if (camera.position.distanceTo(defaultCamPos) < 0.08) resetActive = false;
+      } else if (cinematicMode) {
+        cinematicTime += dt * 0.16;
+        camGoalPos.set(
+          Math.sin(cinematicTime) * 7.5,
+          3.8 + Math.sin(cinematicTime * 1.7) * 1.4,
+          17.5 + Math.cos(cinematicTime * 0.8) * 10.5
+        );
+        camGoalTarget.set(
+          Math.sin(cinematicTime * 0.5) * 2.2,
+          4.4 + Math.cos(cinematicTime) * 0.8,
+          -12.0
+        );
+        camera.position.lerp(camGoalPos, Math.min(1, dt * 1.4));
+        controls.target.lerp(camGoalTarget, Math.min(1, dt * 1.4));
+      }
+
+      // Clamp OrbitControls target to prevent clipping through buildings/ground
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -10, 10);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, 1.2, 12);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -30, 20);
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 22. RESIZE HANDLING, STARTUP & CLEANUP
+    // =========================================================================
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    }
+    window.addEventListener('resize', onResize);
+
+    window.addEventListener('beforeunload', () => {
+      cancelAnimationFrame(animFrameId);
+      clearInterval(clockInterval);
+      clearTimeout(kotoTimer);
+      window.removeEventListener('resize', onResize);
+      controls.dispose();
+      disposables.geometries.forEach((g) => g.dispose());
+      disposables.materials.forEach((m) => m.dispose());
+      disposables.textures.forEach((t) => t.dispose());
+      renderer.dispose();
+      if (audioCtx) audioCtx.close();
+    });
+
+    // Launch scene & fade out loading screen
+    setProgress(100);
+    animate();
+    requestAnimationFrame(() => {
+      setTimeout(() => loadingScreen.classList.add('hidden'), 450);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,2632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>IPv6 Explained – An Interactive 3D Networking Learning Experience</title>
+<style>
+  :root {
+    --bg-deep: #040914;
+    --bg-mid: #081329;
+    --panel-bg: rgba(9, 20, 42, 0.82);
+    --panel-border: rgba(0, 240, 255, 0.22);
+    --cyan: #00f0ff;
+    --blue: #3b82f6;
+    --violet: #a855f7;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --rose: #f43f5e;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: radial-gradient(circle at 20% 20%, #0a1938 0%, var(--bg-deep) 70%);
+    color: var(--text-main);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(4, 9, 20, 0.6); }
+  ::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.35); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+  /* Top Bar */
+  header.topbar {
+    height: 58px;
+    background: rgba(5, 12, 28, 0.92);
+    border-bottom: 1px solid var(--panel-border);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    z-index: 30;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-logo {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--cyan), var(--blue));
+    display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 800; font-size: 13px; color: #040914;
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+  }
+  .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+  .brand span { font-size: 11px; color: var(--cyan); display: block; font-family: var(--mono); }
+
+  .topbar-controls {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .progress-pill {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(15, 30, 60, 0.8);
+    border: 1px solid var(--panel-border);
+    padding: 5px 10px; border-radius: 20px; font-size: 12px;
+  }
+  .progress-track {
+    width: 90px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    transition: width 0.35s ease;
+  }
+  .quality-select {
+    background: rgba(15, 30, 60, 0.9); color: var(--text-main);
+    border: 1px solid var(--panel-border); border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; font-family: var(--mono); cursor: pointer;
+  }
+  .menu-toggle {
+    display: none; background: transparent; border: 1px solid var(--panel-border);
+    color: var(--cyan); padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 14px;
+  }
+
+  /* Main Layout */
+  .app-shell {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Sidebar */
+  aside.sidebar {
+    width: 245px;
+    background: rgba(6, 14, 32, 0.9);
+    border-right: 1px solid var(--panel-border);
+    overflow-y: auto;
+    padding: 12px 10px;
+    flex-shrink: 0;
+    z-index: 20;
+    transition: transform 0.25s ease;
+  }
+  .nav-group-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px;
+    color: var(--text-muted); padding: 10px 10px 5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .lvl-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .lvl-beg { background: var(--emerald); }
+  .lvl-int { background: var(--cyan); }
+  .lvl-adv { background: var(--violet); }
+
+  .nav-btn {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-main);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 3px;
+    transition: all 0.18s ease;
+  }
+  .nav-btn:hover { background: rgba(0, 240, 255, 0.08); border-color: rgba(0, 240, 255, 0.2); }
+  .nav-btn.active {
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.18), rgba(59, 130, 246, 0.12));
+    border-color: var(--cyan);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.15);
+  }
+  .nav-check {
+    font-size: 11px; color: var(--emerald); opacity: 0; transition: opacity 0.2s;
+  }
+  .nav-btn.completed .nav-check { opacity: 1; }
+
+  /* Workspace */
+  main.workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(380px, 1.15fr) minmax(320px, 0.85fr);
+    overflow: hidden;
+    position: relative;
+  }
+  main.workspace.lab-expanded {
+    grid-template-columns: 360px 1fr;
+  }
+
+  /* Content Panel */
+  section.content-pane {
+    overflow-y: auto;
+    padding: 20px 22px 40px;
+    background: rgba(5, 11, 24, 0.62);
+    border-right: 1px solid var(--panel-border);
+  }
+
+  /* 3D Viewport */
+  section.viewport-pane {
+    position: relative;
+    background: radial-gradient(circle at center, #091a3a 0%, #030712 100%);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  #three-container {
+    width: 100%; height: 100%; position: relative; cursor: grab;
+  }
+  #three-container:active { cursor: grabbing; }
+  #label-layer {
+    position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  }
+  .node-label {
+    position: absolute;
+    transform: translate(-50%, -135%);
+    background: rgba(4, 12, 28, 0.86);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: #e2e8f0;
+    white-space: nowrap;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    transition: opacity 0.15s;
+  }
+  .node-label strong { color: var(--cyan); display: block; font-size: 10.5px; }
+  .node-label.active-hop {
+    border-color: var(--emerald);
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
+  }
+
+  /* 3D HUD Overlays */
+  .hud-top {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 5; gap: 8px;
+  }
+  .hud-card {
+    pointer-events: auto;
+    background: rgba(5, 14, 32, 0.84);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  .hud-title {
+    font-family: var(--mono); font-size: 11px; color: var(--cyan);
+    text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px;
+  }
+  .hud-bottom {
+    position: absolute; bottom: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 5; gap: 10px;
+  }
+  .hud-inspector {
+    pointer-events: auto;
+    max-width: 310px;
+    background: rgba(5, 14, 32, 0.9);
+    border: 1px solid var(--cyan);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12px;
+    display: none;
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+  }
+  .hud-inspector.visible { display: block; }
+  .hud-hint {
+    pointer-events: none;
+    background: rgba(5, 14, 32, 0.72);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11px; color: var(--text-muted);
+  }
+
+  /* Typography & Cards */
+  .module-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding-bottom: 14px;
+  }
+  .badge {
+    display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 3px 8px; border-radius: 12px; text-transform: uppercase; letter-spacing: 0.6px;
+    margin-bottom: 6px;
+  }
+  .badge-beg { background: rgba(16, 185, 129, 0.18); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.4); }
+  .badge-int { background: rgba(0, 240, 255, 0.15); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.4); }
+  .badge-adv { background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); }
+
+  h2.mod-title { font-size: 22px; font-weight: 700; color: #fff; line-height: 1.25; }
+  .mod-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
+
+  .card {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 15px 16px;
+    margin-bottom: 14px;
+    backdrop-filter: blur(8px);
+  }
+  .card h3 {
+    font-size: 14.5px; color: var(--cyan); margin-bottom: 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card p, .card li { font-size: 13px; line-height: 1.6; color: var(--text-main); }
+  .card ul, .card ol { padding-left: 18px; margin-top: 6px; }
+  .card li { margin-bottom: 4px; }
+
+  .callout {
+    border-left: 3px solid var(--amber);
+    background: rgba(245, 158, 11, 0.1);
+    padding: 10px 12px; border-radius: 0 8px 8px 0;
+    font-size: 12.5px; margin: 10px 0; line-height: 1.55;
+  }
+  .callout.info { border-color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
+  .callout.good { border-color: var(--emerald); background: rgba(16, 185, 129, 0.1); }
+
+  /* Buttons & Inputs */
+  .btn {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(59, 130, 246, 0.25));
+    border: 1px solid var(--cyan);
+    color: #fff;
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: var(--cyan); color: #040914; box-shadow: 0 0 14px rgba(0, 240, 255, 0.45); }
+  .btn-secondary {
+    background: rgba(30, 41, 59, 0.7); border-color: rgba(148, 163, 184, 0.35); color: var(--text-main);
+  }
+  .btn-secondary:hover { background: rgba(51, 65, 85, 0.9); color: #fff; box-shadow: none; }
+  .btn-emerald {
+    background: rgba(16, 185, 129, 0.2); border-color: var(--emerald); color: var(--emerald);
+  }
+  .btn-emerald:hover { background: var(--emerald); color: #040914; }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .btn.active-btn { background: var(--cyan); color: #040914; }
+
+  input[type="text"], select.ctrl-input {
+    width: 100%;
+    background: rgba(3, 8, 20, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba(0, 240, 255, 0.25); }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+  code {
+    font-family: var(--mono);
+    background: rgba(0, 240, 255, 0.1);
+    color: var(--cyan);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; margin-top: 8px; }
+  table {
+    width: 100%; border-collapse: collapse; font-size: 12.5px;
+  }
+  th, td {
+    padding: 8px 10px; text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(0, 240, 255, 0.1); color: var(--cyan);
+    font-family: var(--mono); font-size: 11px; text-transform: uppercase;
+  }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+
+  /* Hextet Visualizer */
+  .hextet-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .hextet-box {
+    background: rgba(4, 12, 28, 0.9);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 8px;
+    padding: 8px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .hextet-box.prefix { border-color: var(--cyan); background: rgba(0, 240, 255, 0.09); }
+  .hextet-box.iid { border-color: var(--violet); background: rgba(168, 85, 247, 0.1); }
+  .hextet-box.selected { transform: translateY(-2px); box-shadow: 0 0 14px rgba(0, 240, 255, 0.5); border-width: 2px; }
+  .hextet-idx { font-size: 9.5px; color: var(--text-muted); font-family: var(--mono); }
+  .hextet-val { font-size: 16px; font-weight: 700; font-family: var(--mono); color: #fff; margin: 2px 0; }
+  .hextet-bin { font-size: 9px; font-family: var(--mono); color: var(--cyan); word-break: break-all; opacity: 0.85; }
+  .hextet-box.iid .hextet-bin { color: #d8b4fe; }
+
+  /* 128-bit Subnet Grid */
+  .bits-128 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .bit-group {
+    background: rgba(3, 9, 22, 0.85);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px;
+    padding: 5px 6px;
+  }
+  .bit-group-lbl { font-family: var(--mono); font-size: 9.5px; color: var(--text-muted); margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .bit-row { display: flex; gap: 2px; }
+  .bit-cell {
+    flex: 1; text-align: center; font-family: var(--mono); font-size: 10px;
+    padding: 2px 0; border-radius: 2px;
+  }
+  .bit-net { background: rgba(0, 240, 255, 0.25); color: #fff; }
+  .bit-host { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }
+
+  /* IPv6 Packet Header Diagram */
+  .hdr-grid {
+    display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px;
+    margin: 10px 0; font-family: var(--mono);
+  }
+  .hdr-field {
+    background: rgba(15, 32, 68, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 6px; padding: 8px 6px; text-align: center;
+    font-size: 11px; cursor: pointer; transition: all 0.2s;
+  }
+  .hdr-field:hover, .hdr-field.selected { border-color: var(--cyan); background: rgba(0, 240, 255, 0.2); }
+  .hdr-field.mutated { border-color: var(--amber); background: rgba(245, 158, 11, 0.22); box-shadow: 0 0 12px rgba(245, 158, 11, 0.35); }
+  .hdr-field small { display: block; font-size: 9.5px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Terminal */
+  .terminal {
+    background: #02060f;
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 10px;
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #a7f3d0;
+    overflow-x: auto;
+    white-space: pre;
+    margin-top: 8px;
+  }
+  .term-cmd { color: var(--cyan); font-weight: 700; }
+
+  /* Event Log */
+  .event-log {
+    background: rgba(2, 6, 16, 0.85);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 10px;
+    max-height: 185px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    margin-top: 8px;
+  }
+  .log-entry { padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.07); }
+  .log-entry span.tag { color: var(--cyan); font-weight: 700; }
+
+  /* Quiz */
+  .quiz-opt {
+    width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px;
+    background: rgba(12, 25, 52, 0.8); border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 8px; color: var(--text-main); cursor: pointer; font-size: 13px;
+    transition: all 0.18s;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: var(--cyan); background: rgba(0, 240, 255, 0.1); }
+  .quiz-opt.correct { border-color: var(--emerald); background: rgba(16, 185, 129, 0.22); color: #fff; }
+  .quiz-opt.wrong { border-color: var(--rose); background: rgba(244, 63, 94, 0.22); color: #fff; }
+
+  /* Grid utilities */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat-box {
+    background: rgba(4, 12, 28, 0.85); border: 1px solid rgba(0, 240, 255, 0.22);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .stat-lbl { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; font-family: var(--mono); }
+  .stat-val { font-size: 16px; font-weight: 700; color: var(--cyan); font-family: var(--mono); margin-top: 3px; word-break: break-all; }
+
+  details {
+    background: rgba(4, 12, 28, 0.65); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px; padding: 8px 12px; margin-top: 8px;
+  }
+  summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--cyan); }
+  details p { margin-top: 6px; }
+
+  /* Responsive */
+  @media (max-width: 1040px) {
+    main.workspace, main.workspace.lab-expanded {
+      grid-template-columns: 1fr;
+      grid-template-rows: 46vh 1fr;
+    }
+    section.viewport-pane { order: -1; border-bottom: 1px solid var(--panel-border); }
+    section.content-pane { border-right: none; }
+  }
+  @media (max-width: 780px) {
+    .menu-toggle { display: inline-block; }
+    aside.sidebar {
+      position: absolute; top: 0; bottom: 0; left: 0;
+      transform: translateX(-100%);
+      box-shadow: 4px 0 24px rgba(0,0,0,0.7);
+    }
+    aside.sidebar.open { transform: translateX(0); }
+    .hextet-grid { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3, .bits-128 { grid-template-columns: 1fr; }
+    .progress-pill span.hide-sm { display: none; }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <button class="menu-toggle" id="menuToggle" aria-label="Toggle Menu">☰</button>
+    <div class="brand-logo">v6</div>
+    <div>
+      <h1>IPv6 Explained</h1>
+      <span>Interactive 3D Networking Laboratory</span>
+    </div>
+  </div>
+  <div class="topbar-controls">
+    <div class="progress-pill" title="Session Learning Progress">
+      <span class="hide-sm">Mastery</span>
+      <div class="progress-track"><div class="progress-fill" id="globalProgressFill"></div></div>
+      <span id="globalProgressText" style="font-family:var(--mono);color:var(--cyan);">0/12</span>
+    </div>
+    <select class="quality-select" id="qualitySelect" title="3D Render Quality">
+      <option value="low">3D: Low</option>
+      <option value="medium" selected>3D: Med</option>
+      <option value="high">3D: High</option>
+    </select>
+  </div>
+</header>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="nav-group-label">Dashboard</div>
+    <button class="nav-btn active" data-mod="overview"><span>Overview & Progression</span><span class="nav-check">✓</span></button>
+
+    <div class="nav-group-label">Beginner <span class="lvl-dot lvl-beg"></span></div>
+    <button class="nav-btn" data-mod="fundamentals"><span>1. IPv6 Fundamentals</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="structure"><span>2. Address Structure</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="compression"><span>3. Address Compression</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="types"><span>4. Address Types</span><span class="nav-check">✓</span></button>
+
+    <div class="nav-group-label">Intermediate <span class="lvl-dot lvl-int"></span></div>
+    <button class="nav-btn" data-mod="subnetting"><span>5. Subnetting & Prefixes</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="ndp"><span>6. Neighbor Discovery</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="autoconfig"><span>7. SLAAC & DHCPv6</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="packet"><span>8. Packet & ICMPv6</span><span class="nav-check">✓</span></button>
+
+    <div class="nav-group-label">Advanced <span class="lvl-dot lvl-adv"></span></div>
+    <button class="nav-btn" data-mod="routing"><span>9. IPv6 Routing</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="comparison"><span>10. IPv4 vs IPv6 & Coexistence</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="lab"><span>3D Network Lab</span><span class="nav-check">✓</span></button>
+
+    <div class="nav-group-label">Practice & Exam</div>
+    <button class="nav-btn" data-mod="practical"><span>Practical Skills & CLI</span><span class="nav-check">✓</span></button>
+    <button class="nav-btn" data-mod="quiz"><span>Knowledge Quiz (16 Qs)</span><span class="nav-check">✓</span></button>
+  </aside>
+
+  <main class="workspace" id="workspace">
+    <section class="content-pane" id="contentPane"></section>
+
+    <section class="viewport-pane">
+      <div id="three-container">
+        <div id="label-layer"></div>
+      </div>
+
+      <div class="hud-top">
+        <div class="hud-card">
+          <div class="hud-title" id="hudSceneTitle">3D NETWORK UNIVERSE</div>
+          <div id="hudSceneStatus" style="color:var(--text-main);font-size:11.5px;">Interactive WebGL topology active</div>
+        </div>
+        <div class="hud-card" style="display:flex;gap:6px;padding:6px;">
+          <button class="btn btn-secondary" id="resetCamBtn" style="padding:4px 9px;font-size:11px;">Reset Cam</button>
+          <button class="btn btn-secondary" id="toggleLabelsBtn" style="padding:4px 9px;font-size:11px;">Labels: ON</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="hud-inspector" id="nodeInspector">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <strong id="inspName" style="color:var(--cyan);font-family:var(--mono);">Device</strong>
+            <button id="closeInspBtn" style="background:none;border:none;color:var(--text-muted);cursor:pointer;">✕</button>
+          </div>
+          <div id="inspBody" style="font-size:11.5px;line-height:1.5;"></div>
+        </div>
+        <div class="hud-hint">Drag to Rotate • Scroll to Zoom • Click 3D Devices to Inspect</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================================
+   1. IPv6 CORE PARSER, VALIDATOR & SUBNET MATH ENGINE (RFC 4291 / RFC 5952)
+   ============================================================================ */
+const IPv6Engine = {
+  parse(input) {
+    if (!input || typeof input !== 'string') return { valid: false, error: 'Empty input.' };
+    let str = input.trim();
+    let prefix = null;
+    if (str.includes('/')) {
+      const parts = str.split('/');
+      if (parts.length !== 2 || !/^\d+$/.test(parts[1])) {
+        return { valid: false, error: 'Invalid CIDR prefix syntax.' };
+      }
+      prefix = parseInt(parts[1], 10);
+      if (prefix < 0 || prefix > 128) return { valid: false, error: 'Prefix length must be 0–128.' };
+      str = parts[0];
+    }
+    if (str.includes(':::')) return { valid: false, error: 'Triple colon ":::" is invalid.' };
+    const doubleColons = str.match(/::/g);
+    if (doubleColons && doubleColons.length > 1) {
+      return { valid: false, error: '"::" can only appear ONCE in a valid IPv6 address (RFC 4291).' };
+    }
+
+    let groups = [];
+    if (str.includes('::')) {
+      const [leftStr, rightStr] = str.split('::');
+      const left = leftStr ? leftStr.split(':') : [];
+      const right = rightStr ? rightStr.split(':') : [];
+      if (left.length + right.length > 7) {
+        return { valid: false, error: 'Too many hextets for a compressed "::" address.' };
+      }
+      const missing = 8 - (left.length + right.length);
+      groups = [...left, ...Array(missing).fill('0'), ...right];
+    } else {
+      groups = str.split(':');
+      if (groups.length !== 8) {
+        return { valid: false, error: `Expected 8 hextets, found ${groups.length}. Use "::" to compress consecutive zero groups.` };
+      }
+    }
+
+    const expanded = [];
+    for (let i = 0; i < 8; i++) {
+      const g = groups[i];
+      if (!/^[0-9a-fA-F]{1,4}$/.test(g)) {
+        return { valid: false, error: `Invalid hexadecimal hextet "${g}" at group ${i + 1}.` };
+      }
+      expanded.push(g.toUpperCase().padStart(4, '0'));
+    }
+    return { valid: true, hextets: expanded, prefix };
+  },
+
+  compress(hextets) {
+    // Rule 1: Omit leading zeros in each hextet
+    const noLeading = hextets.map(h => h.replace(/^0+/, '') || '0');
+    // Rule 2: Find longest run of >=2 consecutive "0" hextets (RFC 5952)
+    let bestStart = -1, bestLen = 0, curStart = -1, curLen = 0;
+    for (let i = 0; i < 8; i++) {
+      if (noLeading[i] === '0') {
+        if (curStart === -1) curStart = i;
+        curLen++;
+        if (curLen > bestLen) { bestLen = curLen; bestStart = curStart; }
+      } else {
+        curStart = -1; curLen = 0;
+      }
+    }
+    let compressed;
+    if (bestLen >= 2) {
+      const left = noLeading.slice(0, bestStart).join(':');
+      const right = noLeading.slice(bestStart + bestLen).join(':');
+      compressed = `${left}::${right}`;
+    } else {
+      compressed = noLeading.join(':');
+    }
+    return {
+      rule1Only: noLeading.join(':'),
+      compressed: compressed.toUpperCase(),
+      zeroRunStart: bestLen >= 2 ? bestStart : -1,
+      zeroRunLen: bestLen >= 2 ? bestLen : 0
+    };
+  },
+
+  toBinary16(hex4) {
+    return parseInt(hex4, 16).toString(2).padStart(16, '0');
+  },
+
+  toBigInt(hextets) {
+    return BigInt('0x' + hextets.join(''));
+  },
+
+  fromBigInt(val) {
+    const hex = val.toString(16).toUpperCase().padStart(32, '0');
+    const out = [];
+    for (let i = 0; i < 32; i += 4) out.push(hex.slice(i, i + 4));
+    return out;
+  },
+
+  networkPrefix(hextets, prefixLen) {
+    const val = this.toBigInt(hextets);
+    const hostBits = BigInt(128 - prefixLen);
+    const masked = prefixLen === 0 ? 0n : (val >> hostBits) << hostBits;
+    return this.fromBigInt(masked);
+  },
+
+  formatBigPower(exp) {
+    if (exp === 0) return '1';
+    const val = 1n << BigInt(exp);
+    if (exp <= 20) return val.toLocaleString('en-US');
+    const s = val.toString();
+    const lead = s[0] + '.' + s.slice(1, 3);
+    return `~${lead} × 10^${s.length - 1} (2^${exp})`;
+  },
+
+  classify(hextets) {
+    const full = hextets.join(':');
+    const first = parseInt(hextets[0], 16);
+    if (full === '0000:0000:0000:0000:0000:0000:0000:0000') return 'Unspecified Address (::/128)';
+    if (full === '0000:0000:0000:0000:0000:0000:0000:0001') return 'Loopback Address (::1/128)';
+    if ((first & 0xFF00) === 0xFF00) return 'Multicast Address (FF00::/8)';
+    if ((first & 0xFFC0) === 0xFE80) return 'Link-Local Unicast (FE80::/10)';
+    if ((first & 0xFE00) === 0xFC00) return 'Unique Local Address / ULA (FC00::/7)';
+    if (hextets[0] === '2001' && hextets[1] === '0DB8') return 'Documentation Global Unicast (2001:DB8::/32)';
+    if ((first & 0xE000) === 0x2000) return 'Global Unicast Address (2000::/3)';
+    return 'Reserved / Special-Purpose IPv6 Range';
+  }
+};
+
+/* ============================================================================
+   2. THREE.JS 3D NETWORK VISUALIZATION ENGINE
+   ============================================================================ */
+class Network3DEngine {
+  constructor(container, labelLayer) {
+    this.container = container;
+    this.labelLayer = labelLayer;
+    this.quality = 'medium';
+    this.showLabels = true;
+    this.clock = new THREE.Clock();
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x040914, 0.018);
+
+    this.camera = new THREE.PerspectiveCamera(48, container.clientWidth / container.clientHeight, 0.1, 200);
+    this.camera.position.set(0, 10, 18);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    container.insertBefore(this.renderer.domElement, labelLayer);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.06;
+    this.controls.maxDistance = 42;
+    this.controls.minDistance = 4;
+
+    // Lighting
+    const ambient = new THREE.AmbientLight(0x6488cc, 1.1);
+    this.scene.add(ambient);
+    const dirLight = new THREE.DirectionalLight(0x00f0ff, 1.4);
+    dirLight.position.set(12, 18, 12);
+    this.scene.add(dirLight);
+    const rimLight = new THREE.PointLight(0xa855f7, 2.2, 45);
+    rimLight.position.set(-12, 8, -10);
+    this.scene.add(rimLight);
+
+    // Subtle floor grid
+    this.gridHelper = new THREE.GridHelper(44, 44, 0x0c3b66, 0x071a33);
+    this.gridHelper.position.y = -2.2;
+    this.scene.add(this.gridHelper);
+
+    // Dynamic topology group
+    this.topoGroup = new THREE.Group();
+    this.scene.add(this.topoGroup);
+
+    this.nodes = new Map();       // id -> { group, data, labelEl, pos }
+    this.links = [];              // { from, to, line, mat }
+    this.packets = [];            // active animated packets
+    this.ambientInstanced = null;
+    this.ambientMeta = [];
+    this.onNodeClick = null;
+
+    this.buildAmbientUniverse();
+    this.bindEvents();
+    this.animate();
+  }
+
+  buildAmbientUniverse() {
+    if (this.ambientInstanced) {
+      this.scene.remove(this.ambientInstanced);
+      this.ambientInstanced.geometry.dispose();
+      this.ambientInstanced.material.dispose();
+    }
+    const count = this.quality === 'low' ? 60 : this.quality === 'medium' ? 140 : 260;
+    const geo = new THREE.OctahedronGeometry(0.11, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.45 });
+    this.ambientInstanced = new THREE.InstancedMesh(geo, mat, count);
+    this.ambientMeta = [];
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      const r = 10 + Math.random() * 22;
+      const theta = Math.random() * Math.PI * 2;
+      const y = (Math.random() - 0.3) * 14;
+      const speed = 0.08 + Math.random() * 0.22;
+      this.ambientMeta.push({ r, theta, y, speed, phase: Math.random() * 6.28 });
+      dummy.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
+      dummy.updateMatrix();
+      this.ambientInstanced.setMatrixAt(i, dummy.matrix);
+    }
+    this.scene.add(this.ambientInstanced);
+  }
+
+  setQuality(q) {
+    this.quality = q;
+    const pr = q === 'low' ? 1 : q === 'medium' ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2);
+    this.renderer.setPixelRatio(pr);
+    this.buildAmbientUniverse();
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => this.resize());
+    this.renderer.domElement.addEventListener('pointerdown', (e) => {
+      this._downX = e.clientX; this._downY = e.clientY;
+    });
+    this.renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - this._downX, e.clientY - this._downY);
+      if (dist > 6) return; // drag, not click
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const clickables = [];
+      this.nodes.forEach(n => clickables.push(n.group));
+      const hits = this.raycaster.intersectObjects(clickables, true);
+      if (hits.length > 0) {
+        let obj = hits[0].object;
+        while (obj && !obj.userData.nodeId) obj = obj.parent;
+        if (obj && obj.userData.nodeId && this.onNodeClick) {
+          this.onNodeClick(this.nodes.get(obj.userData.nodeId).data);
+        }
+      }
+    });
+  }
+
+  resize() {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (!w || !h) return;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
+  clearTopology() {
+    while (this.topoGroup.children.length > 0) {
+      const child = this.topoGroup.children[0];
+      this.topoGroup.remove(child);
+      child.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+          else o.material.dispose();
+        }
+      });
+    }
+    this.nodes.clear();
+    this.links = [];
+    this.packets = [];
+    this.labelLayer.innerHTML = '';
+  }
+
+  resetCamera(pos = [0, 9.5, 16.5], target = [0, 0, 0]) {
+    this.camera.position.set(...pos);
+    this.controls.target.set(...target);
+    this.controls.update();
+  }
+
+  createDeviceMesh(type, colorHex) {
+    const g = new THREE.Group();
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x0f2244, metalness: 0.55, roughness: 0.35 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: colorHex });
+
+    if (type === 'router') {
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.55, 24), baseMat);
+      g.add(cyl);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.055, 10, 32), glowMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.25;
+      g.add(ring);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.62, 16), glowMat);
+      g.add(core);
+    } else if (type === 'switch') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 1.2), baseMat);
+      g.add(box);
+      for (let i = -3; i <= 3; i++) {
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.08), glowMat);
+        led.position.set(i * 0.25, 0.05, 0.61);
+        g.add(led);
+      }
+    } else if (type === 'server') {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 1.1), baseMat);
+      tower.position.y = 0.4;
+      g.add(tower);
+      for (let i = 0; i < 4; i++) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.07, 0.06), glowMat);
+        strip.position.set(0, -0.2 + i * 0.4, 0.56);
+        g.add(strip);
+      }
+    } else if (type === 'orb') {
+      const sphere = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 1), new THREE.MeshStandardMaterial({
+        color: colorHex, emissive: colorHex, emissiveIntensity: 0.45, wireframe: false, roughness: 0.2
+      }));
+      g.add(sphere);
+    } else {
+      // PC / Host
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 0.14), baseMat);
+      screen.position.y = 0.55;
+      g.add(screen);
+      const display = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.75), glowMat);
+      display.position.set(0, 0.55, 0.08);
+      g.add(display);
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.25), baseMat);
+      stand.position.y = -0.05;
+      g.add(stand);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, 0.6), baseMat);
+      base.position.y = -0.25;
+      g.add(base);
+    }
+    return g;
+  }
+
+  addNode({ id, label, sublabel = '', type = 'pc', pos = [0, 0, 0], color = 0x00f0ff, info = {} }) {
+    const group = this.createDeviceMesh(type, color);
+    group.position.set(...pos);
+    group.userData.nodeId = id;
+    this.topoGroup.add(group);
+
+    const labelEl = document.createElement('div');
+    labelEl.className = 'node-label';
+    labelEl.innerHTML = `<strong>${label}</strong>${sublabel ? `<span>${sublabel}</span>` : ''}`;
+    this.labelLayer.appendChild(labelEl);
+
+    this.nodes.set(id, {
+      group,
+      labelEl,
+      pos: new THREE.Vector3(...pos),
+      data: { id, label, sublabel, type, ...info }
+    });
+  }
+
+  updateNodeSublabel(id, sublabel, highlight = false) {
+    const n = this.nodes.get(id);
+    if (!n) return;
+    n.data.sublabel = sublabel;
+    n.labelEl.innerHTML = `<strong>${n.data.label}</strong><span>${sublabel}</span>`;
+    n.labelEl.classList.toggle('active-hop', highlight);
+  }
+
+  addLink(fromId, toId, color = 0x1d4ed8) {
+    const a = this.nodes.get(fromId);
+    const b = this.nodes.get(toId);
+    if (!a || !b) return;
+    const pts = [a.pos.clone(), b.pos.clone()];
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 });
+    const line = new THREE.Line(geo, mat);
+    this.topoGroup.add(line);
+    this.links.push({ from: fromId, to: toId, line, mat, baseColor: color });
+  }
+
+  highlightLink(fromId, toId, active = true) {
+    this.links.forEach(l => {
+      if ((l.from === fromId && l.to === toId) || (l.from === toId && l.to === fromId)) {
+        l.mat.color.setHex(active ? 0x00f0ff : l.baseColor);
+        l.mat.opacity = active ? 1.0 : 0.65;
+      }
+    });
+  }
+
+  resetHighlights() {
+    this.links.forEach(l => { l.mat.color.setHex(l.baseColor); l.mat.opacity = 0.65; });
+    this.nodes.forEach(n => n.labelEl.classList.remove('active-hop'));
+  }
+
+  sendPacket({ pathIds, color = 0x00f0ff, speed = 1.25, onHop = null, onComplete = null }) {
+    if (!pathIds || pathIds.length < 2) return;
+    const mesh = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 14, 14),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.36, 0.04, 8, 20),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 })
+    );
+    mesh.add(core, halo);
+    const startNode = this.nodes.get(pathIds[0]);
+    if (!startNode) return;
+    mesh.position.copy(startNode.pos);
+    this.topoGroup.add(mesh);
+
+    this.packets.push({
+      mesh, pathIds, segIdx: 0, t: 0, speed, onHop, onComplete
+    });
+    if (onHop) onHop(pathIds[0], 0);
+  }
+
+  animate() {
+    requestAnimationFrame(() => this.animate());
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.getElapsedTime();
+
+    // Update InstancedMesh ambient universe
+    if (this.ambientInstanced) {
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < this.ambientMeta.length; i++) {
+        const m = this.ambientMeta[i];
+        const ang = m.theta + elapsed * m.speed * 0.12;
+        dummy.position.set(
+          Math.cos(ang) * m.r,
+          m.y + Math.sin(elapsed * 0.7 + m.phase) * 0.35,
+          Math.sin(ang) * m.r
+        );
+        dummy.rotation.set(elapsed * 0.4, elapsed * 0.6, 0);
+        dummy.updateMatrix();
+        this.ambientInstanced.setMatrixAt(i, dummy.matrix);
+      }
+      this.ambientInstanced.instanceMatrix.needsUpdate = true;
+    }
+
+    // Update animated packets
+    for (let i = this.packets.length - 1; i >= 0; i--) {
+      const p = this.packets[i];
+      const fromN = this.nodes.get(p.pathIds[p.segIdx]);
+      const toN = this.nodes.get(p.pathIds[p.segIdx + 1]);
+      if (!fromN || !toN) {
+        this.topoGroup.remove(p.mesh);
+        this.packets.splice(i, 1);
+        continue;
+      }
+      p.t += dt * p.speed;
+      p.mesh.rotation.y += dt * 4;
+      p.mesh.rotation.x += dt * 2.5;
+      if (p.t >= 1) {
+        p.segIdx++;
+        p.t = 0;
+        const arrivedId = p.pathIds[p.segIdx];
+        if (p.onHop) p.onHop(arrivedId, p.segIdx);
+        if (p.segIdx >= p.pathIds.length - 1) {
+          this.topoGroup.remove(p.mesh);
+          this.packets.splice(i, 1);
+          if (p.onComplete) p.onComplete();
+        }
+      } else {
+        p.mesh.position.lerpVectors(fromN.pos, toN.pos, p.t);
+        p.mesh.position.y += Math.sin(p.t * Math.PI) * 0.65;
+      }
+    }
+
+    // Project 3D labels to 2D
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const v = new THREE.Vector3();
+    this.nodes.forEach(n => {
+      if (!this.showLabels) { n.labelEl.style.display = 'none'; return; }
+      v.copy(n.pos);
+      v.y += 1.05;
+      v.project(this.camera);
+      if (v.z > 1) {
+        n.labelEl.style.display = 'none';
+      } else {
+        n.labelEl.style.display = 'block';
+        n.labelEl.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        n.labelEl.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      }
+    });
+
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+/* ============================================================================
+   3. APPLICATION STATE & LEARNING PROGRESSION
+   ============================================================================ */
+const ALL_MODULES = [
+  { id: 'overview', level: 'dash' },
+  { id: 'fundamentals', level: 'beg' },
+  { id: 'structure', level: 'beg' },
+  { id: 'compression', level: 'beg' },
+  { id: 'types', level: 'beg' },
+  { id: 'subnetting', level: 'int' },
+  { id: 'ndp', level: 'int' },
+  { id: 'autoconfig', level: 'int' },
+  { id: 'packet', level: 'int' },
+  { id: 'routing', level: 'adv' },
+  { id: 'comparison', level: 'adv' },
+  { id: 'lab', level: 'adv' },
+  { id: 'practical', level: 'adv' },
+  { id: 'quiz', level: 'adv' }
+];
+const TRACKABLE_IDS = ALL_MODULES.filter(m => m.id !== 'overview' && m.id !== 'practical').map(m => m.id); // 12 core items
+
+const state = {
+  activeMod: 'overview',
+  completed: new Set(JSON.parse(sessionStorage.getItem('ipv6_completed') || '[]')),
+  quizIdx: 0,
+  quizScore: 0,
+  quizAnswered: {},
+  quizFilter: 'All'
+};
+
+function markCompleted(modId) {
+  if (!TRACKABLE_IDS.includes(modId)) return;
+  state.completed.add(modId);
+  sessionStorage.setItem('ipv6_completed', JSON.stringify([...state.completed]));
+  updateProgressUI();
+}
+
+function updateProgressUI() {
+  const done = state.completed.size;
+  const total = TRACKABLE_IDS.length;
+  document.getElementById('globalProgressFill').style.width = `${Math.round((done / total) * 100)}%`;
+  document.getElementById('globalProgressText').textContent = `${done}/${total}`;
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.classList.toggle('completed', state.completed.has(btn.dataset.mod));
+  });
+}
+
+/* ============================================================================
+   4. 3D SCENE PRESETS PER MODULE
+   ============================================================================ */
+const engine = new Network3DEngine(
+  document.getElementById('three-container'),
+  document.getElementById('label-layer')
+);
+
+function setHud(title, status) {
+  document.getElementById('hudSceneTitle').textContent = title;
+  document.getElementById('hudSceneStatus').textContent = status;
+}
+
+engine.onNodeClick = (data) => {
+  const box = document.getElementById('nodeInspector');
+  document.getElementById('inspName').textContent = `${data.label} (${(data.type || 'node').toUpperCase()})`;
+  let html = '';
+  if (data.ipv6) html += `<div><strong>IPv6:</strong> <code>${data.ipv6}</code></div>`;
+  if (data.linkLocal) html += `<div><strong>Link-Local:</strong> <code>${data.linkLocal}</code></div>`;
+  if (data.role) html += `<div><strong>Role:</strong> ${data.role}</div>`;
+  if (data.interfaces) html += `<div style="margin-top:4px;"><strong>Interfaces:</strong><br>${data.interfaces}</div>`;
+  if (!html) html = `<div>${data.sublabel || 'Interactive 3D network node.'}</div>`;
+  document.getElementById('inspBody').innerHTML = html;
+  box.classList.add('visible');
+};
+
+document.getElementById('closeInspBtn').onclick = () => {
+  document.getElementById('nodeInspector').classList.remove('visible');
+};
+
+function loadSceneIPv4vsIPv6(mode = 'ipv6') {
+  engine.clearTopology();
+  if (mode === 'ipv4') {
+    setHud('IPv4 ENVIRONMENT (32-BIT)', '4.29 Billion max addresses • Heavy NAT required');
+    engine.resetCamera([0, 7, 13], [0, 0, 0]);
+    engine.addNode({ id: 'nat', label: 'NAT Gateway', sublabel: '203.0.113.5 (Public)', type: 'router', pos: [0, 0, 0], color: 0xf59e0b,
+      info: { role: 'Translates private RFC 1918 space to 1 public IPv4', ipv6: 'N/A (IPv4-only)' } });
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      engine.addNode({
+        id: `v4_${i}`, label: `Host ${i + 1}`, sublabel: `192.168.1.${10 + i}`, type: 'pc',
+        pos: [Math.cos(ang) * 4.2, 0, Math.sin(ang) * 4.2], color: 0xf59e0b,
+        info: { role: 'Private IPv4 host behind NAT', ipv6: 'None' }
+      });
+      engine.addLink('nat', `v4_${i}`, 0xb45309);
+    }
+  } else {
+    setHud('IPv6 DIGITAL UNIVERSE (128-BIT)', '3.4 × 10^38 addresses • 8 Hextets • End-to-End Connectivity');
+    engine.resetCamera([0, 10, 18], [0, 0, 0]);
+    engine.addNode({ id: 'core', label: 'IPv6 Core', sublabel: '2001:DB8::/32', type: 'router', pos: [0, 0.5, 0], color: 0x00f0ff,
+      info: { ipv6: '2001:DB8::1/32', role: 'ISP Core Backbone Router' } });
+    const hextets = ['2001', '0DB8', '0001', '000A', '021A', '2BFF', 'FE12', '8329'];
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const isPrefix = i < 4;
+      engine.addNode({
+        id: `h_${i}`, label: `Hextet ${i + 1}`, sublabel: `${hextets[i]} (16 bits)`,
+        type: 'orb', pos: [Math.cos(ang) * 6.5, isPrefix ? 0.6 : -0.4, Math.sin(ang) * 6.5],
+        color: isPrefix ? 0x00f0ff : 0xa855f7,
+        info: { role: isPrefix ? 'Network Prefix Portion (Bits 1–64)' : 'Interface Identifier Portion (Bits 65–128)', ipv6: `Group ${i + 1}: 0x${hextets[i]}` }
+      });
+      engine.addLink('core', `h_${i}`, isPrefix ? 0x00f0ff : 0xa855f7);
+    }
+  }
+}
+
+function loadSceneAddressTypes() {
+  engine.clearTopology();
+  setHud('MODULE 4: IPv6 ADDRESS TYPES', 'Click Unicast, Multicast, or Anycast to animate packet delivery');
+  engine.resetCamera([0, 10, 17], [0, 0, 0]);
+  engine.addNode({ id: 'src', label: 'Sender PC', sublabel: '2001:DB8:1::10', type: 'pc', pos: [-6.5, 0, 0], color: 0x00f0ff,
+    info: { ipv6: '2001:DB8:1::10/64', linkLocal: 'FE80::10', role: 'Originating IPv6 Host' } });
+  engine.addNode({ id: 'r1', label: 'Edge Router', sublabel: '2001:DB8:1::1', type: 'router', pos: [-1.5, 0, 0], color: 0x3b82f6,
+    info: { ipv6: '2001:DB8:1::1/64', linkLocal: 'FE80::1', role: 'Forwards Unicast, Multicast & Anycast' } });
+
+  engine.addNode({ id: 'uni', label: 'Target PC (Unicast)', sublabel: '2001:DB8:2::20', type: 'pc', pos: [5, 0, -4.5], color: 0x10b981,
+    info: { ipv6: '2001:DB8:2::20/64', role: 'Single Unicast Destination' } });
+  engine.addNode({ id: 'm1', label: 'Multicast Group A', sublabel: 'FF02::1:FF00:1', type: 'pc', pos: [5.5, 0, -1.2], color: 0xa855f7,
+    info: { ipv6: 'Joined FF05::101', role: 'Multicast Listener 1' } });
+  engine.addNode({ id: 'm2', label: 'Multicast Group B', sublabel: 'FF05::101', type: 'pc', pos: [5.5, 0, 1.8], color: 0xa855f7,
+    info: { ipv6: 'Joined FF05::101', role: 'Multicast Listener 2' } });
+  engine.addNode({ id: 'any1', label: 'Anycast DNS (Near)', sublabel: '2001:DB8:53::53', type: 'server', pos: [3.5, 0, 5.2], color: 0xf59e0b,
+    info: { ipv6: '2001:DB8:53::53/128', role: 'Nearest Anycast Instance (1 hop)' } });
+  engine.addNode({ id: 'any2', label: 'Anycast DNS (Far)', sublabel: '2001:DB8:53::53', type: 'server', pos: [7.8, 0, 5.2], color: 0x64748b,
+    info: { ipv6: '2001:DB8:53::53/128', role: 'Secondary Anycast Instance (Same IP, farther metric)' } });
+
+  ['uni', 'm1', 'm2', 'any1'].forEach(id => engine.addLink('r1', id, 0x1e3a8a));
+  engine.addLink('src', 'r1', 0x00f0ff);
+  engine.addLink('any1', 'any2', 0x334155);
+}
+
+function loadSceneNDP() {
+  engine.clearTopology();
+  setHud('MODULE 6: NEIGHBOR DISCOVERY (ICMPv6)', 'LAN Topology ready for RS / RA / NS / NA simulation');
+  engine.resetCamera([0, 8.5, 14.5], [0, 0, 0]);
+  engine.addNode({ id: 'hostA', label: 'New Host (PC-A)', sublabel: 'FE80::A1 (Joining...)', type: 'pc', pos: [-5.5, 0, 2.2], color: 0x00f0ff,
+    info: { ipv6: 'Pending SLAAC', linkLocal: 'FE80::21A:2BFF:FE00:A1', role: 'Joining IPv6 Host' } });
+  engine.addNode({ id: 'sw', label: 'L2 Switch', sublabel: 'LAN Segment', type: 'switch', pos: [0, 0, 0], color: 0x3b82f6,
+    info: { role: 'Layer 2 Ethernet Switch (Multicast-aware)' } });
+  engine.addNode({ id: 'rtr', label: 'IPv6 Router', sublabel: 'FE80::1 | 2001:DB8:10::1', type: 'router', pos: [0, 0, -4.5], color: 0x10b981,
+    info: { ipv6: '2001:DB8:10::1/64', linkLocal: 'FE80::1', role: 'Default Gateway & RA Sender (FF02::2 listener)' } });
+  engine.addNode({ id: 'hostB', label: 'Peer Host (PC-B)', sublabel: '2001:DB8:10::B2', type: 'pc', pos: [5.5, 0, 2.2], color: 0xa855f7,
+    info: { ipv6: '2001:DB8:10::B2/64', linkLocal: 'FE80::B2', role: 'Local Neighbor (MAC: 00:1B:44:11:3A:B2)' } });
+
+  engine.addLink('hostA', 'sw', 0x1d4ed8);
+  engine.addLink('rtr', 'sw', 0x1d4ed8);
+  engine.addLink('hostB', 'sw', 0x1d4ed8);
+}
+
+function loadSceneAutoconfig() {
+  engine.clearTopology();
+  setHud('MODULE 7: SLAAC & DHCPv6 LAB', 'Select an autoconfiguration mode to simulate host onboarding');
+  engine.resetCamera([0, 9, 15], [0, 0, 0]);
+  engine.addNode({ id: 'client', label: 'IPv6 Client', sublabel: 'Link-Local Only', type: 'pc', pos: [-5.5, 0, 1.5], color: 0x00f0ff,
+    info: { linkLocal: 'FE80::C1', role: 'New Workstation' } });
+  engine.addNode({ id: 'sw', label: 'Switch', sublabel: 'VLAN 10', type: 'switch', pos: [0, 0, 0], color: 0x3b82f6, info: { role: 'Access Switch' } });
+  engine.addNode({ id: 'rtr', label: 'Router (RA)', sublabel: 'FE80::1 (Gateway)', type: 'router', pos: [4.5, 0, -3], color: 0x10b981,
+    info: { ipv6: '2001:DB8:20::1/64', linkLocal: 'FE80::1', role: 'Provides Default Gateway + M/O Flags via RA' } });
+  engine.addNode({ id: 'dhcp', label: 'DHCPv6 Server', sublabel: '2001:DB8:20::547', type: 'server', pos: [4.5, 0, 3], color: 0xf59e0b,
+    info: { ipv6: '2001:DB8:20::547/64', role: 'Assigns DNS/NTP (Stateless) or IPv6 Leases (Stateful)' } });
+  engine.addLink('client', 'sw', 0x1d4ed8);
+  engine.addLink('sw', 'rtr', 0x1d4ed8);
+  engine.addLink('sw', 'dhcp', 0x1d4ed8);
+}
+
+function loadScenePacketFlow() {
+  engine.clearTopology();
+  setHud('MODULE 8: PACKET HEADER & HOP LIMIT', 'Watch Hop Limit decrement across routers without router fragmentation');
+  engine.resetCamera([0, 8, 17], [0, 0, 0]);
+  engine.addNode({ id: 'p_src', label: 'Source PC', sublabel: '2001:DB8:A::10', type: 'pc', pos: [-7.5, 0, 0], color: 0x00f0ff,
+    info: { ipv6: '2001:DB8:A::10/64', role: 'Sets Initial Hop Limit = 64' } });
+  engine.addNode({ id: 'p_r1', label: 'Router 1', sublabel: 'Hop -1 → 63', type: 'router', pos: [-2.5, 0, 0], color: 0x3b82f6,
+    info: { ipv6: '2001:DB8:A::1', role: 'Decrements Hop Limit; does NOT fragment' } });
+  engine.addNode({ id: 'p_r2', label: 'Router 2', sublabel: 'Hop -1 → 62', type: 'router', pos: [2.5, 0, 0], color: 0x3b82f6,
+    info: { ipv6: '2001:DB8:B::1', role: 'Decrements Hop Limit; forwards by Next Header' } });
+  engine.addNode({ id: 'p_dst', label: 'Dest Server', sublabel: '2001:DB8:C::80', type: 'server', pos: [7.5, 0, 0], color: 0x10b981,
+    info: { ipv6: '2001:DB8:C::80/64', role: 'Receives IPv6 packet with Hop Limit = 62' } });
+  engine.addLink('p_src', 'p_r1', 0x1d4ed8);
+  engine.addLink('p_r1', 'p_r2', 0x1d4ed8);
+  engine.addLink('p_r2', 'p_dst', 0x1d4ed8);
+}
+
+function loadSceneRouting() {
+  engine.clearTopology();
+  setHud('MODULE 9: IPv6 MULTI-ROUTER TOPOLOGY', 'PC1 ↔ Router A ↔ Router B ↔ Router C ↔ PC2');
+  engine.resetCamera([0, 9.5, 18.5], [0, 0, 0]);
+  engine.addNode({ id: 'pc1', label: 'PC1', sublabel: '2001:DB8:1::10/64', type: 'pc', pos: [-8, 0, 2], color: 0x00f0ff,
+    info: { ipv6: '2001:DB8:1::10/64', linkLocal: 'FE80::10', role: 'Subnet 2001:DB8:1::/64 (GW: FE80::A)' } });
+  engine.addNode({ id: 'ra', label: 'Router A', sublabel: '2001:DB8:1::1', type: 'router', pos: [-4, 0, -1], color: 0x3b82f6,
+    info: { ipv6: '2001:DB8:1::1/64', linkLocal: 'FE80::A', role: 'Edge Router A', interfaces: 'G0/0: 2001:DB8:1::1/64<br>G0/1: 2001:DB8:AB::1/127' } });
+  engine.addNode({ id: 'rb', label: 'Router B', sublabel: 'Core Transit', type: 'router', pos: [0, 0, -3], color: 0xa855f7,
+    info: { ipv6: '2001:DB8:AB::2/127', linkLocal: 'FE80::B', role: 'OSPFv3 / BGP Core Router', interfaces: 'G0/0: 2001:DB8:AB::2/127<br>G0/1: 2001:DB8:BC::1/127' } });
+  engine.addNode({ id: 'rc', label: 'Router C', sublabel: '2001:DB8:2::1', type: 'router', pos: [4, 0, -1], color: 0x3b82f6,
+    info: { ipv6: '2001:DB8:2::1/64', linkLocal: 'FE80::C', role: 'Edge Router C', interfaces: 'G0/0: 2001:DB8:BC::2/127<br>G0/1: 2001:DB8:2::1/64' } });
+  engine.addNode({ id: 'pc2', label: 'PC2', sublabel: '2001:DB8:2::20/64', type: 'pc', pos: [8, 0, 2], color: 0x10b981,
+    info: { ipv6: '2001:DB8:2::20/64', linkLocal: 'FE80::20', role: 'Subnet 2001:DB8:2::/64 (GW: FE80::C)' } });
+
+  engine.addLink('pc1', 'ra', 0x1d4ed8);
+  engine.addLink('ra', 'rb', 0x7c3aed);
+  engine.addLink('rb', 'rc', 0x7c3aed);
+  engine.addLink('rc', 'pc2', 0x1d4ed8);
+}
+
+function loadSceneLab() {
+  engine.clearTopology();
+  setHud('IPv6 NETWORK SIMULATION LAB', 'Click any device to inspect • Launch Scenarios A, B, or C');
+  engine.resetCamera([0, 11, 19.5], [0, 0, 0]);
+  engine.addNode({ id: 'lab_pc1', label: 'PC-1', sublabel: '2001:DB8:100::11/64', type: 'pc', pos: [-7.5, 0, 3.5], color: 0x00f0ff,
+    info: { ipv6: '2001:DB8:100::11/64', linkLocal: 'FE80::11', role: 'LAN-A Workstation' } });
+  engine.addNode({ id: 'lab_pc2', label: 'PC-2', sublabel: '2001:DB8:100::12/64', type: 'pc', pos: [-4.5, 0, 5.2], color: 0x00f0ff,
+    info: { ipv6: '2001:DB8:100::12/64', linkLocal: 'FE80::12', role: 'LAN-A Peer Workstation' } });
+  engine.addNode({ id: 'lab_sw1', label: 'Switch-A', sublabel: 'Subnet 100::/64', type: 'switch', pos: [-5.2, 0, 0.5], color: 0x3b82f6,
+    info: { role: 'Access Switch for 2001:DB8:100::/64' } });
+
+  engine.addNode({ id: 'lab_r1', label: 'Router-1', sublabel: '2001:DB8:100::1', type: 'router', pos: [-1.8, 0, -2.5], color: 0x10b981,
+    info: { ipv6: '2001:DB8:100::1/64', linkLocal: 'FE80::1', role: 'LAN-A Default Gateway', interfaces: 'G0/0: 2001:DB8:100::1/64<br>G0/1: 2001:DB8:FF::1/127' } });
+  engine.addNode({ id: 'lab_r2', label: 'Router-2', sublabel: '2001:DB8:200::1', type: 'router', pos: [2.8, 0, -2.5], color: 0x10b981,
+    info: { ipv6: '2001:DB8:200::1/64', linkLocal: 'FE80::2', role: 'LAN-B Default Gateway', interfaces: 'G0/0: 2001:DB8:FF::2/127<br>G0/1: 2001:DB8:200::1/64' } });
+
+  engine.addNode({ id: 'lab_sw2', label: 'Switch-B', sublabel: 'Subnet 200::/64', type: 'switch', pos: [5.5, 0, 0.5], color: 0x3b82f6,
+    info: { role: 'Access Switch for 2001:DB8:200::/64' } });
+  engine.addNode({ id: 'lab_srv', label: 'Web Server', sublabel: '2001:DB8:200::80/64', type: 'server', pos: [7.5, 0, 3.8], color: 0xa855f7,
+    info: { ipv6: '2001:DB8:200::80/64', linkLocal: 'FE80::80', role: 'Remote Subnet Application Server' } });
+  engine.addNode({ id: 'lab_new', label: 'New Laptop', sublabel: 'Unconfigured (SLAAC)', type: 'pc', pos: [-1.2, 0, 4.8], color: 0xf59e0b,
+    info: { ipv6: 'None (Awaiting RA)', linkLocal: 'FE80::99', role: 'New Device Joining LAN-A' } });
+
+  engine.addLink('lab_pc1', 'lab_sw1', 0x1d4ed8);
+  engine.addLink('lab_pc2', 'lab_sw1', 0x1d4ed8);
+  engine.addLink('lab_new', 'lab_sw1', 0xb45309);
+  engine.addLink('lab_sw1', 'lab_r1', 0x1d4ed8);
+  engine.addLink('lab_r1', 'lab_r2', 0x10b981);
+  engine.addLink('lab_r2', 'lab_sw2', 0x1d4ed8);
+  engine.addLink('lab_sw2', 'lab_srv', 0x7c3aed);
+}
+
+/* ============================================================================
+   5. MODULE CONTENT RENDERERS
+   ============================================================================ */
+const contentPane = document.getElementById('contentPane');
+
+function completeBtnHTML(modId) {
+  const isDone = state.completed.has(modId);
+  return `<button class="btn ${isDone ? 'btn-emerald' : ''}" id="markDoneBtn" data-id="${modId}">
+    ${isDone ? '✓ Completed' : 'Mark Completed'}
+  </button>`;
+}
+
+function bindCompleteBtn() {
+  const btn = document.getElementById('markDoneBtn');
+  if (!btn) return;
+  btn.onclick = () => {
+    markCompleted(btn.dataset.id);
+    btn.classList.add('btn-emerald');
+    btn.textContent = '✓ Completed';
+  };
+}
+
+const Modules = {
+  overview() {
+    loadSceneIPv4vsIPv6('ipv6');
+    const begDone = ['fundamentals','structure','compression','types'].filter(id => state.completed.has(id)).length;
+    const intDone = ['subnetting','ndp','autoconfig','packet'].filter(id => state.completed.has(id)).length;
+    const advDone = ['routing','comparison','lab','quiz'].filter(id => state.completed.has(id)).length;
+
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-int">RFC 8200 • RFC 4291 • Interactive 3D</span>
+          <h2 class="mod-title">Welcome to the IPv6 Digital Network Universe</h2>
+          <p class="mod-sub">Master IPv6 architecture, addressing, Neighbor Discovery, SLAAC, packet headers, and routing through hands-on 3D simulations.</p>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:14px;">
+        <div class="stat-box">
+          <div class="stat-lbl">Beginner Track</div>
+          <div class="stat-val" style="color:var(--emerald);">${begDone} / 4</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Fundamentals, Structure, Compression, Types</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Intermediate Track</div>
+          <div class="stat-val">${intDone} / 4</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Subnetting, NDP, SLAAC/DHCPv6, Packets</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Advanced & Lab</div>
+          <div class="stat-val" style="color:#c084fc;">${advDone} / 4</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Routing, Coexistence, 3D Lab, Quiz</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Why Learn IPv6 Beyond Syntax?</h3>
+        <p>IPv6 is not merely "IPv4 with longer numbers." Defined in <strong>RFC 8200</strong>, IPv6 redesigns Layer 3 networking: it eliminates broadcast in favor of targeted multicast, replaces ARP with ICMPv6 Neighbor Discovery, introduces Stateless Address Autoconfiguration (SLAAC), and streamlines router forwarding by removing in-transit fragmentation.</p>
+        <div class="btn-group" style="margin-top:12px;">
+          <button class="btn" data-jump="fundamentals">Start Beginner Track →</button>
+          <button class="btn btn-secondary" data-jump="lab">Open 3D Network Lab</button>
+          <button class="btn btn-secondary" data-jump="quiz">Take Assessment Quiz</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Standards-Aligned Curriculum</h3>
+        <ul>
+          <li><strong>RFC 8200:</strong> Internet Protocol, Version 6 (IPv6) Specification.</li>
+          <li><strong>RFC 4291 & RFC 5952:</strong> IPv6 Addressing Architecture & Canonical Text Representation.</li>
+          <li><strong>RFC 4861 & RFC 4862:</strong> Neighbor Discovery Protocol (NDP) & SLAAC.</li>
+          <li><strong>RFC 8415:</strong> Dynamic Host Configuration Protocol for IPv6 (DHCPv6).</li>
+        </ul>
+      </div>
+    `;
+    contentPane.querySelectorAll('[data-jump]').forEach(b => {
+      b.onclick = () => navigateTo(b.dataset.jump);
+    });
+  },
+
+  fundamentals() {
+    loadSceneIPv4vsIPv6('ipv6');
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-beg">Module 1 • Beginner</span>
+          <h2 class="mod-title">Introduction to IPv6</h2>
+          <p class="mod-sub">Why the Internet outgrew 32-bit IPv4 and how 128-bit IPv6 enables modern global networking.</p>
+        </div>
+        ${completeBtnHTML('fundamentals')}
+      </div>
+
+      <div class="card">
+        <h3>Interactive 3D Environment Switcher</h3>
+        <p>Switch the 3D viewport to compare the constrained, NAT-dependent IPv4 model against the expansive 128-bit IPv6 address universe.</p>
+        <div class="btn-group">
+          <button class="btn" id="btnV4">Switch to IPv4 (32-bit)</button>
+          <button class="btn active-btn" id="btnV6">Switch to IPv6 (128-bit)</button>
+        </div>
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="stat-box">
+            <div class="stat-lbl">IPv4 Space (2^32)</div>
+            <div class="stat-val" style="color:var(--amber);">4,294,967,296</div>
+            <div style="font-size:11px;color:var(--text-muted);">4 decimal octets • Exhausted at IANA in 2011</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">IPv6 Space (2^128)</div>
+            <div class="stat-val">~3.4 × 10^38</div>
+            <div style="font-size:11px;color:var(--text-muted);">8 hexadecimal hextets • 340 undecillion addresses</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Core Concepts</h3>
+        <ul>
+          <li><strong>What is an IP Address?</strong> A logical Layer 3 identifier assigned to a network interface so routers can forward packets across interconnected networks.</li>
+          <li><strong>IPv4 Exhaustion:</strong> Designed in the early 1980s, 32-bit IPv4 provides ~4.29 billion addresses. With smartphones, cloud VMs, and IoT, workarounds like NAT (Network Address Translation) and CGNAT broke end-to-end transparency.</li>
+          <li><strong>Why 3.4 × 10^38?</strong> Every additional bit doubles the address space. Moving from 32 bits to 128 bits multiplies the space by <code>2^96</code> — enough to assign billions of <code>/64</code> subnets to every person on Earth.</li>
+          <li><strong>Modern Benefits:</strong> Simplified fixed 40-byte header for faster hardware forwarding, built-in autoconfiguration (SLAAC), hierarchical routing aggregation, and native end-to-end reachability without NAT.</li>
+        </ul>
+      </div>
+    `;
+    document.getElementById('btnV4').onclick = (e) => {
+      e.target.classList.add('active-btn');
+      document.getElementById('btnV6').classList.remove('active-btn');
+      loadSceneIPv4vsIPv6('ipv4');
+    };
+    document.getElementById('btnV6').onclick = (e) => {
+      e.target.classList.add('active-btn');
+      document.getElementById('btnV4').classList.remove('active-btn');
+      loadSceneIPv4vsIPv6('ipv6');
+    };
+    bindCompleteBtn();
+  },
+
+  structure() {
+    loadSceneIPv4vsIPv6('ipv6');
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-beg">Module 2 • Beginner</span>
+          <h2 class="mod-title">Understanding IPv6 Address Structure</h2>
+          <p class="mod-sub">128 bits = 8 hextets × 16 bits each. Each hexadecimal digit represents exactly 4 bits (one nibble).</p>
+        </div>
+        ${completeBtnHTML('structure')}
+      </div>
+
+      <div class="card">
+        <h3>Interactive IPv6 Address Visualizer</h3>
+        <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:5px;">Enter any valid IPv6 address (full or compressed):</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="structInput" value="2001:0DB8:0000:0000:0000:FF00:0042:8329" />
+          <button class="btn" id="structParseBtn">Parse</button>
+        </div>
+        <div id="structStatus" style="font-size:12px;margin-top:6px;font-family:var(--mono);"></div>
+
+        <div style="display:flex;gap:14px;font-size:11.5px;margin-top:10px;">
+          <span style="color:var(--cyan);">■ Hextets 1–4: Network Prefix (64 bits)</span>
+          <span style="color:#c084fc;">■ Hextets 5–8: Interface ID (64 bits)</span>
+        </div>
+
+        <div class="hextet-grid" id="hextetGrid"></div>
+
+        <div id="hextetDetail" class="callout info" style="margin-top:8px;">
+          Click any hextet above to inspect its 4-bit hexadecimal-to-binary nibble breakdown.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Key Structural Facts (RFC 4291)</h3>
+        <ul>
+          <li><strong>Hextets are NOT bytes:</strong> Each colon-separated group (hextet) is <strong>16 bits (2 bytes)</strong>, not 8 bits like an IPv4 octet.</li>
+          <li><strong>Hexadecimal to Binary:</strong> 1 hex character (<code>0–9, A–F</code>) maps directly to 4 binary bits (e.g., <code>D = 1101</code>, <code>F = 1111</code>).</li>
+          <li><strong>Split Architecture:</strong> Standard LAN Global Unicast addresses divide into a <strong>64-bit Network Prefix</strong> (Global Routing Prefix + Subnet ID) and a <strong>64-bit Interface Identifier (IID)</strong>.</li>
+        </ul>
+      </div>
+    `;
+
+    const inputEl = document.getElementById('structInput');
+    const gridEl = document.getElementById('hextetGrid');
+    const detailEl = document.getElementById('hextetDetail');
+    const statusEl = document.getElementById('structStatus');
+
+    function renderStructure() {
+      const res = IPv6Engine.parse(inputEl.value);
+      if (!res.valid) {
+        statusEl.innerHTML = `<span style="color:var(--rose);">✗ ${res.error}</span>`;
+        gridEl.innerHTML = '';
+        return;
+      }
+      const cls = IPv6Engine.classify(res.hextets);
+      statusEl.innerHTML = `<span style="color:var(--emerald);">✓ Valid IPv6</span> • <span style="color:var(--cyan);">${cls}</span>`;
+      gridEl.innerHTML = res.hextets.map((h, i) => {
+        const bin = IPv6Engine.toBinary16(h);
+        const roleCls = i < 4 ? 'prefix' : 'iid';
+        return `<div class="hextet-box ${roleCls}" data-idx="${i}">
+          <div class="hextet-idx">H${i + 1} (${i < 4 ? 'Prefix' : 'IID'})</div>
+          <div class="hextet-val">${h}</div>
+          <div class="hextet-bin">${bin.slice(0,8)}<br>${bin.slice(8)}</div>
+        </div>`;
+      }).join('');
+
+      gridEl.querySelectorAll('.hextet-box').forEach(box => {
+        box.onclick = () => {
+          gridEl.querySelectorAll('.hextet-box').forEach(b => b.classList.remove('selected'));
+          box.classList.add('selected');
+          const idx = Number(box.dataset.idx);
+          const hex = res.hextets[idx];
+          const bin = IPv6Engine.toBinary16(hex);
+          const nibbles = hex.split('').map((ch, n) => `<code>${ch}</code>=${bin.slice(n*4, n*4+4)}`).join(' &nbsp;|&nbsp; ');
+          detailEl.innerHTML = `<strong>Hextet ${idx + 1} (Bits ${idx*16 + 1}–${(idx+1)*16}):</strong> <code>0x${hex}</code> (Decimal: ${parseInt(hex, 16)})<br>
+            <strong>4-bit Nibbles:</strong> ${nibbles}<br>
+            <strong>Role:</strong> ${idx < 4 ? 'Network Prefix (identifies the routing network & subnet)' : 'Interface Identifier (identifies the host interface on the link)'}`;
+        };
+      });
+    }
+    document.getElementById('structParseBtn').onclick = renderStructure;
+    inputEl.addEventListener('input', renderStructure);
+    renderStructure();
+    bindCompleteBtn();
+  },
+
+  compression() {
+    loadSceneIPv4vsIPv6('ipv6');
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-beg">Module 3 • Beginner</span>
+          <h2 class="mod-title">IPv6 Address Compression</h2>
+          <p class="mod-sub">Shorten 128-bit hexadecimal addresses accurately using the two RFC 4291 / RFC 5952 compression rules.</p>
+        </div>
+        ${completeBtnHTML('compression')}
+      </div>
+
+      <div class="card">
+        <h3>The Two Compression Rules</h3>
+        <ol>
+          <li><strong>Rule 1 – Omit Leading Zeros:</strong> Remove leading zeros within any 16-bit hextet. A hextet of <code>0000</code> becomes a single <code>0</code>. Never remove trailing zeros (<code>0040</code> → <code>40</code>, NOT <code>4</code>).</li>
+          <li><strong>Rule 2 – Replace Consecutive Zero Hextets with <code>::</code>:</strong> A single longest run of two or more consecutive all-zero hextets can be replaced with <code>::</code>.</li>
+        </ol>
+        <div class="callout">
+          <strong>Critical Restriction:</strong> <code>::</code> may appear <strong>at most ONCE</strong> in an IPv6 address. Using <code>::</code> twice makes it mathematically impossible to know how many zero hextets belong in each gap.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Interactive Compression & Expansion Lab</h3>
+        <input type="text" id="compInput" value="2001:0DB8:0000:0000:0000:0000:0042:0001" />
+        <div class="btn-group">
+          <button class="btn" id="btnCompress">Compress Address</button>
+          <button class="btn btn-secondary" id="btnExpand">Expand Address</button>
+          <button class="btn btn-secondary" id="btnSample1">Sample: Loopback</button>
+          <button class="btn btn-secondary" id="btnSample2">Sample: Two Zero Runs</button>
+        </div>
+        <div id="compOutput" style="margin-top:10px;"></div>
+      </div>
+    `;
+
+    const compIn = document.getElementById('compInput');
+    const compOut = document.getElementById('compOutput');
+
+    function runCompLab(mode) {
+      const res = IPv6Engine.parse(compIn.value);
+      if (!res.valid) {
+        compOut.innerHTML = `<div class="callout" style="border-color:var(--rose);background:rgba(244,63,94,0.12);">✗ ${res.error}</div>`;
+        return;
+      }
+      const full = res.hextets.join(':');
+      const c = IPv6Engine.compress(res.hextets);
+      const diffHtml = res.hextets.map((h, i) => {
+        const stripped = h.replace(/^0+/, '') || '0';
+        const leadRemoved = h.length - stripped.length;
+        const inZeroRun = c.zeroRunStart !== -1 && i >= c.zeroRunStart && i < c.zeroRunStart + c.zeroRunLen;
+        if (inZeroRun) {
+          return `<span style="background:rgba(245,158,11,0.22);border:1px solid var(--amber);padding:2px 5px;border-radius:4px;text-decoration:line-through;color:var(--amber);">${h}</span>`;
+        }
+        return `<span style="background:rgba(0,240,255,0.12);padding:2px 5px;border-radius:4px;">${leadRemoved > 0 ? `<span style="opacity:0.4;text-decoration:line-through;">${h.slice(0, leadRemoved)}</span>` : ''}<strong style="color:#fff;">${stripped}</strong></span>`;
+      }).join(' : ');
+
+      compOut.innerHTML = `
+        <div class="stat-box" style="margin-bottom:8px;">
+          <div class="stat-lbl">${mode === 'expand' ? 'Fully Expanded (128-bit Canonical)' : 'RFC 5952 Compressed Form'}</div>
+          <div class="stat-val" style="font-size:15px;">${mode === 'expand' ? full : c.compressed}</div>
+        </div>
+        <div style="font-size:12px;line-height:1.8;font-family:var(--mono);background:rgba(3,8,20,0.75);padding:10px;border-radius:8px;">
+          <div><span style="color:var(--text-muted);">Original Expanded:</span> ${full}</div>
+          <div><span style="color:var(--text-muted);">After Rule 1 Only:</span> ${c.rule1Only}</div>
+          <div><span style="color:var(--text-muted);">After Rule 2 (::):</span> <strong style="color:var(--emerald);">${c.compressed}</strong></div>
+          <div style="margin-top:6px;"><span style="color:var(--text-muted);">Zeros Removed:</span><br>${diffHtml}</div>
+        </div>
+      `;
+    }
+
+    document.getElementById('btnCompress').onclick = () => runCompLab('compress');
+    document.getElementById('btnExpand').onclick = () => runCompLab('expand');
+    document.getElementById('btnSample1').onclick = () => { compIn.value = '::1'; runCompLab('expand'); };
+    document.getElementById('btnSample2').onclick = () => { compIn.value = '2001:0DB8:0000:0000:0001:0000:0000:0000'; runCompLab('compress'); };
+    runCompLab('compress');
+    bindCompleteBtn();
+  },
+
+  types() {
+    loadSceneAddressTypes();
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-beg">Module 4 • Beginner</span>
+          <h2 class="mod-title">IPv6 Address Types & Categories</h2>
+          <p class="mod-sub">Unicast, Multicast, and Anycast — and why IPv6 completely eliminates Broadcast.</p>
+        </div>
+        ${completeBtnHTML('types')}
+      </div>
+
+      <div class="card">
+        <h3>Interactive 3D Communication Simulator</h3>
+        <p>Trigger each communication model to observe how packets travel across the 3D topology.</p>
+        <div class="btn-group">
+          <button class="btn" id="simUni">▶ Send Unicast (1-to-1)</button>
+          <button class="btn" id="simMulti">▶ Send Multicast (1-to-Group)</button>
+          <button class="btn" id="simAny">▶ Send Anycast (1-to-Nearest)</button>
+        </div>
+        <div id="typeFeedback" class="callout info">Click a communication type above to launch animated IPv6 packets.</div>
+      </div>
+
+      <div class="callout">
+        <strong>No Broadcast in IPv6:</strong> IPv6 does <em>not</em> have a broadcast address. Functions that used broadcast in IPv4 (like ARP or DHCP discovery) now use targeted <strong>Multicast</strong> groups (e.g., <code>FF02::1</code> All-Nodes, <code>FF02::2</code> All-Routers, and Solicited-Node Multicast <code>FF02::1:FFxx:xxxx</code>).
+      </div>
+
+      <div class="card">
+        <h3>Essential IPv6 Address Scopes & Prefixes</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Category</th><th>Prefix / Value</th><th>Routability & Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Global Unicast (GUA)</strong></td><td><code>2000::/3</code></td><td>Globally unique & Internet-routable (similar to public IPv4).</td></tr>
+              <tr><td><strong>Link-Local (LLA)</strong></td><td><code>FE80::/10</code></td><td>Mandatory on every IPv6 interface; valid only on the local link (never routed). Used by NDP and as next-hop gateways.</td></tr>
+              <tr><td><strong>Unique Local (ULA)</strong></td><td><code>FC00::/7</code> (<code>FD00::/8</code>)</td><td>Locally routed within an organization/site; not globally routable on the public Internet.</td></tr>
+              <tr><td><strong>Multicast</strong></td><td><code>FF00::/8</code></td><td>One-to-many delivery to interfaces that explicitly joined the group.</td></tr>
+              <tr><td><strong>Loopback</strong></td><td><code>::1/128</code></td><td>Host-internal self-test address (equivalent to IPv4 <code>127.0.0.1</code>).</td></tr>
+              <tr><td><strong>Unspecified</strong></td><td><code>::/128</code></td><td>Indicates absence of an address (used as source during Duplicate Address Detection).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    const fb = document.getElementById('typeFeedback');
+    document.getElementById('simUni').onclick = () => {
+      engine.resetHighlights();
+      fb.innerHTML = '<strong>Unicast (1-to-1):</strong> Packet sent from <code>2001:DB8:1::10</code> specifically to <code>2001:DB8:2::20</code>. Only the target host processes it.';
+      engine.highlightLink('src', 'r1', true);
+      engine.highlightLink('r1', 'uni', true);
+      engine.sendPacket({ pathIds: ['src', 'r1', 'uni'], color: 0x10b981, speed: 1.1 });
+    };
+    document.getElementById('simMulti').onclick = () => {
+      engine.resetHighlights();
+      fb.innerHTML = '<strong>Multicast (1-to-Group):</strong> Single packet sent to <code>FF05::101</code>. The router replicates it only to subscribed listeners (Group A & B), sparing non-members.';
+      engine.highlightLink('src', 'r1', true);
+      engine.sendPacket({
+        pathIds: ['src', 'r1'], color: 0xa855f7, speed: 1.2,
+        onComplete: () => {
+          engine.highlightLink('r1', 'm1', true);
+          engine.highlightLink('r1', 'm2', true);
+          engine.sendPacket({ pathIds: ['r1', 'm1'], color: 0xa855f7, speed: 1.1 });
+          engine.sendPacket({ pathIds: ['r1', 'm2'], color: 0xa855f7, speed: 1.1 });
+        }
+      });
+    };
+    document.getElementById('simAny').onclick = () => {
+      engine.resetHighlights();
+      fb.innerHTML = '<strong>Anycast (1-to-Nearest):</strong> Both DNS servers share <code>2001:DB8:53::53</code> (allocated from unicast space). Routing delivers the packet to the topologically closest server.';
+      engine.highlightLink('src', 'r1', true);
+      engine.highlightLink('r1', 'any1', true);
+      engine.sendPacket({ pathIds: ['src', 'r1', 'any1'], color: 0xf59e0b, speed: 1.1 });
+    };
+    bindCompleteBtn();
+  },
+
+  subnetting() {
+    loadSceneIPv4vsIPv6('ipv6');
+    setHud('MODULE 5: IPv6 SUBNETTING', 'Prefix bits (Cyan) vs. Interface Identifier bits (Violet)');
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-int">Module 5 • Intermediate</span>
+          <h2 class="mod-title">IPv6 Subnetting & Prefix Length</h2>
+          <p class="mod-sub">Clean nibble-boundary subnetting without IPv4's host-conservation headaches.</p>
+        </div>
+        ${completeBtnHTML('subnetting')}
+      </div>
+
+      <div class="card">
+        <h3>Interactive IPv6 Subnet Calculator</h3>
+        <div class="grid-2">
+          <div>
+            <label style="font-size:11.5px;color:var(--text-muted);">Base IPv6 Address</label>
+            <input type="text" id="subAddr" value="2001:DB8:1234:0000::" />
+          </div>
+          <div>
+            <label style="font-size:11.5px;color:var(--text-muted);">Prefix Length: <strong id="subPrefixLbl" style="color:var(--cyan);">/64</strong></label>
+            <input type="range" id="subSlider" min="16" max="128" value="64" style="margin-top:10px;" />
+            <div class="btn-group" style="margin:6px 0 0;">
+              <button class="btn btn-secondary" data-pre="48" style="padding:3px 7px;font-size:11px;">/48 Site</button>
+              <button class="btn btn-secondary" data-pre="56" style="padding:3px 7px;font-size:11px;">/56 Small</button>
+              <button class="btn btn-secondary" data-pre="64" style="padding:3px 7px;font-size:11px;">/64 LAN</button>
+              <button class="btn btn-secondary" data-pre="127" style="padding:3px 7px;font-size:11px;">/127 P2P</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:12px;">
+          <div class="stat-box">
+            <div class="stat-lbl">Network Prefix</div>
+            <div class="stat-val" id="subNetOut" style="font-size:13.5px;">2001:DB8:1234::/64</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Addresses in Subnet</div>
+            <div class="stat-val" id="subCountOut" style="font-size:13.5px;">~1.84 × 10^19</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">/64 Subnets Available</div>
+            <div class="stat-val" id="sub64Out" style="font-size:13.5px;color:var(--emerald);">1</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Network vs. Interface Bits</div>
+            <div class="stat-val" id="subBitsOut" style="font-size:13.5px;color:#c084fc;">64 net / 64 IID</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div style="font-size:11.5px;color:var(--text-muted);">128-Bit Binary Layout (8 × 16-bit Hextets — <span style="color:var(--cyan);">Cyan = Prefix</span>, <span style="color:#c084fc;">Violet = Interface ID</span>):</div>
+          <div class="bits-128" id="bits128Grid"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Standard IPv6 Allocation Hierarchy</h3>
+        <ul>
+          <li><strong><code>/48</code> Enterprise Site Allocation:</strong> Leaves 16 bits (4th hextet) for the Subnet ID = <strong>65,536</strong> standard <code>/64</code> LAN subnets.</li>
+          <li><strong><code>/56</code> Home / Small Office:</strong> Leaves 8 bits for Subnet ID = <strong>256</strong> standard <code>/64</code> subnets.</li>
+          <li><strong>Why <code>/64</code> for LANs?</strong> SLAAC (RFC 4862) requires a 64-bit Interface Identifier. Using <code>/64</code> is the standard for ordinary Ethernet/Wi-Fi subnets.</li>
+          <li><strong>Exceptions to <code>/64</code>:</strong> Not every subnet must be <code>/64</code>! Point-to-point router links commonly use <code>/127</code> (RFC 6164) to mitigate neighbor-cache exhaustion, and router loopbacks use <code>/128</code>.</li>
+        </ul>
+      </div>
+    `;
+
+    const addrIn = document.getElementById('subAddr');
+    const slider = document.getElementById('subSlider');
+
+    function updateSubnet() {
+      const p = Number(slider.value);
+      document.getElementById('subPrefixLbl').textContent = `/${p}`;
+      const res = IPv6Engine.parse(addrIn.value);
+      if (!res.valid) {
+        document.getElementById('subNetOut').textContent = 'Invalid IPv6';
+        return;
+      }
+      const netHextets = IPv6Engine.networkPrefix(res.hextets, p);
+      const compNet = IPv6Engine.compress(netHextets).compressed;
+      document.getElementById('subNetOut').textContent = `${compNet}/${p}`;
+      document.getElementById('subCountOut').textContent = IPv6Engine.formatBigPower(128 - p);
+      document.getElementById('sub64Out').textContent = p <= 64 ? IPv6Engine.formatBigPower(64 - p) : 'N/A (> /64)';
+      document.getElementById('subBitsOut').textContent = `${p} net / ${128 - p} IID`;
+
+      const grid = document.getElementById('bits128Grid');
+      grid.innerHTML = netHextets.map((h, hi) => {
+        const bin = IPv6Engine.toBinary16(h);
+        const cells = bin.split('').map((b, bi) => {
+          const globalBit = hi * 16 + bi;
+          return `<span class="bit-cell ${globalBit < p ? 'bit-net' : 'bit-host'}">${b}</span>`;
+        }).join('');
+        return `<div class="bit-group">
+          <div class="bit-group-lbl"><span>H${hi + 1}: ${h}</span><span>Bits ${hi*16+1}–${(hi+1)*16}</span></div>
+          <div class="bit-row">${cells}</div>
+        </div>`;
+      }).join('');
+    }
+
+    slider.oninput = updateSubnet;
+    addrIn.oninput = updateSubnet;
+    contentPane.querySelectorAll('[data-pre]').forEach(b => {
+      b.onclick = () => { slider.value = b.dataset.pre; updateSubnet(); };
+    });
+    updateSubnet();
+    bindCompleteBtn();
+  },
+
+  ndp() {
+    loadSceneNDP();
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-int">Module 6 • Intermediate</span>
+          <h2 class="mod-title">Neighbor Discovery Protocol (NDP)</h2>
+          <p class="mod-sub">RFC 4861: How IPv6 replaces ARP, discovers routers, learns prefixes, and resolves Layer 2 MAC addresses using ICMPv6.</p>
+        </div>
+        ${completeBtnHTML('ndp')}
+      </div>
+
+      <div class="card">
+        <h3>Interactive 7-Step NDP Animated Simulation</h3>
+        <p>Step through a new workstation connecting to an IPv6 LAN and resolving a peer's MAC address.</p>
+        <div class="btn-group">
+          <button class="btn" id="ndpNextBtn">▶ Next Step (1/7)</button>
+          <button class="btn btn-secondary" id="ndpAutoBtn">Auto-Play All</button>
+          <button class="btn btn-secondary" id="ndpResetBtn">Reset</button>
+        </div>
+        <div class="event-log" id="ndpLog">
+          <div class="log-entry"><span class="tag">[READY]</span> Click "Next Step" or "Auto-Play All" to begin the ICMPv6 NDP sequence.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Five ICMPv6 Neighbor Discovery Messages</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Message</th><th>ICMPv6 Type</th><th>Function</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Router Solicitation (RS)</strong></td><td>133</td><td>Host asks local routers (<code>FF02::2</code>) for immediate network parameters.</td></tr>
+              <tr><td><strong>Router Advertisement (RA)</strong></td><td>134</td><td>Router announces prefix, default gateway, MTU, and M/O flags (to <code>FF02::1</code> or unicast).</td></tr>
+              <tr><td><strong>Neighbor Solicitation (NS)</strong></td><td>135</td><td>Resolves IPv6 → MAC (replaces IPv4 ARP), checks reachability (NUD), and performs DAD.</td></tr>
+              <tr><td><strong>Neighbor Advertisement (NA)</strong></td><td>136</td><td>Replies to NS with the interface's link-layer (MAC) address.</td></tr>
+              <tr><td><strong>Redirect</strong></td><td>137</td><td>Router informs a host of a better first-hop router for a destination.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    const steps = [
+      { title: '1. Link-Up & Link-Local', path: null, msg: 'PC-A connects to the LAN and auto-generates Link-Local address FE80::21A:2BFF:FE00:A1.' },
+      { title: '2. Router Solicitation (RS, Type 133)', path: ['hostA', 'sw', 'rtr'], color: 0x00f0ff,
+        msg: 'PC-A sends ICMPv6 RS to All-Routers multicast FF02::2: "Are there any IPv6 routers on this link?"' },
+      { title: '3. Router Advertisement (RA, Type 134)', path: ['rtr', 'sw', 'hostA'], color: 0x10b981,
+        msg: 'Router replies with ICMPv6 RA containing prefix 2001:DB8:10::/64, MTU 1500, and its own FE80::1 as Default Gateway.' },
+      { title: '4. Prefix Learned & SLAAC + DAD', path: ['hostA', 'sw', 'hostB'], color: 0xf59e0b,
+        msg: 'PC-A builds 2001:DB8:10::A1/64 and sends a DAD NS (Source ::) to confirm no duplicate exists on the link.' },
+      { title: '5. Address Active on PC-A', path: null,
+        action: () => engine.updateNodeSublabel('hostA', '2001:DB8:10::A1/64', true),
+        msg: 'No neighbor objected to DAD. PC-A activates 2001:DB8:10::A1/64 (Preferred state).' },
+      { title: '6. Neighbor Solicitation (NS, Type 135)', path: ['hostA', 'sw', 'hostB'], color: 0xa855f7,
+        msg: 'PC-A wants to reach PC-B (2001:DB8:10::B2) and sends NS to Solicited-Node Multicast FF02::1:FF00:B2 (replaces IPv4 ARP).' },
+      { title: '7. Neighbor Advertisement (NA, Type 136)', path: ['hostB', 'sw', 'hostA'], color: 0x10b981,
+        msg: 'PC-B replies unicast with NA carrying MAC 00:1B:44:11:3A:B2. PC-A updates its Neighbor Cache!' }
+    ];
+
+    let curStep = 0;
+    let autoTimer = null;
+    const logEl = document.getElementById('ndpLog');
+    const nextBtn = document.getElementById('ndpNextBtn');
+
+    function runStep() {
+      if (curStep >= steps.length) return;
+      const s = steps[curStep];
+      const div = document.createElement('div');
+      div.className = 'log-entry';
+      div.innerHTML = `<span class="tag">[${s.title}]</span> ${s.msg}`;
+      logEl.prepend(div);
+      setHud('NDP SIMULATION', s.title);
+      if (s.action) s.action();
+      if (s.path) {
+        engine.resetHighlights();
+        engine.highlightLink(s.path[0], s.path[1], true);
+        engine.highlightLink(s.path[1], s.path[2], true);
+        engine.sendPacket({ pathIds: s.path, color: s.color, speed: 1.15 });
+      }
+      curStep++;
+      nextBtn.textContent = curStep < steps.length ? `▶ Next Step (${curStep + 1}/7)` : '✓ Sequence Complete';
+    }
+
+    nextBtn.onclick = runStep;
+    document.getElementById('ndpAutoBtn').onclick = () => {
+      clearInterval(autoTimer);
+      if (curStep >= steps.length) { curStep = 0; loadSceneNDP(); logEl.innerHTML = ''; }
+      runStep();
+      autoTimer = setInterval(() => {
+        if (curStep >= steps.length) clearInterval(autoTimer);
+        else runStep();
+      }, 2100);
+    };
+    document.getElementById('ndpResetBtn').onclick = () => {
+      clearInterval(autoTimer);
+      curStep = 0;
+      loadSceneNDP();
+      logEl.innerHTML = '<div class="log-entry"><span class="tag">[RESET]</span> Ready to restart NDP sequence.</div>';
+      nextBtn.textContent = '▶ Next Step (1/7)';
+    };
+    bindCompleteBtn();
+  },
+
+  autoconfig() {
+    loadSceneAutoconfig();
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-int">Module 7 • Intermediate</span>
+          <h2 class="mod-title">SLAAC, DHCPv6 & Address Configuration</h2>
+          <p class="mod-sub">How Router Advertisement M & O flags govern Stateless and Stateful IPv6 host configuration.</p>
+        </div>
+        ${completeBtnHTML('autoconfig')}
+      </div>
+
+      <div class="card">
+        <h3>Interactive Host Onboarding Simulator</h3>
+        <div class="btn-group">
+          <button class="btn" id="modeSlaac">1. SLAAC (M=0, O=0)</button>
+          <button class="btn" id="modeStateless">2. Stateless DHCPv6 (M=0, O=1)</button>
+          <button class="btn" id="modeStateful">3. Stateful DHCPv6 (M=1)</button>
+        </div>
+        <div id="autoResult" class="callout info">Choose a mode above to simulate how the workstation obtains its IPv6 address, DNS, and Default Gateway.</div>
+      </div>
+
+      <div class="callout">
+        <strong>Crucial IPv6 Rule:</strong> DHCPv6 does <strong>NOT</strong> normally provide the Default Gateway. Even in Stateful DHCPv6, IPv6 hosts learn their default router from the Router's <strong>ICMPv6 Router Advertisement (RA)</strong>.
+      </div>
+
+      <div class="card">
+        <h3>Comparison: SLAAC vs. Stateless DHCPv6 vs. Stateful DHCPv6</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>RA Flags</th><th>IPv6 Address Source</th><th>DNS / Options</th><th>Default Gateway</th></tr></thead>
+            <tbody>
+              <tr><td><strong>SLAAC</strong></td><td><code>M=0, O=0</code></td><td>Host (RA Prefix + IID)</td><td>RA RDNSS (RFC 8106)</td><td>Router RA (<code>FE80::1</code>)</td></tr>
+              <tr><td><strong>Stateless DHCPv6</strong></td><td><code>M=0, O=1</code></td><td>Host (SLAAC)</td><td>DHCPv6 Server</td><td>Router RA (<code>FE80::1</code>)</td></tr>
+              <tr><td><strong>Stateful DHCPv6</strong></td><td><code>M=1, O=0/1</code></td><td>DHCPv6 Server Lease</td><td>DHCPv6 Server</td><td>Router RA (<code>FE80::1</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul style="margin-top:10px;">
+          <li><strong>Duplicate Address Detection (DAD):</strong> Before using any unicast IPv6 address, a host sends an NS with source <code>::</code> to verify uniqueness.</li>
+          <li><strong>Privacy Extensions (RFC 8981):</strong> Modern OSes generate randomized temporary Interface Identifiers instead of embedding the hardware MAC (EUI-64), preventing cross-network device tracking.</li>
+        </ul>
+      </div>
+    `;
+
+    const out = document.getElementById('autoResult');
+    document.getElementById('modeSlaac').onclick = () => {
+      engine.resetHighlights();
+      engine.highlightLink('rtr', 'sw', true); engine.highlightLink('sw', 'client', true);
+      engine.sendPacket({
+        pathIds: ['rtr', 'sw', 'client'], color: 0x10b981, speed: 1.1,
+        onComplete: () => engine.updateNodeSublabel('client', '2001:DB8:20::9F2A:4C11 (SLAAC)', true)
+      });
+      out.innerHTML = `<strong>SLAAC (M=0, O=0):</strong> Router sends RA with prefix <code>2001:DB8:20::/64</code> + RDNSS + Gateway <code>FE80::1</code>. Client generates a Privacy Extension IID, runs DAD, and configures itself with zero DHCPv6 traffic.`;
+    };
+    document.getElementById('modeStateless').onclick = () => {
+      engine.resetHighlights();
+      engine.highlightLink('rtr', 'sw', true); engine.highlightLink('sw', 'client', true);
+      engine.sendPacket({
+        pathIds: ['rtr', 'sw', 'client'], color: 0x10b981, speed: 1.2,
+        onComplete: () => {
+          engine.highlightLink('client', 'sw', true); engine.highlightLink('sw', 'dhcp', true);
+          engine.sendPacket({
+            pathIds: ['client', 'sw', 'dhcp', 'sw', 'client'], color: 0xf59e0b, speed: 1.35,
+            onComplete: () => engine.updateNodeSublabel('client', 'SLAAC IP + DHCPv6 DNS', true)
+          });
+        }
+      });
+      out.innerHTML = `<strong>Stateless DHCPv6 (M=0, O=1):</strong> Client creates its own IPv6 address via SLAAC and learns Default Gateway <code>FE80::1</code> from RA. Because <code>O=1</code>, it queries the DHCPv6 server (Information-Request/Reply) for DNS & domain search lists.`;
+    };
+    document.getElementById('modeStateful').onclick = () => {
+      engine.resetHighlights();
+      engine.highlightLink('rtr', 'sw', true); engine.highlightLink('sw', 'client', true);
+      engine.sendPacket({
+        pathIds: ['rtr', 'sw', 'client'], color: 0x10b981, speed: 1.2,
+        onComplete: () => {
+          engine.highlightLink('sw', 'dhcp', true);
+          engine.sendPacket({
+            pathIds: ['client', 'sw', 'dhcp', 'sw', 'client'], color: 0x00f0ff, speed: 1.3,
+            onComplete: () => engine.updateNodeSublabel('client', '2001:DB8:20::100 (Lease)', true)
+          });
+        }
+      });
+      out.innerHTML = `<strong>Stateful DHCPv6 (M=1):</strong> Router RA provides Default Gateway <code>FE80::1</code> and sets <code>M=1</code> (Managed). Client performs 4-message SARR (Solicit, Advertise, Request, Reply) with DHCPv6 server to lease <code>2001:DB8:20::100</code> and receive DNS.`;
+    };
+    bindCompleteBtn();
+  },
+
+  packet() {
+    loadScenePacketFlow();
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-int">Module 8 • Intermediate</span>
+          <h2 class="mod-title">ICMPv6 & IPv6 Packet Structure</h2>
+          <p class="mod-sub">RFC 8200 fixed 40-byte base header, Extension Headers, and Source-Only Fragmentation.</p>
+        </div>
+        ${completeBtnHTML('packet')}
+      </div>
+
+      <div class="card">
+        <h3>Interactive 40-Byte IPv6 Header & Multi-Hop Inspector</h3>
+        <div class="btn-group">
+          <button class="btn" id="sendPktBtn">▶ Transmit Packet Across Routers</button>
+          <span id="pktHopBadge" style="font-family:var(--mono);font-size:12px;color:var(--amber);align-self:center;">Current Hop Limit: 64</span>
+        </div>
+
+        <div class="hdr-grid" id="hdrGrid">
+          <div class="hdr-field" style="grid-column:span 4;" data-f="ver">Version<small>4 bits (6)</small></div>
+          <div class="hdr-field" style="grid-column:span 8;" data-f="tc">Traffic Class<small>8 bits (QoS/DSCP)</small></div>
+          <div class="hdr-field" style="grid-column:span 20;" data-f="fl">Flow Label<small>20 bits (0x4A21B)</small></div>
+          <div class="hdr-field" style="grid-column:span 16;" data-f="pl">Payload Length<small>16 bits (1280 B)</small></div>
+          <div class="hdr-field" style="grid-column:span 8;" data-f="nh">Next Header<small>8 bits (6=TCP)</small></div>
+          <div class="hdr-field" id="hdrHopField" style="grid-column:span 8;" data-f="hl">Hop Limit<small id="hdrHopVal">8 bits (64)</small></div>
+          <div class="hdr-field" style="grid-column:span 32;" data-f="src">Source Address (128 bits)<small>2001:DB8:A::10</small></div>
+          <div class="hdr-field" style="grid-column:span 32;" data-f="dst">Destination Address (128 bits)<small>2001:DB8:C::80</small></div>
+        </div>
+        <div id="hdrInfo" class="callout info">Click any header field above to inspect its role, or transmit the packet to watch Hop Limit decrement at each router.</div>
+      </div>
+
+      <div class="card">
+        <h3>Key Header & Forwarding Innovations</h3>
+        <ul>
+          <li><strong>No Header Checksum:</strong> Removed in IPv6 (relies on L2 CRC and L4 TCP/UDP checksums), so routers don't recalculate a checksum every time Hop Limit decrements.</li>
+          <li><strong>Extension Headers:</strong> Optional features (Routing, Fragment, AH/ESP) are daisy-chained via the <code>Next Header</code> field instead of bloating the base header.</li>
+          <li><strong>No Router Fragmentation:</strong> Intermediate IPv6 routers <strong>never</strong> fragment packets. If a packet exceeds a link's MTU, the router drops it and returns <strong>ICMPv6 Packet Too Big (Type 2)</strong>. The <em>source host</em> uses Path MTU Discovery (PMTUD) to shrink future packets or insert a Fragment Extension Header (minimum IPv6 link MTU is 1280 bytes).</li>
+        </ul>
+      </div>
+    `;
+
+    const fieldDocs = {
+      ver: '<strong>Version (4 bits):</strong> Always set to binary <code>0110</code> (decimal 6). Preserved end-to-end.',
+      tc: '<strong>Traffic Class (8 bits):</strong> Differentiated Services (DSCP) and ECN for Quality of Service (QoS).',
+      fl: '<strong>Flow Label (20 bits):</strong> Identifies packets belonging to the same flow for stateless load balancing and QoS.',
+      pl: '<strong>Payload Length (16 bits):</strong> Size in bytes of everything following the 40-byte base header (including Extension Headers).',
+      nh: '<strong>Next Header (8 bits):</strong> Identifies the next Extension Header or upper-layer protocol (e.g., 6=TCP, 17=UDP, 58=ICMPv6).',
+      hl: '<strong>Hop Limit (8 bits):</strong> Decremented by 1 at EVERY router (replaces IPv4 TTL). Packet is discarded if it reaches 0 (ICMPv6 Time Exceeded sent).',
+      src: '<strong>Source Address (128 bits):</strong> Originator IPv6 address. Preserved end-to-end (no NAT rewriting).',
+      dst: '<strong>Destination Address (128 bits):</strong> Intended recipient IPv6 address. Preserved across routers.'
+    };
+
+    const infoEl = document.getElementById('hdrInfo');
+    document.querySelectorAll('.hdr-field').forEach(el => {
+      el.onclick = () => {
+        document.querySelectorAll('.hdr-field').forEach(x => x.classList.remove('selected'));
+        el.classList.add('selected');
+        infoEl.innerHTML = fieldDocs[el.dataset.f];
+      };
+    });
+
+    document.getElementById('sendPktBtn').onclick = () => {
+      engine.resetHighlights();
+      const hopField = document.getElementById('hdrHopField');
+      const hopVal = document.getElementById('hdrHopVal');
+      const hopBadge = document.getElementById('pktHopBadge');
+      hopField.classList.add('mutated');
+
+      engine.sendPacket({
+        pathIds: ['p_src', 'p_r1', 'p_r2', 'p_dst'],
+        color: 0xf59e0b,
+        speed: 0.75,
+        onHop: (id, idx) => {
+          const hopMap = { p_src: 64, p_r1: 63, p_r2: 62, p_dst: 62 };
+          const h = hopMap[id];
+          hopVal.textContent = `8 bits (${h})`;
+          hopBadge.textContent = `Current Hop Limit: ${h}`;
+          if (idx > 0) engine.highlightLink(['p_src','p_r1','p_r2','p_dst'][idx - 1], id, true);
+          infoEl.innerHTML = id === 'p_src'
+            ? '<strong>Source PC:</strong> Encapsulates IPv6 packet with Hop Limit = 64, Source = 2001:DB8:A::10.'
+            : id === 'p_dst'
+            ? '<strong>Dest Server:</strong> Packet delivered intact! Source, Destination, and Payload Length were never altered.'
+            : `<strong>${id === 'p_r1' ? 'Router 1' : 'Router 2'}:</strong> Decremented Hop Limit to <code>${h}</code>. No checksum recalculation, no fragmentation.`;
+        }
+      });
+    };
+    bindCompleteBtn();
+  },
+
+  routing() {
+    loadSceneRouting();
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-adv">Module 9 • Advanced</span>
+          <h2 class="mod-title">IPv6 Routing & Longest Prefix Match</h2>
+          <p class="mod-sub">How routers forward IPv6 packets across subnets using connected, static, default, OSPFv3, and BGP4+ routes.</p>
+        </div>
+        ${completeBtnHTML('routing')}
+      </div>
+
+      <div class="card">
+        <h3>Interactive 3D Multi-Hop Routing Lab</h3>
+        <div class="grid-2">
+          <div>
+            <label style="font-size:11.5px;color:var(--text-muted);">Source Device</label>
+            <select class="ctrl-input" id="rtSrc">
+              <option value="pc1">PC1 (2001:DB8:1::10)</option>
+              <option value="pc2">PC2 (2001:DB8:2::20)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px;color:var(--text-muted);">Destination Device</label>
+            <select class="ctrl-input" id="rtDst">
+              <option value="pc2">PC2 (2001:DB8:2::20)</option>
+              <option value="pc1">PC1 (2001:DB8:1::10)</option>
+            </select>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn" id="rtTraceBtn">▶ Trace & Animate Route</button>
+        </div>
+        <div class="event-log" id="rtLog">
+          <div class="log-entry"><span class="tag">[TIP]</span> Click Router A, B, or C in the 3D scene to inspect their interfaces, or click "Trace & Animate Route".</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Sample Router A IPv6 Routing Table</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Destination Prefix</th><th>Next-Hop / Exit</th><th>Match Rule</th></tr></thead>
+            <tbody>
+              <tr><td><code>C</code></td><td><code>2001:DB8:1::/64</code></td><td>Directly Connected (G0/0)</td><td>Local LAN</td></tr>
+              <tr><td><code>C</code></td><td><code>2001:DB8:AB::/127</code></td><td>Directly Connected (G0/1)</td><td>P2P Link to R-B</td></tr>
+              <tr><td><code>O</code></td><td><code>2001:DB8:2::/64</code></td><td>via <code>FE80::B</code> (G0/1)</td><td>OSPFv3 (Best LPM!)</td></tr>
+              <tr><td><code>S*</code></td><td><code>::/0</code></td><td>via <code>FE80::B</code> (G0/1)</td><td>Default Route</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top:8px;"><strong>Longest Prefix Match (LPM):</strong> When multiple routes match a destination (e.g., <code>2001:DB8:2::/64</code> and <code>::/0</code>), the router always picks the entry with the <strong>longest prefix length</strong> (most specific match). Notice how IPv6 next-hops frequently use the neighbor router's <strong>Link-Local</strong> address (<code>FE80::B</code>).</p>
+        <p style="margin-top:6px;"><strong>Dynamic Protocols:</strong> <strong>OSPFv3</strong> (RFC 5340) runs directly over IPv6 using link-local multicast <code>FF02::5</code>/<code>FF02::6</code>; <strong>MP-BGP</strong> carries IPv6 prefixes across Internet Autonomous Systems.</p>
+      </div>
+    `;
+
+    document.getElementById('rtTraceBtn').onclick = () => {
+      const s = document.getElementById('rtSrc').value;
+      const d = document.getElementById('rtDst').value;
+      const log = document.getElementById('rtLog');
+      if (s === d) {
+        log.innerHTML = '<div class="log-entry"><span class="tag">[LOCAL]</span> Source and Destination are the same host (loopback/local delivery).</div>';
+        return;
+      }
+      engine.resetHighlights();
+      const path = s === 'pc1' ? ['pc1', 'ra', 'rb', 'rc', 'pc2'] : ['pc2', 'rc', 'rb', 'ra', 'pc1'];
+      log.innerHTML = '';
+      const destNet = d === 'pc2' ? '2001:DB8:2::/64' : '2001:DB8:1::/64';
+
+      engine.sendPacket({
+        pathIds: path, color: 0x00f0ff, speed: 0.85,
+        onHop: (id, idx) => {
+          if (idx > 0) engine.highlightLink(path[idx - 1], id, true);
+          const notes = {
+            pc1: 'Originates packet → sends to default gateway FE80::A (Router A).',
+            pc2: 'Originates packet → sends to default gateway FE80::C (Router C).',
+            ra: `Router A LPM Lookup for ${destNet} → forwards via ${d === 'pc2' ? 'FE80::B (G0/1)' : 'Connected G0/0'}.`,
+            rb: `Router B (Core) LPM Lookup for ${destNet} → forwards via ${d === 'pc2' ? 'FE80::C (G0/1)' : 'FE80::A (G0/0)'}.`,
+            rc: `Router C LPM Lookup for ${destNet} → forwards via ${d === 'pc2' ? 'Connected G0/1' : 'FE80::B (G0/0)'}.`
+          };
+          const el = document.createElement('div');
+          el.className = 'log-entry';
+          el.innerHTML = `<span class="tag">[HOP ${idx}: ${id.toUpperCase()}]</span> ${idx === path.length - 1 ? 'Destination reached! Packet delivered to upper layer.' : notes[id]}`;
+          log.prepend(el);
+        }
+      });
+    };
+    bindCompleteBtn();
+  },
+
+  comparison() {
+    loadSceneIPv4vsIPv6('ipv6');
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-adv">Module 10 • Advanced</span>
+          <h2 class="mod-title">IPv4 vs IPv6 & Coexistence Mechanisms</h2>
+          <p class="mod-sub">Complete architectural comparison plus Dual-Stack, Tunneling, and NAT64 transition strategies.</p>
+        </div>
+        ${completeBtnHTML('comparison')}
+      </div>
+
+      <div class="card">
+        <h3>Comprehensive IPv4 vs IPv6 Comparison</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Feature</th><th>IPv4</th><th>IPv6</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Address Length</strong></td><td>32 bits (4 bytes)</td><td>128 bits (16 bytes)</td></tr>
+              <tr><td><strong>Notation</strong></td><td>4 decimal octets (<code>192.0.2.1</code>)</td><td>8 hex hextets (<code>2001:DB8::1</code>)</td></tr>
+              <tr><td><strong>Address Space</strong></td><td>~4.29 × 10^9</td><td>~3.40 × 10^38</td></tr>
+              <tr><td><strong>Header Structure</strong></td><td>Variable 20–60 bytes + checksum</td><td>Fixed 40 bytes, no checksum, Extension Headers</td></tr>
+              <tr><td><strong>Broadcast</strong></td><td>Yes (<code>255.255.255.255</code>)</td><td>None (replaced by Multicast)</td></tr>
+              <tr><td><strong>Multicast</strong></td><td>Optional (<code>224.0.0.0/4</code>)</td><td>Mandatory & integral (<code>FF00::/8</code>)</td></tr>
+              <tr><td><strong>Configuration</strong></td><td>Static or DHCPv4</td><td>SLAAC, Stateless/Stateful DHCPv6, Static</td></tr>
+              <tr><td><strong>L2 Resolution</strong></td><td>ARP (Broadcast)</td><td>ICMPv6 NDP (Solicited-Node Multicast)</td></tr>
+              <tr><td><strong>Fragmentation</strong></td><td>Source AND intermediate routers</td><td>Source host ONLY (PMTUD)</td></tr>
+              <tr><td><strong>NAT Usage</strong></td><td>Ubiquitous due to scarcity</td><td>Not needed for address conservation</td></tr>
+              <tr><td><strong>Security</strong></td><td>IPsec optional; common L2/L3 threats</td><td>IPsec supported (recommended, not magic); still requires firewalls & RA Guard</td></tr>
+              <tr><td><strong>DNS Records</strong></td><td><code>A</code> record</td><td><code>AAAA</code> ("quad-A") record</td></tr>
+              <tr><td><strong>Loopback</strong></td><td><code>127.0.0.1</code> (<code>127.0.0.0/8</code>)</td><td><code>::1/128</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>IPv4 / IPv6 Coexistence & Transition</h3>
+        <ul>
+          <li><strong>Dual-Stack (Preferred):</strong> Devices and routers run both IPv4 and IPv6 simultaneously. Happy Eyeballs (RFC 8305) lets clients prefer IPv6 while seamlessly falling back to IPv4 if needed.</li>
+          <li><strong>Tunneling (e.g., 6in4, GRE, WireGuard):</strong> Encapsulates IPv6 packets inside IPv4 headers to traverse legacy IPv4-only transit networks.</li>
+          <li><strong>Translation (NAT64 + DNS64):</strong> Allows IPv6-only clients to reach legacy IPv4-only servers. DNS64 synthesizes an <code>AAAA</code> record (commonly under <code>64:FF9B::/96</code>) and the NAT64 gateway translates headers between IPv6 and IPv4.</li>
+        </ul>
+      </div>
+    `;
+    bindCompleteBtn();
+  },
+
+  lab() {
+    document.getElementById('workspace').classList.add('lab-expanded');
+    setTimeout(() => engine.resize(), 60);
+    loadSceneLab();
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-adv">Interactive 3D Sandbox</span>
+          <h2 class="mod-title">IPv6 Network Simulation Lab</h2>
+          <p class="mod-sub">Click any 3D device to inspect addresses, or launch live packet scenarios below.</p>
+        </div>
+        ${completeBtnHTML('lab')}
+      </div>
+
+      <div class="card">
+        <h3>Lab Scenarios</h3>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn" id="scenA">Scenario A: Same Subnet (PC-1 → PC-2)</button>
+          <button class="btn" id="scenB">Scenario B: Cross-Subnet Routed (PC-1 → Web Server)</button>
+          <button class="btn" id="scenC">Scenario C: New Laptop SLAAC Join (LAN-A)</button>
+          <button class="btn btn-secondary" id="scenReset">↺ Reset Simulation</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Live Packet Telemetry</h3>
+        <div class="stat-box" style="margin-bottom:8px;">
+          <div class="stat-lbl">Source → Destination</div>
+          <div class="stat-val" id="labSrcDst" style="font-size:12px;">Idle — Select a Scenario</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Current Network Hop</div>
+          <div class="stat-val" id="labHop" style="font-size:13px;color:var(--emerald);">—</div>
+        </div>
+        <div class="event-log" id="labLog">
+          <div class="log-entry"><span class="tag">[LAB]</span> Rotate, zoom, and click any 3D PC, Switch, Router, or Server to view its IPv6 config.</div>
+        </div>
+      </div>
+    `;
+
+    const srcDstEl = document.getElementById('labSrcDst');
+    const hopEl = document.getElementById('labHop');
+    const logEl = document.getElementById('labLog');
+
+    function logLab(tag, text) {
+      const d = document.createElement('div');
+      d.className = 'log-entry';
+      d.innerHTML = `<span class="tag">[${tag}]</span> ${text}`;
+      logEl.prepend(d);
+    }
+
+    document.getElementById('scenA').onclick = () => {
+      engine.resetHighlights();
+      srcDstEl.textContent = '2001:DB8:100::11 → 2001:DB8:100::12';
+      logLab('SCENARIO A', 'Same /64 subnet! PC-1 resolves PC-2 via NDP and switches directly through Switch-A (no router needed).');
+      const path = ['lab_pc1', 'lab_sw1', 'lab_pc2'];
+      engine.sendPacket({
+        pathIds: path, color: 0x00f0ff, speed: 0.95,
+        onHop: (id, i) => {
+          hopEl.textContent = `Hop ${i}: ${engine.nodes.get(id).data.label}`;
+          if (i > 0) engine.highlightLink(path[i - 1], id, true);
+        },
+        onComplete: () => logLab('DELIVERED', 'ICMPv6 Echo Request reached PC-2 on local link.')
+      });
+    };
+
+    document.getElementById('scenB').onclick = () => {
+      engine.resetHighlights();
+      srcDstEl.textContent = '2001:DB8:100::11 → 2001:DB8:200::80';
+      logLab('SCENARIO B', 'Different /64 subnet! PC-1 sends packet to Default Gateway Router-1 (FE80::1).');
+      const path = ['lab_pc1', 'lab_sw1', 'lab_r1', 'lab_r2', 'lab_sw2', 'lab_srv'];
+      engine.sendPacket({
+        pathIds: path, color: 0xa855f7, speed: 0.85,
+        onHop: (id, i) => {
+          const name = engine.nodes.get(id).data.label;
+          hopEl.textContent = `Hop ${i}: ${name}`;
+          if (i > 0) engine.highlightLink(path[i - 1], id, true);
+          if (id === 'lab_r1') logLab('ROUTER-1', 'Matches 2001:DB8:200::/64 → forwards over /127 transit to Router-2 (Hop Limit -1).');
+          if (id === 'lab_r2') logLab('ROUTER-2', 'Directly connected to 2001:DB8:200::/64 → forwards via Switch-B (Hop Limit -1).');
+        },
+        onComplete: () => logLab('DELIVERED', 'Packet arrived at Web Server (2001:DB8:200::80)!')
+      });
+    };
+
+    document.getElementById('scenC').onclick = () => {
+      engine.resetHighlights();
+      srcDstEl.textContent = 'FE80::99 ↔ FF02::2 (Router-1 RA)';
+      logLab('SCENARIO C', 'New Laptop boots with Link-Local FE80::99 and sends Router Solicitation (RS) to FF02::2.');
+      const rsPath = ['lab_new', 'lab_sw1', 'lab_r1'];
+      engine.sendPacket({
+        pathIds: rsPath, color: 0xf59e0b, speed: 1.0,
+        onHop: (id, i) => {
+          hopEl.textContent = `RS Hop ${i}: ${engine.nodes.get(id).data.label}`;
+          if (i > 0) engine.highlightLink(rsPath[i - 1], id, true);
+        },
+        onComplete: () => {
+          logLab('RA REPLY', 'Router-1 responds with RA (Prefix 2001:DB8:100::/64, GW FE80::1, M=0, O=0).');
+          const raPath = ['lab_r1', 'lab_sw1', 'lab_new'];
+          engine.sendPacket({
+            pathIds: raPath, color: 0x10b981, speed: 1.0,
+            onHop: (id, i) => { hopEl.textContent = `RA Hop ${i}: ${engine.nodes.get(id).data.label}`; },
+            onComplete: () => {
+              engine.updateNodeSublabel('lab_new', '2001:DB8:100::99/64', true);
+              hopEl.textContent = 'SLAAC Configured!';
+              logLab('SLAAC READY', 'New Laptop passes DAD and activates 2001:DB8:100::99/64.');
+            }
+          });
+        }
+      });
+    };
+
+    document.getElementById('scenReset').onclick = () => {
+      loadSceneLab();
+      srcDstEl.textContent = 'Idle — Select a Scenario';
+      hopEl.textContent = '—';
+      logEl.innerHTML = '<div class="log-entry"><span class="tag">[RESET]</span> Lab topology restored.</div>';
+    };
+    bindCompleteBtn();
+  },
+
+  practical() {
+    loadSceneRouting();
+    setHud('PRACTICAL IT & CLI SKILLS', 'Essential IPv6 commands for Windows & Linux troubleshooting');
+    contentPane.innerHTML = `
+      <div class="module-header">
+        <div>
+          <span class="badge badge-adv">Career & Certification Readiness</span>
+          <h2 class="mod-title">Practical Knowledge for IT Students</h2>
+          <p class="mod-sub">10 core competencies and real-world Windows & Linux IPv6 CLI diagnostics.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>10 Essential IPv6 Skills to Master</h3>
+        <ol>
+          <li>Reading, expanding, and compressing IPv6 addresses without breaking the <code>::</code> rule.</li>
+          <li>Converting hexadecimal nibbles to 4-bit binary on sight.</li>
+          <li>Instantly distinguishing GUA (<code>2000::/3</code>), Link-Local (<code>FE80::/10</code>), ULA (<code>FC00::/7</code>), and Multicast (<code>FF00::/8</code>).</li>
+          <li>Interpreting prefix lengths (<code>/48</code>, <code>/56</code>, <code>/64</code>, <code>/127</code>, <code>/128</code>).</li>
+          <li>Subnetting an ISP allocation (e.g., carving a <code>/48</code> into clean <code>/64</code> VLANs).</li>
+          <li>Distinguishing SLAAC vs. Stateless/Stateful DHCPv6 using RA M & O flags.</li>
+          <li>Understanding Neighbor Discovery (RS/RA/NS/NA) and inspecting the Neighbor Cache.</li>
+          <li>Reading IPv6 routing tables and recognizing link-local next-hops.</li>
+          <li>Permitting essential ICMPv6 types (NDP & Packet Too Big) in firewalls.</li>
+          <li>Troubleshooting IPv6 systematically: Link-Local → Gateway → Global → DNS (<code>AAAA</code>).</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h3>Interactive CLI Command Reference</h3>
+        <div class="btn-group" id="cliTabs">
+          <button class="btn active-btn" data-os="win">Windows Commands</button>
+          <button class="btn btn-secondary" data-os="lin">Linux Commands</button>
+        </div>
+        <div class="btn-group" id="cliCmdBtns"></div>
+        <div id="cliDesc" style="font-size:12.5px;color:var(--text-muted);margin-top:6px;"></div>
+        <div class="terminal" id="cliTerm"></div>
+      </div>
+    `;
+
+    const cliData = {
+      win: [
+        { cmd: 'ipconfig', desc: 'Displays IPv6 Global, Temporary (Privacy), Link-Local addresses, and Default Gateway.',
+          out: `C:\\> ipconfig\nEthernet adapter Ethernet0:\n   IPv6 Address. . . . . . . . . . . : 2001:db8:10::1a2b\n   Temporary IPv6 Address. . . . . . : 2001:db8:10::9f4c:8211\n   Link-local IPv6 Address . . . . . : fe80::a1b2:c3d4:e5f6%12\n   Default Gateway . . . . . . . . . : fe80::1%12` },
+        { cmd: 'ping -6', desc: 'Tests end-to-end IPv6 reachability using ICMPv6 Echo Request/Reply.',
+          out: `C:\\> ping -6 2001:db8:20::80\nPinging 2001:db8:20::80 with 32 bytes of data:\nReply from 2001:db8:20::80: time=4ms\nReply from 2001:db8:20::80: time=3ms\nPackets: Sent = 2, Received = 2, Lost = 0 (0% loss)` },
+        { cmd: 'tracert -6', desc: 'Traces each IPv6 router hop by incrementally increasing the Hop Limit field.',
+          out: `C:\\> tracert -6 2001:db8:20::80\n  1     1 ms     1 ms     1 ms  2001:db8:10::1\n  2     3 ms     2 ms     3 ms  2001:db8:ff::2\n  3     4 ms     4 ms     3 ms  2001:db8:20::80\nTrace complete.` },
+        { cmd: 'nslookup', desc: 'Queries DNS for AAAA (IPv6) records.',
+          out: `C:\\> nslookup -type=AAAA example.com\nServer:  dns.lab.local\nAddress: 2001:db8:10::53\n\nName:    example.com\nAddress: 2606:2800:21f:cb07:6820:80da:af6b:8b2c` },
+        { cmd: 'route print', desc: 'Displays the Windows IPv6 routing table (::/0 default route, connected & link-local).',
+          out: `C:\\> route print -6\nIPv6 Route Table\n If Metric Network Destination      Gateway\n 12    281 ::/0                     fe80::1\n  1    331 ::1/128                  On-link\n 12    281 2001:db8:10::/64         On-link\n 12    281 fe80::/64                On-link` }
+      ],
+      lin: [
+        { cmd: 'ip -6 addr', desc: 'Shows all IPv6 addresses, scopes (global/link/host), and lifetimes on Linux interfaces.',
+          out: `$ ip -6 addr show eth0\n2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500\n    inet6 2001:db8:10::42/64 scope global dynamic mngtmpaddr\n       valid_lft 86390sec preferred_lft 14390sec\n    inet6 fe80::5054:ff:fe12:3456/64 scope link\n       valid_lft forever preferred_lft forever` },
+        { cmd: 'ip -6 route', desc: 'Displays the Linux kernel IPv6 routing table.',
+          out: `$ ip -6 route\n2001:db8:10::/64 dev eth0 proto ra metric 100 pref medium\nfe80::/64 dev eth0 proto kernel metric 256 pref medium\ndefault via fe80::1 dev eth0 proto ra metric 100 mtu 1500` },
+        { cmd: 'ping -6', desc: 'Sends ICMPv6 Echo Requests to verify IPv6 connectivity.',
+          out: `$ ping -6 -c 3 2001:db8:20::80\nPING 2001:db8:20::80(2001:db8:20::80) 56 data bytes\n64 bytes from 2001:db8:20::80: icmp_seq=1 ttl=62 time=2.14 ms\n64 bytes from 2001:db8:20::80: icmp_seq=2 ttl=62 time=2.08 ms\n3 packets transmitted, 3 received, 0% packet loss` },
+        { cmd: 'traceroute -6', desc: 'Maps the Layer 3 IPv6 path to a destination.',
+          out: `$ traceroute -6 2001:db8:20::80\n 1  2001:db8:10::1  0.612 ms  0.541 ms\n 2  2001:db8:ff::2  1.884 ms  1.792 ms\n 3  2001:db8:20::80 2.150 ms  2.104 ms` },
+        { cmd: 'ip -6 neigh', desc: 'Inspects the IPv6 Neighbor Cache (replaces arp -a). Shows REACHABLE/STALE states.',
+          out: `$ ip -6 neigh\nfe80::1 dev eth0 lladdr 52:54:00:aa:bb:01 router REACHABLE\n2001:db8:10::b2 dev eth0 lladdr 00:1b:44:11:3a:b2 STALE` },
+        { cmd: 'resolvectl', desc: 'Queries systemd-resolved for IPv6 DNS (AAAA) resolution and active DNS servers.',
+          out: `$ resolvectl query example.com\nexample.com: 2606:2800:21f:cb07:6820:80da:af6b:8b2c -- link: eth0\n-- Information acquired via protocol DNS in 14.2ms.` }
+      ]
+    };
+
+    let curOs = 'win';
+    function renderCliBtns() {
+      const wrap = document.getElementById('cliCmdBtns');
+      wrap.innerHTML = cliData[curOs].map((item, i) =>
+        `<button class="btn ${i === 0 ? 'active-btn' : 'btn-secondary'}" data-idx="${i}" style="font-family:var(--mono);font-size:11.5px;">${item.cmd}</button>`
+      ).join('');
+      const show = (i) => {
+        wrap.querySelectorAll('button').forEach((b, bi) => {
+          b.className = `btn ${bi === i ? 'active-btn' : 'btn-secondary'}`;
+        });
+        document.getElementById('cliDesc').textContent = cliData[curOs][i].desc;
+        document.getElementById('cliTerm').textContent = cliData[curOs][i].out;
+      };
+      wrap.querySelectorAll('button').forEach(b => b.onclick = () => show(Number(b.dataset.idx)));
+      show(0);
+    }
+
+    document.querySelectorAll('#cliTabs button').forEach(b => {
+      b.onclick = () => {
+        curOs = b.dataset.os;
+        document.querySelectorAll('#cliTabs button').forEach(x => x.className = `btn ${x.dataset.os === curOs ? 'active-btn' : 'btn-secondary'}`);
+        renderCliBtns();
+      };
+    });
+    renderCliBtns();
+  },
+
+  quiz() {
+    loadSceneIPv4vsIPv6('ipv6');
+    setHud('KNOWLEDGE CHECK', '16 RFC-aligned questions across Beginner, Intermediate & Advanced levels');
+    renderQuizView();
+  }
+};
+
+/* ============================================================================
+   6. INTERACTIVE QUIZ ENGINE (16 QUESTIONS)
+   ============================================================================ */
+const QUIZ_BANK = [
+  { lvl: 'Beginner', q: 'How many bits are in an IPv6 address, and how many bits are in each hexadecimal hextet?',
+    opts: ['64 bits total; 8 bits per hextet', '128 bits total; 16 bits per hextet', '128 bits total; 8 bits per hextet', '256 bits total; 32 bits per hextet'],
+    ans: 1, exp: 'An IPv6 address is 128 bits divided into 8 colon-separated hextets of 16 bits (2 bytes) each.' },
+  { lvl: 'Beginner', q: 'How many binary bits does a single hexadecimal digit represent?',
+    opts: ['2 bits', '4 bits', '8 bits', '16 bits'],
+    ans: 1, exp: 'Hexadecimal is base-16 (2^4), so each hex character (0–F) maps cleanly to exactly 4 binary bits (one nibble).' },
+  { lvl: 'Beginner', q: 'Which compressed IPv6 address is INVALID according to RFC 4291?',
+    opts: ['2001:DB8::1', 'FE80::1:0:0:1', '2001:DB8::1::2', '::1'],
+    ans: 2, exp: 'The "::" shorthand may only appear ONCE in an IPv6 address; appearing twice makes expansion ambiguous.' },
+  { lvl: 'Beginner', q: 'What is the fully compressed RFC 5952 form of 2001:0DB8:0000:0000:0000:FF00:0042:8329?',
+    opts: ['2001:DB8::FF00:42:8329', '2001:DB8::FF:42:8329', '2001:DB8:0::FF00:42:8329', '2001:0DB8::FF00:0042:8329'],
+    ans: 0, exp: 'Leading zeros are removed (0DB8→DB8, 0042→42, while trailing zeros in FF00 stay) and the 3 consecutive zero hextets collapse to "::".' },
+  { lvl: 'Beginner', q: 'Which prefix identifies an IPv6 Link-Local Unicast address?',
+    opts: ['2000::/3', 'FC00::/7', 'FE80::/10', 'FF00::/8'],
+    ans: 2, exp: 'Link-Local addresses fall under FE80::/10 and are mandatory on every IPv6-enabled interface for local link communication.' },
+  { lvl: 'Beginner', q: 'How does IPv6 handle functions that relied on Broadcast in IPv4?',
+    opts: ['Using 255.255.255.255', 'Using FFFF::/16 broadcast', 'Using targeted Multicast groups (FF00::/8)', 'Using Anycast addresses'],
+    ans: 2, exp: 'IPv6 has NO broadcast address. Multicast (such as FF02::1 All-Nodes and FF02::2 All-Routers) replaces broadcast functions.' },
+  { lvl: 'Intermediate', q: 'How many standard /64 LAN subnets can be created from a single /48 enterprise IPv6 allocation?',
+    opts: ['256', '4,096', '65,536', '16,777,216'],
+    ans: 2, exp: '64 - 48 = 16 subnet bits, giving 2^16 = 65,536 standard /64 subnets.' },
+  { lvl: 'Intermediate', q: 'Which ICMPv6 Neighbor Discovery message replaces IPv4 ARP Request to resolve an IPv6 address to a MAC address?',
+    opts: ['Router Solicitation (Type 133)', 'Neighbor Solicitation (Type 135)', 'Router Advertisement (Type 134)', 'ICMPv6 Echo Request (Type 128)'],
+    ans: 1, exp: 'Neighbor Solicitation (NS, Type 135) is sent to the target\'s Solicited-Node Multicast address to resolve its link-layer (MAC) address.' },
+  { lvl: 'Intermediate', q: 'How does an IPv6 host normally learn its Default Gateway, even when using Stateful DHCPv6?',
+    opts: ['From the DHCPv6 Server Reply', 'From an ICMPv6 Router Advertisement (RA)', 'From a DNS AAAA record', 'From ARP Broadcast'],
+    ans: 1, exp: 'DHCPv6 does not normally assign a default gateway; IPv6 hosts learn their default router(s) from Router Advertisements (RA).' },
+  { lvl: 'Intermediate', q: 'What do Router Advertisement flags M=0 and O=1 instruct an IPv6 client to do?',
+    opts: ['Use Stateful DHCPv6 for everything', 'Use SLAAC only and ignore DHCPv6', 'Use SLAAC for its IPv6 address and Stateless DHCPv6 for extra options like DNS', 'Disable IPv6 on the interface'],
+    ans: 2, exp: 'M=0 means Managed address config is off (use SLAAC); O=1 means Other config is on (fetch DNS/NTP from Stateless DHCPv6).' },
+  { lvl: 'Intermediate', q: 'What happens when an IPv6 packet arrives at an intermediate router whose outgoing link MTU is smaller than the packet?',
+    opts: ['The router fragments the packet and forwards the pieces', 'The router drops the packet and sends ICMPv6 Packet Too Big to the source', 'The router compresses the payload', 'The router converts the packet to IPv4'],
+    ans: 1, exp: 'Per RFC 8200, IPv6 routers NEVER fragment packets. They drop oversized packets and return ICMPv6 Packet Too Big so the source performs PMTUD.' },
+  { lvl: 'Intermediate', q: 'Which field in the 40-byte IPv6 base header is decremented by 1 at every router hop?',
+    opts: ['Flow Label', 'Next Header', 'Hop Limit', 'Traffic Class'],
+    ans: 2, exp: 'Hop Limit (8 bits) replaces IPv4\'s TTL and is decremented by 1 at each router to prevent routing loops.' },
+  { lvl: 'Advanced', q: 'Which prefix length is recommended by RFC 6164 for point-to-point inter-router links to mitigate neighbor-cache exhaustion?',
+    opts: ['/64', '/96', '/127', '/128'],
+    ans: 2, exp: 'While /64 is standard for LANs using SLAAC, /127 is recommended for point-to-point router links (only 2 addresses) per RFC 6164.' },
+  { lvl: 'Advanced', q: 'If an IPv6 router has routes for ::/0, 2001:DB8::/32, and 2001:DB8:10::/48, which route is chosen for 2001:DB8:10:5::1?',
+    opts: ['::/0', '2001:DB8::/32', '2001:DB8:10::/48', 'All three are load-balanced'],
+    ans: 2, exp: 'Routers always select the Longest Prefix Match (LPM) — /48 is the most specific matching prefix.' },
+  { lvl: 'Advanced', q: 'Which DNS record type maps a hostname to an IPv6 address?',
+    opts: ['A', 'AAAA', 'CNAME', 'PTR6'],
+    ans: 1, exp: 'IPv4 uses A records (32-bit); IPv6 uses AAAA ("quad-A", 4×32 = 128-bit) records.' },
+  { lvl: 'Advanced', q: 'Which transition mechanism enables an IPv6-only client to communicate with a legacy IPv4-only server?',
+    opts: ['SLAAC', 'NAT64 (paired with DNS64)', 'OSPFv3', 'Duplicate Address Detection'],
+    ans: 1, exp: 'DNS64 synthesizes AAAA records for IPv4-only domains, and NAT64 translates packets between the IPv6-only client and IPv4-only server.' }
+];
+
+function renderQuizView() {
+  const filtered = state.quizFilter === 'All' ? QUIZ_BANK : QUIZ_BANK.filter(q => q.lvl === state.quizFilter);
+  if (state.quizIdx >= filtered.length) state.quizIdx = 0;
+  const item = filtered[state.quizIdx];
+  const globalKey = QUIZ_BANK.indexOf(item);
+  const chosen = state.quizAnswered[globalKey];
+  const totalAnswered = Object.keys(state.quizAnswered).length;
+  const totalCorrect = Object.entries(state.quizAnswered).filter(([k, v]) => QUIZ_BANK[k].ans === v).length;
+
+  contentPane.innerHTML = `
+    <div class="module-header">
+      <div>
+        <span class="badge badge-adv">Assessment • ${filtered.length} Questions</span>
+        <h2 class="mod-title">IPv6 Knowledge Check</h2>
+        <p class="mod-sub">Immediate feedback with RFC-accurate explanations. Score: <strong style="color:var(--emerald);">${totalCorrect} / ${totalAnswered}</strong> answered.</p>
+      </div>
+      ${completeBtnHTML('quiz')}
+    </div>
+
+    <div class="btn-group" style="margin-bottom:12px;">
+      ${['All', 'Beginner', 'Intermediate', 'Advanced'].map(f =>
+        `<button class="btn ${state.quizFilter === f ? 'active-btn' : 'btn-secondary'}" data-qfilter="${f}">${f}</button>`
+      ).join('')}
+      <button class="btn btn-secondary" id="resetQuizBtn" style="margin-left:auto;">Reset Quiz</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span class="badge ${item.lvl === 'Beginner' ? 'badge-beg' : item.lvl === 'Intermediate' ? 'badge-int' : 'badge-adv'}">${item.lvl}</span>
+        <span style="font-family:var(--mono);font-size:12px;color:var(--text-muted);">Question ${state.quizIdx + 1} of ${filtered.length}</span>
+      </div>
+      <div class="progress-track" style="width:100%;margin-bottom:12px;">
+        <div class="progress-fill" style="width:${Math.round(((state.quizIdx + 1) / filtered.length) * 100)}%;"></div>
+      </div>
+
+      <h3 style="color:#fff;font-size:15px;margin-bottom:12px;line-height:1.45;">${item.q}</h3>
+
+      <div>
+        ${item.opts.map((opt, idx) => {
+          let cls = 'quiz-opt';
+          if (chosen !== undefined) {
+            if (idx === item.ans) cls += ' correct';
+            else if (idx === chosen) cls += ' wrong';
+          }
+          return `<button class="${cls}" data-opt="${idx}" ${chosen !== undefined ? 'disabled' : ''}>${String.fromCharCode(65 + idx)}. ${opt}</button>`;
+        }).join('')}
+      </div>
+
+      ${chosen !== undefined ? `
+        <div class="callout ${chosen === item.ans ? 'good' : ''}" style="margin-top:10px;">
+          <strong>${chosen === item.ans ? '✓ Correct!' : '✗ Not quite.'}</strong> ${item.exp}
+        </div>
+      ` : ''}
+
+      <div class="btn-group" style="justify-content:space-between;margin-top:14px;">
+        <button class="btn btn-secondary" id="qPrev" ${state.quizIdx === 0 ? 'disabled' : ''}>← Previous</button>
+        <button class="btn" id="qNext">${state.quizIdx < filtered.length - 1 ? 'Next Question →' : 'Back to First'}</button>
+      </div>
+    </div>
+  `;
+
+  contentPane.querySelectorAll('[data-qfilter]').forEach(b => {
+    b.onclick = () => { state.quizFilter = b.dataset.qfilter; state.quizIdx = 0; renderQuizView(); };
+  });
+  contentPane.querySelectorAll('[data-opt]').forEach(b => {
+    b.onclick = () => {
+      state.quizAnswered[globalKey] = Number(b.dataset.opt);
+      if (Object.keys(state.quizAnswered).length >= 5) markCompleted('quiz');
+      renderQuizView();
+    };
+  });
+  document.getElementById('qPrev').onclick = () => { if (state.quizIdx > 0) { state.quizIdx--; renderQuizView(); } };
+  document.getElementById('qNext').onclick = () => { state.quizIdx = (state.quizIdx + 1) % filtered.length; renderQuizView(); };
+  document.getElementById('resetQuizBtn').onclick = () => { state.quizAnswered = {}; state.quizIdx = 0; renderQuizView(); };
+  bindCompleteBtn();
+}
+
+/* ============================================================================
+   7. NAVIGATION & GLOBAL CONTROLS
+   ============================================================================ */
+function navigateTo(modId) {
+  state.activeMod = modId;
+  document.getElementById('workspace').classList.remove('lab-expanded');
+  document.getElementById('nodeInspector').classList.remove('visible');
+  document.getElementById('sidebar').classList.remove('open');
+
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mod === modId);
+  });
+
+  if (Modules[modId]) Modules[modId]();
+  contentPane.scrollTop = 0;
+  setTimeout(() => engine.resize(), 60);
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.onclick = () => navigateTo(btn.dataset.mod);
+});
+
+document.getElementById('menuToggle').onclick = () => {
+  document.getElementById('sidebar').classList.toggle('open');
+};
+
+document.getElementById('qualitySelect').onchange = (e) => {
+  engine.setQuality(e.target.value);
+};
+
+document.getElementById('resetCamBtn').onclick = () => engine.resetCamera();
+
+document.getElementById('toggleLabelsBtn').onclick = (e) => {
+  engine.showLabels = !engine.showLabels;
+  e.target.textContent = `Labels: ${engine.showLabels ? 'ON' : 'OFF'}`;
+};
+
+// Initial boot
+updateProgressUI();
+navigateTo('overview');
+</script>
+</body>
+</html>

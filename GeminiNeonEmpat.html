@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Digital Business Card | Interactive Portfolio</title>
+
+  <!-- Google Fonts: Space Grotesk (Headings), Inter (Body), JetBrains Mono (Tech Labels) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#030712',
+            neonBlue: '#38bdf8',
+            neonCyan: '#06b6d4',
+            neonViolet: '#8b5cf6',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js Import Map (jsDelivr CDN, v0.160.0) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    /* Base Reset & Atmospheric Background */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030712;
+      background-image:
+        radial-gradient(circle at 18% 20%, rgba(6, 182, 212, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 82% 78%, rgba(139, 92, 246, 0.14) 0%, transparent 48%),
+        radial-gradient(circle at 50% 50%, #0b1120 0%, #030712 75%, #000000 100%);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* WebGL Canvas Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Glassmorphism Utilities */
+    .glass {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .glass-strong {
+      background: rgba(9, 13, 26, 0.84);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.75), 0 0 40px -10px rgba(6, 182, 212, 0.15);
+    }
+
+    /* Subtle Neon Glow Buttons */
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(139, 92, 246, 0.28));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 24px -6px rgba(56, 189, 248, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.34), rgba(139, 92, 246, 0.4));
+      border-color: rgba(56, 189, 248, 0.8);
+      box-shadow: 0 0 32px -4px rgba(56, 189, 248, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0px) scale(0.98);
+    }
+
+    .btn-glass {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .btn-glass:hover {
+      background: rgba(30, 41, 59, 0.75);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    /* Scroll Indicator Pulse */
+    @keyframes scrollBounce {
+      0%, 100% { transform: translateY(0); opacity: 0.45; }
+      50% { transform: translateY(5px); opacity: 1; }
+    }
+    .animate-scroll-dot {
+      animation: scrollBounce 1.8s infinite ease-in-out;
+    }
+
+    /* Slide-over Panel Transitions */
+    #info-panel-backdrop {
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #info-panel-drawer {
+      transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Custom Scrollbar for Panel */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.3);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.55);
+    }
+
+    /* CSS 3D Fallback Card (Shown only if WebGL is unavailable) */
+    .fallback-scene {
+      perspective: 1200px;
+    }
+    .fallback-card {
+      width: min(88vw, 440px);
+      aspect-ratio: 1.6 / 1;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+    .fallback-card.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .fallback-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 18px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: linear-gradient(135deg, #0f172a 0%, #030712 100%);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 30px -8px rgba(6, 182, 212, 0.25);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .fallback-back {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================
+       1. THREE.JS 3D CANVAS LAYER
+  ========================================================== -->
+  <div id="canvas-container" aria-label="Interactive 3D Business Card Canvas"></div>
+
+  <!-- =========================================================
+       2. GRACEFUL WEBGL FALLBACK (CSS 3D CARD)
+  ========================================================== -->
+  <div id="webgl-fallback" class="hidden fixed inset-0 z-10 flex items-center justify-center pointer-events-none">
+    <div class="fallback-scene pointer-events-auto">
+      <div id="fallback-card" class="fallback-card" title="Click to flip card">
+        <div class="fallback-face">
+          <div class="flex items-center justify-between">
+            <span id="fb-monogram" class="font-display font-bold text-lg tracking-wider text-neonBlue border border-neonBlue/40 px-2.5 py-1 rounded-lg">YN</span>
+            <span class="font-mono text-[10px] tracking-widest uppercase text-cyan-300/80">Interactive Card</span>
+          </div>
+          <div>
+            <h2 id="fb-name" class="font-display text-2xl font-bold text-white">[YOUR NAME]</h2>
+            <p id="fb-title" class="text-xs text-sky-300 mt-1">Informatics Engineering Student | Full-Stack Developer</p>
+            <p id="fb-tagline" class="text-xs text-slate-400 italic mt-2">"Building Digital Experiences Through Code."</p>
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-mono text-cyan-400">
+            <span>Click to Flip</span>
+            <span>WebGL Fallback Mode</span>
+          </div>
+        </div>
+        <div class="fallback-face fallback-back">
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-widest text-violet-400">About &amp; Contact</p>
+            <p id="fb-about" class="text-xs text-slate-300 mt-2 line-clamp-3"></p>
+          </div>
+          <div class="space-y-1 text-xs font-mono text-slate-300">
+            <div id="fb-email"></div>
+            <div id="fb-github"></div>
+            <div id="fb-portfolio"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       3. MAIN UI OVERLAY (POINTER-EVENTS-NONE WRAPPER)
+  ========================================================== -->
+  <div class="fixed inset-0 z-20 flex flex-col justify-between pointer-events-none p-4 sm:p-6 md:p-8">
+
+    <!-- TOP NAVIGATION -->
+    <header class="w-full max-w-7xl mx-auto flex items-center justify-between pointer-events-auto">
+      <!-- Personal Monogram Logo -->
+      <button id="nav-logo-btn" class="group flex items-center gap-3 focus:outline-none">
+        <div class="w-10 h-10 rounded-xl glass flex items-center justify-center border border-sky-400/30 group-hover:border-sky-400/80 transition-all shadow-lg shadow-sky-500/10">
+          <span id="nav-monogram" class="font-display font-bold text-sm tracking-wider bg-gradient-to-tr from-sky-400 to-violet-400 bg-clip-text text-transparent">YN</span>
+        </div>
+        <div class="hidden sm:block text-left">
+          <div id="nav-name" class="font-display text-sm font-semibold text-white leading-tight">[YOUR NAME]</div>
+          <div class="font-mono text-[10px] text-slate-400 tracking-wider uppercase">Digital Identity</div>
+        </div>
+      </button>
+
+      <!-- Desktop Navigation Links -->
+      <nav class="hidden md:flex items-center gap-2 glass px-2 py-1.5 rounded-2xl">
+        <button data-open-tab="about" class="nav-tab-trigger px-4 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/5 transition">About</button>
+        <button data-open-tab="projects" class="nav-tab-trigger px-4 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/5 transition">Projects</button>
+        <button data-open-tab="contact" class="nav-tab-trigger px-4 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/5 transition">Contact</button>
+        <div class="w-px h-4 bg-slate-700/70 mx-1"></div>
+        <button data-open-tab="skills" class="nav-tab-trigger px-3.5 py-1.5 rounded-xl text-xs font-mono text-sky-300 bg-sky-500/10 border border-sky-400/25 hover:bg-sky-500/20 transition">
+          Identity Panel
+        </button>
+      </nav>
+
+      <!-- Mobile Menu Toggle -->
+      <button id="mobile-menu-btn" class="md:hidden w-10 h-10 rounded-xl glass flex items-center justify-center text-slate-200 hover:text-white" aria-label="Open Navigation Menu">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- HERO HEADER (Positioned cleanly above the central 3D card) -->
+    <section class="w-full max-w-4xl mx-auto text-center mt-2 sm:mt-4 pointer-events-none select-none">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full glass border border-cyan-400/25 mb-2.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+        <span class="font-mono text-[10px] sm:text-[11px] tracking-[0.2em] uppercase text-cyan-300">Digital Identity Experience</span>
+      </div>
+      <h1 class="font-display text-2xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white drop-shadow-sm">
+        Hello, I'm <span id="hero-name" class="bg-gradient-to-r from-sky-400 via-cyan-300 to-violet-400 bg-clip-text text-transparent">[YOUR NAME]</span>.
+      </h1>
+      <p class="text-xs sm:text-sm md:text-base text-slate-400 mt-1.5 max-w-xl mx-auto font-light">
+        Explore my digital identity through an interactive 3D business card.
+      </p>
+    </section>
+
+    <!-- CENTRAL UNOBSTRUCTED SPACE FOR THE 3D BUSINESS CARD -->
+    <div class="flex-1 min-h-[180px] sm:min-h-[260px] pointer-events-none"></div>
+
+    <!-- BOTTOM CONTROLS & FOOTER -->
+    <div class="w-full max-w-7xl mx-auto flex flex-col items-center gap-4">
+
+      <!-- Interaction Hint & Action Buttons -->
+      <div class="flex flex-col items-center gap-3 pointer-events-auto">
+        <p class="font-mono text-[10px] sm:text-xs text-slate-400/90 tracking-wide text-center px-3 py-1 rounded-full bg-slate-950/40 border border-slate-800/60">
+          Drag to rotate <span class="text-sky-400 mx-1">•</span> Click card to flip <span class="text-violet-400 mx-1">•</span> Hover for lighting
+        </p>
+
+        <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <button id="cta-explore-btn" data-open-tab="projects" class="btn-primary px-5 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-white flex items-center gap-2">
+            <span>Explore My Portfolio</span>
+            <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+
+          <button id="btn-flip-card" class="btn-glass px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-200 flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Flip Card</span>
+          </button>
+
+          <button data-open-tab="about" class="btn-glass px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-200 hidden sm:flex items-center gap-2">
+            <svg class="w-4 h-4 text-violet-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>View Details</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Footer Bar: Social Shortcuts, Copyright, Scroll Indicator -->
+      <footer class="w-full flex items-center justify-between pt-2 border-t border-slate-800/60 pointer-events-auto">
+        <!-- Social Icons -->
+        <div class="flex items-center gap-2">
+          <a id="social-github" href="#" target="_blank" rel="noopener noreferrer" aria-label="GitHub Profile" class="w-9 h-9 rounded-xl glass flex items-center justify-center text-slate-400 hover:text-white hover:border-sky-400/50 transition">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          </a>
+          <a id="social-linkedin" href="#" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn Profile" class="w-9 h-9 rounded-xl glass flex items-center justify-center text-slate-400 hover:text-white hover:border-sky-400/50 transition">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
+          </a>
+          <a id="social-email" href="#" aria-label="Send Email" class="w-9 h-9 rounded-xl glass flex items-center justify-center text-slate-400 hover:text-white hover:border-sky-400/50 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+          </a>
+          <a id="social-portfolio" href="#" target="_blank" rel="noopener noreferrer" aria-label="Personal Portfolio" class="w-9 h-9 rounded-xl glass flex items-center justify-center text-slate-400 hover:text-white hover:border-sky-400/50 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+          </a>
+        </div>
+
+        <!-- Copyright -->
+        <p id="footer-copyright" class="hidden sm:block font-mono text-[11px] text-slate-500">
+          © 2026 [YOUR NAME]. All rights reserved.
+        </p>
+
+        <!-- Minimal Scroll Indicator -->
+        <button data-open-tab="about" class="group flex items-center gap-2 text-slate-400 hover:text-sky-300 transition focus:outline-none" aria-label="Open Portfolio Details">
+          <span class="font-mono text-[10px] uppercase tracking-widest hidden sm:inline">Scroll / Explore</span>
+          <div class="w-5 h-8 rounded-full border border-slate-600 group-hover:border-sky-400 flex justify-center pt-1.5 transition">
+            <span class="w-1 h-1.5 rounded-full bg-sky-400 animate-scroll-dot"></span>
+          </div>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       4. MOBILE NAVIGATION DRAWER
+  ========================================================== -->
+  <div id="mobile-drawer" class="fixed inset-0 z-40 hidden">
+    <div id="mobile-drawer-backdrop" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+    <div class="absolute top-4 right-4 left-4 glass-strong rounded-2xl p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <span class="font-mono text-xs uppercase tracking-widest text-sky-400">Navigation</span>
+        <button id="mobile-drawer-close" class="w-8 h-8 rounded-lg bg-slate-800/80 flex items-center justify-center text-slate-300">✕</button>
+      </div>
+      <button data-open-tab="about" class="mobile-nav-link text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">About &amp; Identity</button>
+      <button data-open-tab="skills" class="mobile-nav-link text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Skills &amp; Experience</button>
+      <button data-open-tab="projects" class="mobile-nav-link text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Projects Showcase</button>
+      <button data-open-tab="contact" class="mobile-nav-link text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Contact</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       5. INTERACTIVE INFORMATION PANEL (SLIDE-OVER DRAWER)
+  ========================================================== -->
+  <div id="info-panel-backdrop" class="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs opacity-0 invisible flex justify-end">
+    <aside id="info-panel-drawer" class="w-full max-w-xl h-full glass-strong flex flex-col translate-x-full">
+
+      <!-- Panel Header -->
+      <div class="flex items-center justify-between px-6 py-5 border-b border-slate-800/80">
+        <div>
+          <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-cyan-400">Interactive Dossier</span>
+          <h2 id="panel-name" class="font-display text-xl font-bold text-white mt-0.5">[YOUR NAME]</h2>
+        </div>
+        <button id="close-panel-btn" class="w-9 h-9 rounded-xl bg-slate-800/70 hover:bg-slate-700/80 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition" aria-label="Close Panel">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Panel Tabs -->
+      <div class="flex items-center gap-1.5 px-6 py-3 border-b border-slate-800/70 overflow-x-auto">
+        <button data-tab="about" class="panel-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Overview</button>
+        <button data-tab="skills" class="panel-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Skills &amp; Timeline</button>
+        <button data-tab="projects" class="panel-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Projects</button>
+        <button data-tab="contact" class="panel-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Contact</button>
+      </div>
+
+      <!-- Panel Scrollable Content -->
+      <div id="panel-content" class="flex-1 overflow-y-auto custom-scroll p-6 space-y-6">
+        <!-- Populated dynamically from PORTFOLIO_CONFIG -->
+      </div>
+    </aside>
+  </div>
+
+  <!-- =========================================================
+       6. TOAST NOTIFICATION (NON-BLOCKING FEEDBACK)
+  ========================================================== -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] glass-strong px-4 py-2.5 rounded-xl text-xs font-mono text-cyan-300 border border-cyan-400/40 opacity-0 pointer-events-none transition-all duration-300 translate-y-3">
+    Copied to clipboard!
+  </div>
+
+  <!-- =========================================================
+       7. APPLICATION LOGIC & THREE.JS ENGINE (ES MODULE)
+  ========================================================== -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    /* =========================================================
+       SECTION 1: PORTFOLIO CONFIGURATION (EDIT HERE!)
+       Updating this object automatically updates both the 3D
+       Business Card textures and the entire HTML interface.
+    ========================================================== */
+    const PORTFOLIO_CONFIG = {
+      fullName: "[YOUR NAME]",
+      monogram: "YN",
+      title: "Informatics Engineering Student | Full-Stack Developer",
+      tagline: "Building Digital Experiences Through Code.",
+      location: "Jakarta, Indonesia",
+      availability: "Open for Internships & Freelance Projects",
+      email: "hello@yourname.dev",
+      githubUrl: "https://github.com/yourusername",
+      githubHandle: "github.com/yourusername",
+      linkedinUrl: "https://linkedin.com/in/yourusername",
+      linkedinHandle: "linkedin.com/in/yourusername",
+      portfolioUrl: "https://yourname.dev",
+      portfolioDisplay: "yourname.dev",
+
+      aboutBio:
+        "I am an Informatics Engineering student passionate about crafting high-performance web applications, creative 3D interfaces, and scalable backend architectures. I bridge the gap between engineering precision and aesthetic design.",
+
+      skills: [
+        {
+          category: "Frontend & Creative Tech",
+          items: ["JavaScript (ES6+)", "TypeScript", "HTML5 / CSS3", "Three.js / WebGL", "Tailwind CSS", "UI/UX Prototyping"]
+        },
+        {
+          category: "Backend & Systems",
+          items: ["Node.js", "Python", "PostgreSQL", "REST & GraphQL APIs", "Docker", "Git & CI/CD"]
+        }
+      ],
+
+      experience: [
+        {
+          period: "2023 — Present",
+          role: "B.Sc. in Informatics Engineering",
+          organization: "University of Technology",
+          description: "Focusing on Software Engineering, Human-Computer Interaction, and Computer Graphics."
+        },
+        {
+          period: "2025 — Present",
+          role: "Full-Stack Developer (Freelance)",
+          organization: "Independent Studio",
+          description: "Designing and engineering interactive web experiences, dashboards, and APIs for startups."
+        },
+        {
+          period: "2024 — 2025",
+          role: "Frontend Engineering Intern",
+          organization: "Digital Innovations Lab",
+          description: "Built responsive component libraries and optimized WebGL visualizers for client portals."
+        }
+      ],
+
+      projects: [
+        {
+          title: "Nebula 3D Commerce Engine",
+          role: "Lead Creative Developer",
+          tech: ["Three.js", "WebGL", "Node.js", "Tailwind"],
+          description: "An interactive 3D product configurator with real-time PBR materials and smooth camera choreography.",
+          link: "https://github.com/yourusername/nebula-3d"
+        },
+        {
+          title: "Pulse Analytics Cloud",
+          role: "Full-Stack Engineer",
+          tech: ["TypeScript", "PostgreSQL", "WebSockets", "Docker"],
+          description: "Real-time telemetry and monitoring dashboard capable of visualizing 50k+ events per second.",
+          link: "https://github.com/yourusername/pulse-analytics"
+        },
+        {
+          title: "Aether Design System",
+          role: "UI/UX & Systems Developer",
+          tech: ["CSS3", "Design Tokens", "Accessibility", "Vite"],
+          description: "A dark-mode-first glassmorphic component library engineered for high-contrast legibility.",
+          link: "https://github.com/yourusername/aether-ui"
+        }
+      ]
+    };
+
+    /* =========================================================
+       SECTION 2: UI POPULATION & INTERACTIVE PANEL LOGIC
+    ========================================================== */
+    const ui = {
+      backdrop: document.getElementById('info-panel-backdrop'),
+      drawer: document.getElementById('info-panel-drawer'),
+      content: document.getElementById('panel-content'),
+      toast: document.getElementById('toast'),
+      mobileDrawer: document.getElementById('mobile-drawer'),
+      currentTab: 'about',
+      isPanelOpen: false
+    };
+
+    function showToast(message) {
+      ui.toast.textContent = message;
+      ui.toast.classList.remove('opacity-0', 'translate-y-3');
+      ui.toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(ui.toastTimer);
+      ui.toastTimer = setTimeout(() => {
+        ui.toast.classList.add('opacity-0', 'translate-y-3');
+        ui.toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied: ${text}`);
+      } catch (err) {
+        showToast('Unable to copy automatically.');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function populateStaticUI() {
+      document.title = `${PORTFOLIO_CONFIG.fullName} | 3D Digital Business Card`;
+      document.getElementById('nav-monogram').textContent = PORTFOLIO_CONFIG.monogram;
+      document.getElementById('nav-name').textContent = PORTFOLIO_CONFIG.fullName;
+      document.getElementById('hero-name').textContent = PORTFOLIO_CONFIG.fullName;
+      document.getElementById('panel-name').textContent = PORTFOLIO_CONFIG.fullName;
+      document.getElementById('footer-copyright').textContent = `© ${new Date().getFullYear()} ${PORTFOLIO_CONFIG.fullName}. All rights reserved.`;
+
+      // Social Links
+      document.getElementById('social-github').href = PORTFOLIO_CONFIG.githubUrl;
+      document.getElementById('social-linkedin').href = PORTFOLIO_CONFIG.linkedinUrl;
+      document.getElementById('social-email').href = `mailto:${PORTFOLIO_CONFIG.email}`;
+      document.getElementById('social-portfolio').href = PORTFOLIO_CONFIG.portfolioUrl;
+
+      // Fallback CSS Card text
+      document.getElementById('fb-monogram').textContent = PORTFOLIO_CONFIG.monogram;
+      document.getElementById('fb-name').textContent = PORTFOLIO_CONFIG.fullName;
+      document.getElementById('fb-title').textContent = PORTFOLIO_CONFIG.title;
+      document.getElementById('fb-tagline').textContent = `"${PORTFOLIO_CONFIG.tagline}"`;
+      document.getElementById('fb-about').textContent = PORTFOLIO_CONFIG.aboutBio;
+      document.getElementById('fb-email').textContent = `✉ ${PORTFOLIO_CONFIG.email}`;
+      document.getElementById('fb-github').textContent = `⌘ ${PORTFOLIO_CONFIG.githubHandle}`;
+      document.getElementById('fb-portfolio').textContent = `◎ ${PORTFOLIO_CONFIG.portfolioDisplay}`;
+    }
+
+    function renderPanelTab(tab) {
+      ui.currentTab = tab;
+      document.querySelectorAll('.panel-tab').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'panel-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-sky-500/20 text-sky-300 border border-sky-400/35'
+          : 'panel-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap text-slate-400 hover:text-white hover:bg-white/5 border border-transparent';
+      });
+
+      if (tab === 'about') {
+        ui.content.innerHTML = `
+          <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[11px] uppercase tracking-wider text-sky-400">Profile</span>
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Available
+              </span>
+            </div>
+            <h3 class="font-display text-lg font-semibold text-white">${PORTFOLIO_CONFIG.title}</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">${PORTFOLIO_CONFIG.aboutBio}</p>
+            <div class="pt-2 grid grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                <div class="font-mono text-[10px] text-slate-500 uppercase">Location</div>
+                <div class="text-slate-200 mt-0.5">${PORTFOLIO_CONFIG.location}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                <div class="font-mono text-[10px] text-slate-500 uppercase">Status</div>
+                <div class="text-slate-200 mt-0.5 truncate" title="${PORTFOLIO_CONFIG.availability}">${PORTFOLIO_CONFIG.availability}</div>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 rounded-2xl bg-gradient-to-br from-sky-500/10 to-violet-500/10 border border-sky-400/20">
+            <p class="font-mono text-[11px] text-cyan-300 uppercase tracking-wider">Philosophy</p>
+            <p class="font-display text-base text-white mt-1">"${PORTFOLIO_CONFIG.tagline}"</p>
+          </div>
+        `;
+      } else if (tab === 'skills') {
+        const skillsHtml = PORTFOLIO_CONFIG.skills.map(group => `
+          <div class="space-y-2.5">
+            <h4 class="font-mono text-xs uppercase tracking-wider text-sky-400">${group.category}</h4>
+            <div class="flex flex-wrap gap-2">
+              ${group.items.map(skill => `<span class="px-3 py-1.5 rounded-xl text-xs bg-slate-900/90 border border-slate-700/80 text-slate-200">${skill}</span>`).join('')}
+            </div>
+          </div>
+        `).join('');
+
+        const timelineHtml = PORTFOLIO_CONFIG.experience.map(item => `
+          <div class="relative pl-5 pb-5 border-l border-slate-800 last:pb-0">
+            <span class="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#06b6d4]"></span>
+            <span class="font-mono text-[11px] text-violet-400">${item.period}</span>
+            <h4 class="font-display text-sm font-semibold text-white mt-0.5">${item.role}</h4>
+            <div class="text-xs text-sky-300/90">${item.organization}</div>
+            <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">${item.description}</p>
+          </div>
+        `).join('');
+
+        ui.content.innerHTML = `
+          <div class="space-y-5">${skillsHtml}</div>
+          <div class="pt-4 border-t border-slate-800/80 space-y-4">
+            <h3 class="font-display text-base font-semibold text-white">Experience &amp; Education</h3>
+            <div class="mt-2">${timelineHtml}</div>
+          </div>
+        `;
+      } else if (tab === 'projects') {
+        ui.content.innerHTML = `
+          <div class="space-y-4">
+            ${PORTFOLIO_CONFIG.projects.map(proj => `
+              <article class="p-4 rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-sky-400/45 transition group">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 class="font-display text-base font-semibold text-white group-hover:text-sky-300 transition">${proj.title}</h3>
+                    <p class="font-mono text-[11px] text-violet-400 mt-0.5">${proj.role}</p>
+                  </div>
+                  <a href="${proj.link}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 hover:bg-sky-500/25 text-xs font-mono transition">
+                    View ↗
+                  </a>
+                </div>
+                <p class="text-xs text-slate-300 mt-2.5 leading-relaxed">${proj.description}</p>
+                <div class="flex flex-wrap gap-1.5 mt-3">
+                  ${proj.tech.map(t => `<span class="px-2 py-0.5 rounded-md bg-slate-950/80 border border-slate-800 font-mono text-[10px] text-cyan-300">${t}</span>`).join('')}
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        `;
+      } else if (tab === 'contact') {
+        ui.content.innerHTML = `
+          <div class="space-y-4">
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Interested in collaborating, hiring, or discussing creative web engineering? Reach out directly through any channel below.
+            </p>
+            <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <div class="font-mono text-[10px] uppercase text-slate-500">Direct Email</div>
+                <div class="text-sm text-white font-mono mt-0.5">${PORTFOLIO_CONFIG.email}</div>
+              </div>
+              <button id="copy-email-btn" class="px-3.5 py-2 rounded-xl bg-sky-500/20 border border-sky-400/35 text-xs font-mono text-sky-300 hover:bg-sky-500/30 transition">
+                Copy
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <a href="${PORTFOLIO_CONFIG.githubUrl}" target="_blank" rel="noopener noreferrer" class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-sky-400/50 transition">
+                <div class="font-mono text-[10px] uppercase text-slate-500">GitHub</div>
+                <div class="text-xs text-slate-200 mt-1 truncate">${PORTFOLIO_CONFIG.githubHandle} ↗</div>
+              </a>
+              <a href="${PORTFOLIO_CONFIG.linkedinUrl}" target="_blank" rel="noopener noreferrer" class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-sky-400/50 transition">
+                <div class="font-mono text-[10px] uppercase text-slate-500">LinkedIn</div>
+                <div class="text-xs text-slate-200 mt-1 truncate">${PORTFOLIO_CONFIG.linkedinHandle} ↗</div>
+              </a>
+            </div>
+            <a href="mailto:${PORTFOLIO_CONFIG.email}" class="btn-primary w-full py-3 rounded-xl text-sm font-medium text-white flex items-center justify-center gap-2">
+              <span>Send an Email</span>
+              <span>→</span>
+            </a>
+          </div>
+        `;
+        const copyBtn = document.getElementById('copy-email-btn');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', () => copyTextToClipboard(PORTFOLIO_CONFIG.email));
+        }
+      }
+    }
+
+    function openPanel(tab = 'about') {
+      renderPanelTab(tab);
+      ui.isPanelOpen = true;
+      ui.backdrop.classList.remove('opacity-0', 'invisible');
+      ui.backdrop.classList.add('opacity-100', 'visible');
+      ui.drawer.classList.remove('translate-x-full');
+      ui.drawer.classList.add('translate-x-0');
+    }
+
+    function closePanel() {
+      ui.isPanelOpen = false;
+      ui.backdrop.classList.add('opacity-0', 'invisible');
+      ui.backdrop.classList.remove('opacity-100', 'visible');
+      ui.drawer.classList.add('translate-x-full');
+      ui.drawer.classList.remove('translate-x-0');
+    }
+
+    function bindUIEvents() {
+      document.querySelectorAll('[data-open-tab]').forEach(el => {
+        el.addEventListener('click', () => {
+          ui.mobileDrawer.classList.add('hidden');
+          openPanel(el.dataset.openTab);
+        });
+      });
+
+      document.querySelectorAll('.panel-tab').forEach(btn => {
+        btn.addEventListener('click', () => renderPanelTab(btn.dataset.tab));
+      });
+
+      document.getElementById('close-panel-btn').addEventListener('click', closePanel);
+      ui.backdrop.addEventListener('click', (e) => {
+        if (e.target === ui.backdrop) closePanel();
+      });
+
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+        ui.mobileDrawer.classList.remove('hidden');
+      });
+      document.getElementById('mobile-drawer-close').addEventListener('click', () => {
+        ui.mobileDrawer.classList.add('hidden');
+      });
+      document.getElementById('mobile-drawer-backdrop').addEventListener('click', () => {
+        ui.mobileDrawer.classList.add('hidden');
+      });
+
+      document.getElementById('nav-logo-btn').addEventListener('click', () => {
+        if (window.resetCardOrientation) window.resetCardOrientation();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && ui.isPanelOpen) closePanel();
+      });
+    }
+
+    /* =========================================================
+       SECTION 3: PROCEDURAL HIGH-DPI CARD TEXTURES (1600x1000)
+    ========================================================== */
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawCardBaseBackground(ctx, w, h) {
+      // Deep obsidian-navy luxury gradient
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#0c1528');
+      bg.addColorStop(0.5, '#060b16');
+      bg.addColorStop(1, '#090d1c');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle radial glow accents
+      const glowCyan = ctx.createRadialGradient(w * 0.12, h * 0.15, 20, w * 0.12, h * 0.15, 580);
+      glowCyan.addColorStop(0, 'rgba(6, 182, 212, 0.22)');
+      glowCyan.addColorStop(1, 'rgba(6, 182, 212, 0)');
+      ctx.fillStyle = glowCyan;
+      ctx.fillRect(0, 0, w, h);
+
+      const glowViolet = ctx.createRadialGradient(w * 0.88, h * 0.85, 20, w * 0.88, h * 0.85, 620);
+      glowViolet.addColorStop(0, 'rgba(139, 92, 246, 0.22)');
+      glowViolet.addColorStop(1, 'rgba(139, 92, 246, 0)');
+      ctx.fillStyle = glowViolet;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle architectural micro-grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+      ctx.lineWidth = 1.5;
+      for (let x = 0; x < w; x += 64) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 64) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Fine metallic inner hairline border
+      drawRoundedRectPath(ctx, 28, 28, w - 56, h - 56, 36);
+      const borderGrad = ctx.createLinearGradient(0, 0, w, h);
+      borderGrad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+      borderGrad.addColorStop(0.5, 'rgba(148, 163, 184, 0.15)');
+      borderGrad.addColorStop(1, 'rgba(139, 92, 246, 0.55)');
+      ctx.strokeStyle = borderGrad;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    function createCardFrontTexture(config, maxAnisotropy) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1600;
+      canvas.height = 1000;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+
+      drawCardBaseBackground(ctx, w, h);
+
+      // Subtle futuristic circuit accent lines (top right)
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(w - 420, 120);
+      ctx.lineTo(w - 220, 120);
+      ctx.lineTo(w - 170, 170);
+      ctx.lineTo(w - 90, 170);
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(w - 420, 120, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w - 90, 170, 5, 0, Math.PI * 2); ctx.fill();
+
+      // Minimalist Geometric Monogram Emblem (Top Left)
+      drawRoundedRectPath(ctx, 90, 90, 130, 130, 28);
+      const monoGrad = ctx.createLinearGradient(90, 90, 220, 220);
+      monoGrad.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
+      monoGrad.addColorStop(1, 'rgba(139, 92, 246, 0.25)');
+      ctx.fillStyle = monoGrad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.font = '700 56px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(config.monogram, 155, 158);
+
+      // Top-right technical serial label
+      ctx.textAlign = 'right';
+      ctx.font = '500 22px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+      ctx.fillText('ID // 2026-DIGITAL', w - 90, 105);
+
+      // Main Identity Block
+      ctx.textAlign = 'left';
+      ctx.font = '700 88px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(config.fullName, 90, 445);
+
+      // Accent gradient underline
+      const lineGrad = ctx.createLinearGradient(90, 0, 540, 0);
+      lineGrad.addColorStop(0, '#38bdf8');
+      lineGrad.addColorStop(0.6, '#06b6d4');
+      lineGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+      ctx.fillStyle = lineGrad;
+      ctx.fillRect(90, 505, 460, 5);
+
+      // Professional Title
+      ctx.font = '500 34px "Inter", sans-serif';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(config.title, 90, 575);
+
+      // Tagline
+      ctx.font = '400 30px "Inter", sans-serif';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+      ctx.fillText(`"${config.tagline}"`, 90, 645);
+
+      // Bottom Row: Location + Glowing "Click to Explore" Badge
+      ctx.font = '400 24px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+      ctx.fillText(`◎ ${config.location}`, 90, h - 105);
+
+      // Glowing Badge
+      const badgeW = 330, badgeH = 66, badgeX = w - badgeW - 90, badgeY = h - 140;
+      drawRoundedRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 33);
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(badgeX + 38, badgeY + 33, 7, 0, Math.PI * 2); ctx.fill();
+
+      ctx.font = '500 24px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.fillText('Click to Explore', badgeX + badgeW / 2 + 12, badgeY + 35);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = maxAnisotropy;
+      return texture;
+    }
+
+    function drawProceduralQR(ctx, x, y, size) {
+      // Crisp white backing container
+      drawRoundedRectPath(ctx, x - 16, y - 16, size + 32, size + 32, 20);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+
+      const cells = 21;
+      const cell = size / cells;
+      ctx.fillStyle = '#030712';
+
+      const drawFinder = (gx, gy) => {
+        ctx.fillRect(x + gx * cell, y + gy * cell, 7 * cell, 7 * cell);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x + (gx + 1) * cell, y + (gy + 1) * cell, 5 * cell, 5 * cell);
+        ctx.fillStyle = '#030712';
+        ctx.fillRect(x + (gx + 2) * cell, y + (gy + 2) * cell, 3 * cell, 3 * cell);
+      };
+
+      drawFinder(0, 0);
+      drawFinder(cells - 7, 0);
+      drawFinder(0, cells - 7);
+
+      // Deterministic pseudo-random data modules
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      for (let r = 0; r < cells; r++) {
+        for (let c = 0; c < cells; c++) {
+          const inTopLeft = r < 8 && c < 8;
+          const inTopRight = r < 8 && c >= cells - 8;
+          const inBottomLeft = r >= cells - 8 && c < 8;
+          if (inTopLeft || inTopRight || inBottomLeft) continue;
+          if (rand() > 0.48) {
+            ctx.fillRect(x + c * cell + 0.5, y + r * cell + 0.5, cell - 1, cell - 1);
+          }
+        }
+      }
+    }
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
+      const words = text.split(' ');
+      let line = '';
+      let lineCount = 0;
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line + words[i] + ' ';
+        if (ctx.measureText(testLine).width > maxWidth && i > 0) {
+          lineCount++;
+          if (lineCount >= maxLines) {
+            ctx.fillText(line.trim() + '...', x, y);
+            return;
+          }
+          ctx.fillText(line.trim(), x, y);
+          line = words[i] + ' ';
+          y += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line.trim(), x, y);
+    }
+
+    function createCardBackTexture(config, maxAnisotropy) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1600;
+      canvas.height = 1000;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+
+      drawCardBaseBackground(ctx, w, h);
+
+      // Header
+      ctx.textAlign = 'left';
+      ctx.font = '500 24px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('ABOUT ME // DIGITAL PROFILE', 90, 120);
+
+      // About Me Summary
+      ctx.font = '400 28px "Inter", sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      wrapCanvasText(ctx, config.aboutBio, 90, 180, 960, 42, 3);
+
+      // Technical Skills Pills
+      ctx.font = '500 22px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#a78bfa';
+      ctx.fillText('CORE TECHNOLOGIES', 90, 365);
+
+      const flatSkills = config.skills.flatMap(s => s.items).slice(0, 7);
+      let px = 90, py = 400;
+      ctx.font = '500 23px "Inter", sans-serif';
+      flatSkills.forEach(skill => {
+        const tw = ctx.measureText(skill).width + 44;
+        if (px + tw > 1050) {
+          px = 90;
+          py += 64;
+        }
+        drawRoundedRectPath(ctx, px, py, tw, 48, 14);
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(skill, px + tw / 2, py + 25);
+        px += tw + 16;
+      });
+
+      // Divider
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.fillRect(90, 585, 960, 2);
+
+      // Contact & Social Details
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      const contactRows = [
+        { label: 'EMAIL', value: config.email },
+        { label: 'GITHUB', value: config.githubHandle },
+        { label: 'LINKEDIN', value: config.linkedinHandle },
+        { label: 'PORTFOLIO', value: config.portfolioDisplay }
+      ];
+
+      contactRows.forEach((row, idx) => {
+        const ry = 655 + idx * 66;
+        ctx.font = '500 20px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(row.label, 90, ry);
+
+        ctx.font = '400 26px "Inter", sans-serif';
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillText(row.value, 280, ry);
+      });
+
+      // Procedural QR Code (Right Column)
+      drawProceduralQR(ctx, w - 390, 560, 270);
+      ctx.textAlign = 'center';
+      ctx.font = '500 20px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('SCAN FOR PORTFOLIO', w - 255, 895);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = maxAnisotropy;
+      return texture;
+    }
+
+    function createParticleTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      grad.addColorStop(0.35, 'rgba(125, 211, 252, 0.7)');
+      grad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    /* =========================================================
+       SECTION 4: THREE.JS SCENE, CARD GEOMETRY & ENVIRONMENT
+    ========================================================== */
+    function isWebGLAvailable() {
+      try {
+        const canvas = document.createElement('canvas');
+        return !!(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function createRoundedRectShape(width, height, radius) {
+      const shape = new THREE.Shape();
+      const x = -width / 2;
+      const y = -height / 2;
+      shape.moveTo(x + radius, y);
+      shape.lineTo(x + width - radius, y);
+      shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+      shape.lineTo(x + width, y + height - radius);
+      shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      shape.lineTo(x + radius, y + height);
+      shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+      shape.lineTo(x, y + radius);
+      shape.quadraticCurveTo(x, y, x + radius, y);
+      return shape;
+    }
+
+    function normalizeShapeUVs(geometry, width, height) {
+      const pos = geometry.attributes.position;
+      const uv = geometry.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const u = (pos.getX(i) + width / 2) / width;
+        const v = (pos.getY(i) + height / 2) / height;
+        uv.setXY(i, u, v);
+      }
+      uv.needsUpdate = true;
+    }
+
+    function initThreeExperience() {
+      const container = document.getElementById('canvas-container');
+      const isMobile = window.innerWidth < 768;
+
+      // Scene & Camera
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 0, isMobile ? 7.8 : 6.0);
+
+      // Renderer
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      // Environment Reflections (PMREM + RoomEnvironment)
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = envTexture;
+      pmremGenerator.dispose();
+
+      // Post-Processing (Subtle Bloom so typography stays crisp)
+      const composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        0.32, // strength
+        0.45, // radius
+        0.82  // high threshold
+      );
+      composer.addPass(bloomPass);
+
+      // Lighting Rig
+      const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.55);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+      dirLight.position.set(4, 5, 6);
+      scene.add(dirLight);
+
+      const cyanLight = new THREE.PointLight(0x06b6d4, 2.2, 18);
+      cyanLight.position.set(-4.5, 2.5, 3.5);
+      scene.add(cyanLight);
+
+      const violetLight = new THREE.PointLight(0x8b5cf6, 2.0, 18);
+      violetLight.position.set(4.5, -2.5, 3.0);
+      scene.add(violetLight);
+
+      const rimLight = new THREE.PointLight(0x38bdf8, 2.4, 16);
+      rimLight.position.set(0, 3.2, -4.5);
+      scene.add(rimLight);
+
+      // Dynamic cursor-tracking specular light
+      const cursorLight = new THREE.PointLight(0x7dd3fc, 1.4, 9);
+      cursorLight.position.set(0, 0, 3.2);
+      scene.add(cursorLight);
+
+      // =======================================================
+      // 3D BUSINESS CARD ASSEMBLY
+      // =======================================================
+      const cardGroup = new THREE.Group();
+      scene.add(cardGroup);
+
+      const cardW = 3.4;
+      const cardH = 2.125; // 1.6 : 1 aspect ratio
+      const cardR = 0.14;
+      const cardDepth = 0.036;
+      const bevelSize = 0.018;
+      const bevelThickness = 0.016;
+
+      // 1. Metallic Beveled Body
+      const bodyShape = createRoundedRectShape(cardW, cardH, cardR);
+      const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+        depth: cardDepth,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize,
+        bevelThickness
+      });
+      bodyGeo.center();
+
+      const bodyMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e293b,
+        metalness: 0.92,
+        roughness: 0.22,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.15,
+        envMapIntensity: 1.4
+      });
+      const cardBodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+      cardGroup.add(cardBodyMesh);
+
+      // 2. Crisp Front & Back Face Meshes
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      const faceShape = createRoundedRectShape(cardW - 0.02, cardH - 0.02, cardR - 0.01);
+      const faceGeo = new THREE.ShapeGeometry(faceShape, 24);
+      normalizeShapeUVs(faceGeo, cardW - 0.02, cardH - 0.02);
+
+      const frontTex = createCardFrontTexture(PORTFOLIO_CONFIG, maxAniso);
+      const backTex = createCardBackTexture(PORTFOLIO_CONFIG, maxAniso);
+
+      const frontMat = new THREE.MeshPhysicalMaterial({
+        map: frontTex,
+        metalness: 0.18,
+        roughness: 0.28,
+        clearcoat: 0.7,
+        clearcoatRoughness: 0.18,
+        envMapIntensity: 0.9
+      });
+
+      const backMat = new THREE.MeshPhysicalMaterial({
+        map: backTex,
+        metalness: 0.18,
+        roughness: 0.28,
+        clearcoat: 0.7,
+        clearcoatRoughness: 0.18,
+        envMapIntensity: 0.9
+      });
+
+      const faceOffsetZ = cardDepth / 2 + bevelThickness + 0.002;
+      const frontMesh = new THREE.Mesh(faceGeo, frontMat);
+      frontMesh.position.z = faceOffsetZ;
+      cardGroup.add(frontMesh);
+
+      const backMesh = new THREE.Mesh(faceGeo, backMat);
+      backMesh.position.z = -faceOffsetZ;
+      backMesh.rotation.y = Math.PI;
+      cardGroup.add(backMesh);
+
+      // =======================================================
+      // BACKGROUND ENVIRONMENT (PARTICLES & ORBITING RINGS)
+      // =======================================================
+      const envGroup = new THREE.Group();
+      scene.add(envGroup);
+
+      // Floating Glowing Particles
+      const particleCount = isMobile ? 160 : 340;
+      const pPositions = new Float32Array(particleCount * 3);
+      const pColors = new Float32Array(particleCount * 3);
+      const palette = [new THREE.Color(0x38bdf8), new THREE.Color(0x06b6d4), new THREE.Color(0x8b5cf6)];
+
+      for (let i = 0; i < particleCount; i++) {
+        pPositions[i * 3] = (Math.random() - 0.5) * 18;
+        pPositions[i * 3 + 1] = (Math.random() - 0.5) * 12;
+        pPositions[i * 3 + 2] = (Math.random() - 0.5) * 10 - 2.5;
+
+        const c = palette[i % palette.length];
+        pColors[i * 3] = c.r;
+        pColors[i * 3 + 1] = c.g;
+        pColors[i * 3 + 2] = c.b;
+      }
+
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+      pGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
+
+      const pMat = new THREE.PointsMaterial({
+        size: isMobile ? 0.11 : 0.13,
+        map: createParticleTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const particles = new THREE.Points(pGeo, pMat);
+      envGroup.add(particles);
+
+      // Subtle Orbiting Metallic Torus Rings
+      const ringGeo1 = new THREE.TorusGeometry(3.25, 0.012, 16, 120);
+      const ringMat1 = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 0.6,
+        metalness: 0.9,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.35
+      });
+      const ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+      ring1.position.z = -2.2;
+      ring1.rotation.set(1.1, 0.3, 0);
+      envGroup.add(ring1);
+
+      const ringGeo2 = new THREE.TorusGeometry(4.1, 0.01, 16, 120);
+      const ringMat2 = new THREE.MeshStandardMaterial({
+        color: 0x8b5cf6,
+        emissive: 0x8b5cf6,
+        emissiveIntensity: 0.5,
+        metalness: 0.9,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.24
+      });
+      const ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+      ring2.position.z = -3.0;
+      ring2.rotation.set(-0.8, 0.5, 0.2);
+      envGroup.add(ring2);
+
+      // Low-Opacity Wireframe Polyhedra in Deep Background
+      const icoGeo = new THREE.IcosahedronGeometry(0.65, 0);
+      const icoMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.12 });
+      const icoLeft = new THREE.Mesh(icoGeo, icoMat);
+      icoLeft.position.set(-4.6, 2.2, -4.2);
+      envGroup.add(icoLeft);
+
+      const icoRight = new THREE.Mesh(icoGeo, new THREE.MeshBasicMaterial({ color: 0x8b5cf6, wireframe: true, transparent: true, opacity: 0.12 }));
+      icoRight.position.set(4.8, -2.0, -4.5);
+      envGroup.add(icoRight);
+
+      /* =======================================================
+         SECTION 5: INTERACTION, INERTIA, FLIP & ANIMATION LOOP
+      ======================================================== */
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      const state = {
+        isDragging: false,
+        pointerDownX: 0,
+        pointerDownY: 0,
+        lastX: 0,
+        lastY: 0,
+        dragDist: 0,
+
+        rotX: 0,
+        rotY: 0,
+        velX: 0,
+        velY: 0,
+
+        hoverX: 0,
+        hoverY: 0,
+        isHoveringCard: false,
+
+        isFlipped: false,
+        flipAnimActive: false,
+        flipStartTime: 0,
+        flipDuration: 720,
+        flipStartY: 0,
+        flipTargetY: 0
+      };
+
+      function triggerCardFlip() {
+        state.isFlipped = !state.isFlipped;
+        state.flipAnimActive = true;
+        state.flipStartTime = performance.now();
+        state.flipStartY = state.rotY;
+        const baseTarget = state.isFlipped ? Math.PI : 0;
+        // Choose shortest angular path to target side
+        const fullTurns = Math.round((state.rotY - baseTarget) / (Math.PI * 2));
+        state.flipTargetY = baseTarget + fullTurns * Math.PI * 2;
+        state.velY = 0;
+      }
+
+      window.resetCardOrientation = () => {
+        state.isFlipped = false;
+        state.flipAnimActive = true;
+        state.flipStartTime = performance.now();
+        state.flipStartY = state.rotY;
+        state.flipTargetY = 0;
+        state.rotX = 0;
+        state.velX = 0;
+        state.velY = 0;
+      };
+
+      document.getElementById('btn-flip-card').addEventListener('click', triggerCardFlip);
+
+      // Pointer Events for Drag + Click-to-Flip + Hover
+      const domEl = renderer.domElement;
+
+      domEl.addEventListener('pointerdown', (e) => {
+        if (ui.isPanelOpen) return;
+        state.isDragging = true;
+        state.flipAnimActive = false;
+        state.pointerDownX = e.clientX;
+        state.pointerDownY = e.clientY;
+        state.lastX = e.clientX;
+        state.lastY = e.clientY;
+        state.dragDist = 0;
+        domEl.style.cursor = 'grabbing';
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        // Normalized mouse coords for hover tilt, parallax & cursor light
+        pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        state.hoverX = pointerNDC.x;
+        state.hoverY = pointerNDC.y;
+
+        if (state.isDragging) {
+          const dx = e.clientX - state.lastX;
+          const dy = e.clientY - state.lastY;
+          state.dragDist += Math.hypot(dx, dy);
+          state.velY = dx * 0.0085;
+          state.velX = dy * 0.0085;
+          state.rotY += state.velY;
+          state.rotX = THREE.MathUtils.clamp(state.rotX + state.velX, -0.75, 0.75);
+          state.lastX = e.clientX;
+          state.lastY = e.clientY;
+        } else if (!ui.isPanelOpen) {
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObject(cardGroup, true);
+          state.isHoveringCard = hits.length > 0;
+          domEl.style.cursor = state.isHoveringCard ? 'pointer' : 'grab';
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!state.isDragging) return;
+        state.isDragging = false;
+        domEl.style.cursor = state.isHoveringCard ? 'pointer' : 'grab';
+
+        // Distinguish click vs drag (movement threshold < 7px)
+        if (state.dragDist < 7) {
+          pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+          pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObject(cardGroup, true);
+          if (hits.length > 0) {
+            triggerCardFlip();
+          }
+        }
+      });
+
+      // Responsive Camera & Renderer Resize
+      function handleResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const aspect = w / h;
+        camera.aspect = aspect;
+
+        // Adapt camera distance so the card fits comfortably on all screens
+        if (aspect < 0.75) {
+          camera.position.z = 8.4;
+          cardGroup.scale.setScalar(0.88);
+        } else if (aspect < 1.1) {
+          camera.position.z = 6.9;
+          cardGroup.scale.setScalar(0.95);
+        } else {
+          camera.position.z = 5.9;
+          cardGroup.scale.setScalar(1.0);
+        }
+
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        composer.setSize(w, h);
+      }
+
+      window.addEventListener('resize', handleResize);
+      handleResize();
+
+      // Main Animation Loop
+      const clock = new THREE.Clock();
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+
+        // 1. Smooth Flip Animation
+        if (state.flipAnimActive) {
+          const progress = Math.min((performance.now() - state.flipStartTime) / state.flipDuration, 1);
+          state.rotY = THREE.MathUtils.lerp(state.flipStartY, state.flipTargetY, easeInOutCubic(progress));
+          if (progress >= 1) state.flipAnimActive = false;
+        } else if (!state.isDragging) {
+          // Inertia & Damping
+          state.rotY += state.velY;
+          state.rotX = THREE.MathUtils.clamp(state.rotX + state.velX, -0.75, 0.75);
+          state.velY *= 0.94;
+          state.velX *= 0.94;
+        }
+
+        // 2. Idle Floating & Subtle Magnetic Hover Tilt
+        const floatY = Math.sin(t * 1.4) * 0.085;
+        const idleSwayY = Math.sin(t * 0.65) * 0.04;
+        const targetHoverX = -state.hoverY * 0.14;
+        const targetHoverY = state.hoverX * 0.16;
+
+        cardGroup.position.y = THREE.MathUtils.lerp(cardGroup.position.y, floatY, 0.08);
+        cardGroup.rotation.x = THREE.MathUtils.lerp(cardGroup.rotation.x, state.rotX + targetHoverX, 0.12);
+        cardGroup.rotation.y = THREE.MathUtils.lerp(cardGroup.rotation.y, state.rotY + targetHoverY + idleSwayY, 0.12);
+
+        // 3. Dynamic Cursor-Tracking Specular Light
+        cursorLight.position.x = THREE.MathUtils.lerp(cursorLight.position.x, state.hoverX * 4.2, 0.08);
+        cursorLight.position.y = THREE.MathUtils.lerp(cursorLight.position.y, state.hoverY * 2.8, 0.08);
+
+        // 4. Environment Parallax & Gentle Drift
+        particles.rotation.y = t * 0.03;
+        particles.rotation.x = Math.sin(t * 0.12) * 0.04;
+        ring1.rotation.z = t * 0.12;
+        ring2.rotation.z = -t * 0.09;
+        icoLeft.rotation.x = t * 0.25;
+        icoLeft.rotation.y = t * 0.18;
+        icoRight.rotation.x = -t * 0.2;
+        icoRight.rotation.y = t * 0.22;
+
+        envGroup.position.x = THREE.MathUtils.lerp(envGroup.position.x, -state.hoverX * 0.35, 0.04);
+        envGroup.position.y = THREE.MathUtils.lerp(envGroup.position.y, -state.hoverY * 0.25, 0.04);
+
+        composer.render();
+      }
+
+      animate();
+    }
+
+    /* =========================================================
+       SECTION 6: BOOTSTRAP ON WINDOW LOAD
+    ========================================================== */
+    window.addEventListener('load', () => {
+      populateStaticUI();
+      bindUIEvents();
+
+      if (isWebGLAvailable()) {
+        initThreeExperience();
+      } else {
+        // Graceful CSS 3D Fallback
+        document.getElementById('canvas-container').classList.add('hidden');
+        const fallback = document.getElementById('webgl-fallback');
+        const fbCard = document.getElementById('fallback-card');
+        fallback.classList.remove('hidden');
+
+        const toggleFallbackFlip = () => fbCard.classList.toggle('is-flipped');
+        fbCard.addEventListener('click', toggleFallbackFlip);
+        document.getElementById('btn-flip-card').addEventListener('click', toggleFallbackFlip);
+      }
+    });
+  </script>
+</body>
+</html>

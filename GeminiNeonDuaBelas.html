@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Pendulum Wave Physics Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #05060a;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #e2e8f0;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Minimalist Translucent Telemetry HUD */
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      background: rgba(10, 12, 20, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 14px 18px;
+      min-width: 250px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      pointer-events: auto;
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hud-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #f8fafc;
+    }
+
+    .solver-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      text-transform: uppercase;
+    }
+
+    .solver-badge.rk4 {
+      background: rgba(244, 114, 182, 0.15);
+      color: #f472b6;
+      border-color: rgba(244, 114, 182, 0.3);
+    }
+
+    .hud-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 14px;
+      margin-bottom: 12px;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+    }
+
+    .metric-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+
+    .progress-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .progress-header span:last-child {
+      font-family: 'JetBrains Mono', monospace;
+      color: #e2e8f0;
+      font-weight: 500;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff3b6b, #ffbe0b, #00f5d4, #3b82f6, #a855f7);
+      transition: width 0.05s linear;
+    }
+
+    /* Quick Camera Preset Pill Bar */
+    #camera-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+      background: rgba(10, 12, 20, 0.75);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .cam-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #94a3b8;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .cam-btn:hover {
+      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .cam-btn.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    /* lil-gui overrides for seamless dark glass integration */
+    .lil-gui.root {
+      --background-color: rgba(10, 12, 20, 0.78);
+      --widget-color: rgba(255, 255, 255, 0.09);
+      --hover-color: rgba(255, 255, 255, 0.15);
+      --focus-color: rgba(56, 189, 248, 0.35);
+      --number-color: #38bdf8;
+      --string-color: #34d399;
+      --title-background-color: rgba(15, 18, 30, 0.92);
+      --font-family: 'Inter', sans-serif;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      top: 16px;
+      right: 16px;
+    }
+
+    @media (max-width: 640px) {
+      #hud {
+        top: 10px;
+        left: 10px;
+        padding: 10px 12px;
+        min-width: 200px;
+      }
+      .metric-value {
+        font-size: 13px;
+      }
+      #camera-bar {
+        bottom: 12px;
+        padding: 4px;
+        gap: 4px;
+      }
+      .cam-btn {
+        padding: 6px 10px;
+        font-size: 11px;
+      }
+    }
+  </style>
+
+  <!-- ES Module Import Map for Three.js and lil-gui -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Minimalist HUD -->
+  <aside id="hud" aria-label="Simulation Telemetry">
+    <div class="hud-header">
+      <span class="hud-title">Pendulum Wave</span>
+      <span id="hud-solver" class="solver-badge">Analytic</span>
+    </div>
+    <div class="hud-grid">
+      <div class="metric">
+        <span class="metric-label">Elapsed Time</span>
+        <span id="hud-elapsed" class="metric-value">0.00 s</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Cycle Period</span>
+        <span id="hud-cycle-time" class="metric-value">60.0 s</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Cycle Count</span>
+        <span id="hud-cycles" class="metric-value">0</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Oscillators</span>
+        <span id="hud-count" class="metric-value">20</span>
+      </div>
+    </div>
+    <div class="progress-section">
+      <div class="progress-header">
+        <span>Cycle Phase</span>
+        <span id="hud-percent">0.0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="hud-progress-bar" class="progress-fill"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Quick Camera Preset Bar -->
+  <nav id="camera-bar" aria-label="Camera Presets">
+    <button class="cam-btn active" data-preset="Free Orbit">Free Orbit</button>
+    <button class="cam-btn" data-preset="Front View">Front View (Wave)</button>
+    <button class="cam-btn" data-preset="Top View">Top View (Serpentine)</button>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { Reflector } from 'three/addons/objects/Reflector.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import GUI from 'lil-gui';
+
+    /**
+     * =========================================================================
+     * 1. SIMULATION CONFIGURATION & PHYSICAL CONSTANTS
+     * =========================================================================
+     */
+    const GRAVITY = 9.80665;     // Standard gravitational acceleration (m/s^2)
+    const BASE_OSCILLATIONS = 24; // N0: slowest pendulum completes 24 oscillations per cycle
+    const FIXED_DT = 1 / 240;     // 240 Hz physics timestep for high-precision RK4 & trails
+    const TRAIL_SAMPLE_STEPS = 2; // Sample trail every 2 physics steps (120 Hz)
+    const MAX_TRAIL_POINTS = 120; // Maximum buffer capacity per ribbon trail
+
+    const params = {
+      isPlaying: true,
+      timeScale: 1.0,
+      count: 20,
+      cycleTime: 60,
+      amplitude: 0.30,
+      trailLength: 60,
+      bloomStrength: 1.05,
+      solver: 'Analytic', // 'Analytic' | 'RK4'
+      cameraPreset: 'Free Orbit',
+      togglePlay: () => {
+        params.isPlaying = !params.isPlaying;
+        playController.name(params.isPlaying ? 'Pause' : 'Play');
+      },
+      reset: () => resetSimulation()
+    };
+
+    /**
+     * =========================================================================
+     * 2. THREE.JS SCENE, RENDERER, POST-PROCESSING & REFLECTIVE FLOOR
+     * =========================================================================
+     */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x040509);
+    scene.fog = new THREE.FogExp2(0x040509, 0.032);
+
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.05,
+      100
+    );
+    camera.position.set(4.8, 3.1, 6.2);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: false, // Handled cleanly with EffectComposer + high pixel ratio
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    // OrbitControls with smooth damping
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.492; // Prevent camera clipping below floor
+    controls.minDistance = 1.2;
+    controls.maxDistance = 24;
+    controls.target.set(0, 1.35, 0);
+
+    // Cancel automatic camera preset glide if user manually drags/zooms
+    let isCameraTransitioning = false;
+    const targetCamPos = new THREE.Vector3();
+    const targetControlsCenter = new THREE.Vector3();
+
+    controls.addEventListener('start', () => {
+      isCameraTransitioning = false;
+    });
+
+    // Post-processing Pipeline: RenderPass -> UnrealBloomPass -> OutputPass
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      params.bloomStrength,
+      0.55, // Radius
+      0.18  // Threshold so metallic highlights & neon bobs glow cleanly
+    );
+    composer.addPass(bloomPass);
+
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    // Lighting Setup
+    const ambientLight = new THREE.AmbientLight(0x1e293b, 1.4);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xe2e8f0, 2.2);
+    keyLight.position.set(4, 8, 5);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
+    rimLight.position.set(-5, 4, -6);
+    scene.add(rimLight);
+
+    // Dark Reflective Floor (Planar Reflector + Matte Translucent Overlay + Subtle Grid)
+    const floorGroup = new THREE.Group();
+    scene.add(floorGroup);
+
+    const reflectorGeo = new THREE.PlaneGeometry(40, 40);
+    const groundMirror = new Reflector(reflectorGeo, {
+      clipBias: 0.003,
+      textureWidth: Math.floor(window.innerWidth * Math.min(window.devicePixelRatio, 1.5)),
+      textureHeight: Math.floor(window.innerHeight * Math.min(window.devicePixelRatio, 1.5)),
+      color: 0x3b4254 // Attenuates reflection for a deep, dark obsidian mirror look
+    });
+    groundMirror.rotation.x = -Math.PI / 2;
+    groundMirror.position.y = 0;
+    floorGroup.add(groundMirror);
+
+    // Translucent dark tinted glass sheet over the reflector to soften mirror sharpness
+    const darkTintGeo = new THREE.PlaneGeometry(40, 40);
+    const darkTintMat = new THREE.MeshStandardMaterial({
+      color: 0x05070d,
+      roughness: 0.25,
+      metalness: 0.85,
+      transparent: true,
+      opacity: 0.68
+    });
+    const darkTintMesh = new THREE.Mesh(darkTintGeo, darkTintMat);
+    darkTintMesh.rotation.x = -Math.PI / 2;
+    darkTintMesh.position.y = 0.002;
+    floorGroup.add(darkTintMesh);
+
+    // Architectural coordinate grid on the floor
+    const gridHelper = new THREE.GridHelper(24, 48, 0x1e293b, 0x0f172a);
+    gridHelper.position.y = 0.004;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.45;
+    floorGroup.add(gridHelper);
+
+    /**
+     * =========================================================================
+     * 3. PENDULUM RIG, PHYSICS STATE & RIBBON TRAIL SYSTEM
+     * =========================================================================
+     */
+    const rigGroup = new THREE.Group();
+    scene.add(rigGroup);
+
+    // Shared procedural brushed metallic material for frame & collars
+    const metalMaterial = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      metalness: 0.88,
+      roughness: 0.24
+    });
+
+    const darkJointMaterial = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.75,
+      roughness: 0.35
+    });
+
+    // Dynamic system state arrays
+    let pendulums = [];
+    let disposableResources = [];
+    let simTime = 0;
+    let physicsAccumulator = 0;
+    let physicsStepCounter = 0;
+    let beamHeight = 2.6;
+
+    /**
+     * Tracks geometries and materials created during a rig rebuild so they can
+     * be cleanly disposed on parameter changes without GPU memory leaks.
+     */
+    function trackResource(resource) {
+      disposableResources.push(resource);
+      return resource;
+    }
+
+    function disposeRig() {
+      while (rigGroup.children.length > 0) {
+        rigGroup.remove(rigGroup.children[0]);
+      }
+      for (const res of disposableResources) {
+        if (res && typeof res.dispose === 'function') {
+          res.dispose();
+        }
+      }
+      disposableResources = [];
+      pendulums = [];
+    }
+
+    /**
+     * Constructs the horizontal beam, vertical support pillars, pendulums,
+     * glowing strings, neon bobs, and tapered ribbon trail meshes.
+     */
+    function buildPendulumSystem() {
+      disposeRig();
+
+      const N = params.count;
+      const T = params.cycleTime;
+
+      // Compute physical lengths L_i = g * (T / (2*pi*(N0 + i)))^2
+      const lengths = [];
+      let maxLength = 0;
+      for (let i = 0; i < N; i++) {
+        const cyclesInPeriod = BASE_OSCILLATIONS + i;
+        const omega = (2 * Math.PI * cyclesInPeriod) / T;
+        const L = GRAVITY / (omega * omega);
+        lengths.push({ L, omega, cyclesInPeriod });
+        if (L > maxLength) maxLength = L;
+      }
+
+      // Dynamically position the beam height so the longest pendulum clears the floor nicely
+      beamHeight = Math.max(1.8, maxLength + 0.55);
+
+      // Spacing along the X-axis scales gracefully with pendulum count
+      const spacing = Math.min(0.28, 6.2 / Math.max(N - 1, 1));
+      const spanWidth = (N - 1) * spacing;
+      const beamLength = spanWidth + 0.9;
+
+      // Horizontal brushed metallic support beam
+      const beamGeo = trackResource(new THREE.CylinderGeometry(0.042, 0.042, beamLength, 24));
+      beamGeo.rotateZ(Math.PI / 2);
+      const beamMesh = new THREE.Mesh(beamGeo, metalMaterial);
+      beamMesh.position.set(0, beamHeight, 0);
+      rigGroup.add(beamMesh);
+
+      // End caps & Vertical Support Pillars
+      const pillarOffset = beamLength * 0.5 - 0.12;
+      const pillarGeo = trackResource(new THREE.CylinderGeometry(0.036, 0.048, beamHeight, 20));
+      const baseFootGeo = trackResource(new THREE.CylinderGeometry(0.18, 0.22, 0.04, 24));
+      const jointGeo = trackResource(new THREE.SphereGeometry(0.062, 16, 16));
+
+      [-1, 1].forEach((side) => {
+        const px = side * pillarOffset;
+
+        const pillar = new THREE.Mesh(pillarGeo, metalMaterial);
+        pillar.position.set(px, beamHeight * 0.5, 0);
+        rigGroup.add(pillar);
+
+        const foot = new THREE.Mesh(baseFootGeo, darkJointMaterial);
+        foot.position.set(px, 0.02, 0);
+        rigGroup.add(foot);
+
+        const joint = new THREE.Mesh(jointGeo, darkJointMaterial);
+        joint.position.set(px, beamHeight, 0);
+        rigGroup.add(joint);
+      });
+
+      // Shared geometries for pivot collars, strings, and bobs
+      const bobRadius = Math.min(0.088, spacing * 0.36);
+      const collarGeo = trackResource(new THREE.CylinderGeometry(0.052, 0.052, 0.03, 16));
+      collarGeo.rotateZ(Math.PI / 2);
+
+      // Unit-length cylinder along -Y (from y=0 to y=-1) scaled dynamically by L_i
+      const stringGeo = trackResource(new THREE.CylinderGeometry(0.0055, 0.0055, 1, 8));
+      stringGeo.translate(0, -0.5, 0);
+
+      const bobGeo = trackResource(new THREE.SphereGeometry(bobRadius, 28, 28));
+
+      // Create each pendulum i = 0 .. N-1
+      for (let i = 0; i < N; i++) {
+        const { L, omega } = lengths[i];
+        const xPos = -spanWidth * 0.5 + i * spacing;
+
+        // Smooth rainbow HSL spectrum across the row
+        const hue = (i / Math.max(N - 1, 1)) * 0.82; // Red -> Yellow -> Green -> Cyan -> Blue -> Violet
+        const baseColor = new THREE.Color().setHSL(hue, 0.95, 0.55);
+        const emissiveColor = new THREE.Color().setHSL(hue, 1.0, 0.5);
+
+        // Pivot collar on the beam
+        const collar = new THREE.Mesh(collarGeo, darkJointMaterial);
+        collar.position.set(xPos, beamHeight, 0);
+        rigGroup.add(collar);
+
+        // Pivot group rotates around the X-axis (bob swings in the YZ plane)
+        const pivotGroup = new THREE.Group();
+        pivotGroup.position.set(xPos, beamHeight, 0);
+        rigGroup.add(pivotGroup);
+
+        // Thin glowing string
+        const stringMat = trackResource(
+          new THREE.MeshBasicMaterial({
+            color: baseColor.clone().lerp(new THREE.Color(0xffffff), 0.45),
+            transparent: true,
+            opacity: 0.72
+          })
+        );
+        const stringMesh = new THREE.Mesh(stringGeo, stringMat);
+        stringMesh.scale.set(1, L, 1);
+        pivotGroup.add(stringMesh);
+
+        // Neon emissive sphere bob
+        const bobMat = trackResource(
+          new THREE.MeshStandardMaterial({
+            color: baseColor,
+            emissive: emissiveColor,
+            emissiveIntensity: 1.65,
+            roughness: 0.18,
+            metalness: 0.1
+          })
+        );
+        const bobMesh = new THREE.Mesh(bobGeo, bobMat);
+        bobMesh.position.set(0, -L, 0);
+        pivotGroup.add(bobMesh);
+
+        // Tapered Ribbon Trail (Triangle Strip Geometry with Vertex Colors + Additive Blending)
+        const trailGeo = trackResource(new THREE.BufferGeometry());
+        const vertexCount = MAX_TRAIL_POINTS * 2;
+        const positions = new Float32Array(vertexCount * 3);
+        const colors = new Float32Array(vertexCount * 3);
+
+        trailGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        trailGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        trailGeo.setDrawRange(0, 0);
+
+        const trailMat = trackResource(
+          new THREE.MeshBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          })
+        );
+
+        const trailMesh = new THREE.Mesh(trailGeo, trailMat);
+        trailMesh.frustumCulled = false; // Trail bounds update dynamically every frame
+        rigGroup.add(trailMesh);
+
+        pendulums.push({
+          index: i,
+          x: xPos,
+          L,
+          omega,
+          bobRadius,
+          color: baseColor,
+          theta: params.amplitude,
+          omegaVel: 0, // Angular velocity d(theta)/dt for RK4
+          pivotGroup,
+          bobMesh,
+          trailGeo,
+          trailMesh,
+          history: [] // Ring buffer of world-space bob positions
+        });
+      }
+
+      resetSimulation();
+    }
+
+    /**
+     * Resets elapsed time, pendulum angles/velocities, and clears ribbon trails.
+     */
+    function resetSimulation() {
+      simTime = 0;
+      physicsAccumulator = 0;
+      physicsStepCounter = 0;
+
+      for (const p of pendulums) {
+        p.theta = params.amplitude;
+        p.omegaVel = 0;
+        p.history.length = 0;
+        p.pivotGroup.rotation.x = p.theta;
+        p.trailGeo.setDrawRange(0, 0);
+      }
+
+      // Seed initial trail point
+      sampleTrails();
+      updateTrailGeometries();
+      updateHUD();
+    }
+
+    /**
+     * =========================================================================
+     * 4. PHYSICS SOLVERS (ANALYTIC HARMONIC & 4TH-ORDER RUNGE-KUTTA)
+     * =========================================================================
+     */
+
+    /**
+     * Evaluates angular acceleration alpha = -(g / L) * sin(theta)
+     * for the true nonlinear simple pendulum ODE.
+     */
+    function angularAcceleration(theta, L) {
+      return -(GRAVITY / L) * Math.sin(theta);
+    }
+
+    /**
+     * Advances a single pendulum by dt using either:
+     * - Analytic: theta(t) = theta_0 * cos(omega * t)
+     * - RK4: 4th-order Runge-Kutta integration of d^2(theta)/dt^2 = -(g/L)*sin(theta)
+     */
+    function stepPhysics(dt) {
+      simTime += dt;
+      const useRK4 = params.solver === 'RK4';
+      const theta0 = params.amplitude;
+
+      for (let i = 0; i < pendulums.length; i++) {
+        const p = pendulums[i];
+
+        if (!useRK4) {
+          // Exact small-angle harmonic motion ensuring periodic realignment at T_cycle
+          p.theta = theta0 * Math.cos(p.omega * simTime);
+          p.omegaVel = -theta0 * p.omega * Math.sin(p.omega * simTime);
+        } else {
+          // 4th-Order Runge-Kutta (RK4) step for nonlinear pendulum
+          const L = p.L;
+          const th = p.theta;
+          const om = p.omegaVel;
+
+          const k1_th = om;
+          const k1_om = angularAcceleration(th, L);
+
+          const k2_th = om + 0.5 * dt * k1_om;
+          const k2_om = angularAcceleration(th + 0.5 * dt * k1_th, L);
+
+          const k3_th = om + 0.5 * dt * k2_om;
+          const k3_om = angularAcceleration(th + 0.5 * dt * k2_th, L);
+
+          const k4_th = om + dt * k3_om;
+          const k4_om = angularAcceleration(th + dt * k3_th, L);
+
+          p.theta = th + (dt / 6) * (k1_th + 2 * k2_th + 2 * k3_th + k4_th);
+          p.omegaVel = om + (dt / 6) * (k1_om + 2 * k2_om + 2 * k3_om + k4_om);
+        }
+      }
+
+      physicsStepCounter++;
+      if (physicsStepCounter % TRAIL_SAMPLE_STEPS === 0) {
+        sampleTrails();
+      }
+    }
+
+    /**
+     * Records current bob positions in world space for the ribbon trails.
+     */
+    function sampleTrails() {
+      const maxLen = Math.max(0, Math.floor(params.trailLength));
+      for (let i = 0; i < pendulums.length; i++) {
+        const p = pendulums[i];
+        if (maxLen === 0) {
+          p.history.length = 0;
+          continue;
+        }
+
+        // Compute exact world position from pivot angle without waiting for matrix update
+        const y = beamHeight - p.L * Math.cos(p.theta);
+        const z = p.L * Math.sin(p.theta);
+
+        p.history.unshift({ x: p.x, y, z });
+        if (p.history.length > maxLen) {
+          p.history.length = maxLen;
+        }
+      }
+    }
+
+    /**
+     * Rebuilds the tapered ribbon triangle-strip vertices and fading vertex colors.
+     * Color fades smoothly from bright neon at the bob to pure black at the tail
+     * so additive blending dissolves seamlessly into the dark environment.
+     */
+    function updateTrailGeometries() {
+      const maxLen = Math.max(0, Math.floor(params.trailLength));
+
+      for (let i = 0; i < pendulums.length; i++) {
+        const p = pendulums[i];
+        p.pivotGroup.rotation.x = p.theta;
+
+        if (maxLen < 2 || p.history.length < 2) {
+          p.trailGeo.setDrawRange(0, 0);
+          continue;
+        }
+
+        if (p.history.length > maxLen) {
+          p.history.length = maxLen;
+        }
+
+        const count = p.history.length;
+        const posAttr = p.trailGeo.attributes.position;
+        const colAttr = p.trailGeo.attributes.color;
+        const posArr = posAttr.array;
+        const colArr = colAttr.array;
+
+        const rBase = p.color.r;
+        const gBase = p.color.g;
+        const bBase = p.color.b;
+        const maxHalfWidth = p.bobRadius * 0.68;
+
+        for (let j = 0; j < count; j++) {
+          const pt = p.history[j];
+          const t = j / (count - 1); // 0 at bob head, 1 at tail tip
+          const fade = Math.pow(1 - t, 1.85); // Smooth quadratic-like falloff
+          const halfW = maxHalfWidth * (1 - t * 0.92); // Taper width down to a sharp tip
+
+          const vIdx = j * 2;
+          const pOffset = vIdx * 3;
+
+          // Left & right ribbon edge vertices along the X-axis
+          posArr[pOffset]     = pt.x - halfW;
+          posArr[pOffset + 1] = pt.y;
+          posArr[pOffset + 2] = pt.z;
+
+          posArr[pOffset + 3] = pt.x + halfW;
+          posArr[pOffset + 4] = pt.y;
+          posArr[pOffset + 5] = pt.z;
+
+          // Vertex colors fading toward black (0, 0, 0) for additive blending
+          const cr = rBase * fade * 0.9;
+          const cg = gBase * fade * 0.9;
+          const cb = bBase * fade * 0.9;
+
+          colArr[pOffset]     = cr;
+          colArr[pOffset + 1] = cg;
+          colArr[pOffset + 2] = cb;
+
+          colArr[pOffset + 3] = cr;
+          colArr[pOffset + 4] = cg;
+          colArr[pOffset + 5] = cb;
+        }
+
+        posAttr.needsUpdate = true;
+        colAttr.needsUpdate = true;
+        p.trailGeo.setDrawRange(0, count * 2);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. CAMERA PRESETS & SMOOTH INTERPOLATION
+     * =========================================================================
+     */
+    const cameraButtons = document.querySelectorAll('.cam-btn');
+
+    function setCameraPreset(presetName) {
+      params.cameraPreset = presetName;
+      if (cameraPresetController) {
+        cameraPresetController.updateDisplay();
+      }
+
+      cameraButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.preset === presetName);
+      });
+
+      const midY = beamHeight * 0.52;
+
+      if (presetName === 'Free Orbit') {
+        targetCamPos.set(4.6, beamHeight * 1.15, 6.0);
+        targetControlsCenter.set(0, midY, 0);
+      } else if (presetName === 'Front View') {
+        // Looking along the X-axis down the row reveals the traveling transverse wave
+        targetCamPos.set(6.4, midY + 0.1, 0.001);
+        targetControlsCenter.set(0, midY, 0);
+      } else if (presetName === 'Top View') {
+        // Looking straight down from above the beam reveals the serpentine / helix pattern
+        targetCamPos.set(0, beamHeight + 4.8, 0.01);
+        targetControlsCenter.set(0, midY, 0);
+      }
+
+      isCameraTransitioning = true;
+    }
+
+    cameraButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setCameraPreset(btn.dataset.preset);
+      });
+    });
+
+    /**
+     * =========================================================================
+     * 6. LIL-GUI CONTROL PANEL & HUD TELEMETRY
+     * =========================================================================
+     */
+    const gui = new GUI({ title: 'Simulation Controls', width: 290 });
+
+    const playbackFolder = gui.addFolder('Playback & Solver');
+    const playController = playbackFolder
+      .add(params, 'togglePlay')
+      .name('Pause');
+    playbackFolder.add(params, 'reset').name('Reset Cycle');
+    playbackFolder
+      .add(params, 'timeScale', 0.1, 4.0, 0.05)
+      .name('Time Scale');
+    playbackFolder
+      .add(params, 'solver', ['Analytic', 'RK4'])
+      .name('Physics Solver')
+      .onChange((val) => {
+        const badge = document.getElementById('hud-solver');
+        badge.textContent = val;
+        badge.classList.toggle('rk4', val === 'RK4');
+      });
+
+    const physicsFolder = gui.addFolder('Pendulum Configuration');
+    physicsFolder
+      .add(params, 'count', 8, 40, 1)
+      .name('Pendulums (N)')
+      .onChange(() => buildPendulumSystem());
+    physicsFolder
+      .add(params, 'cycleTime', 15, 120, 1)
+      .name('Cycle Time (s)')
+      .onChange(() => buildPendulumSystem());
+    physicsFolder
+      .add(params, 'amplitude', 0.05, 1.2, 0.01)
+      .name('Amplitude (rad)')
+      .onChange(() => resetSimulation());
+
+    const visualsFolder = gui.addFolder('Visuals & Camera');
+    visualsFolder
+      .add(params, 'trailLength', 0, 120, 1)
+      .name('Trail Length')
+      .onChange(() => updateTrailGeometries());
+    visualsFolder
+      .add(params, 'bloomStrength', 0.0, 2.5, 0.05)
+      .name('Bloom Strength')
+      .onChange((val) => {
+        bloomPass.strength = val;
+      });
+    const cameraPresetController = visualsFolder
+      .add(params, 'cameraPreset', ['Free Orbit', 'Front View', 'Top View'])
+      .name('Camera Preset')
+      .onChange((val) => setCameraPreset(val));
+
+    // DOM Elements for HUD updates
+    const hudElapsed = document.getElementById('hud-elapsed');
+    const hudCycleTime = document.getElementById('hud-cycle-time');
+    const hudCycles = document.getElementById('hud-cycles');
+    const hudCount = document.getElementById('hud-count');
+    const hudPercent = document.getElementById('hud-percent');
+    const hudProgressBar = document.getElementById('hud-progress-bar');
+
+    function updateHUD() {
+      const T = params.cycleTime;
+      const completedCycles = Math.floor(simTime / T);
+      const cycleRemainder = simTime % T;
+      const progressRatio = cycleRemainder / T;
+
+      hudElapsed.textContent = `${simTime.toFixed(2)} s`;
+      hudCycleTime.textContent = `${T.toFixed(1)} s`;
+      hudCycles.textContent = `${completedCycles}`;
+      hudCount.textContent = `${params.count}`;
+      hudPercent.textContent = `${(progressRatio * 100).toFixed(1)}%`;
+      hudProgressBar.style.width = `${(progressRatio * 100).toFixed(2)}%`;
+    }
+
+    /**
+     * =========================================================================
+     * 7. RESPONSIVE RESIZING & MAIN ANIMATION LOOP
+     * =========================================================================
+     */
+    window.addEventListener('resize', () => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+
+      renderer.setSize(width, height);
+      composer.setSize(width, height);
+      bloomPass.resolution.set(width, height);
+    });
+
+    let lastFrameTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      // Clamp frame delta to prevent spiral of death when switching browser tabs
+      const rawDt = Math.min((now - lastFrameTime) / 1000, 0.1);
+      lastFrameTime = now;
+
+      if (params.isPlaying) {
+        physicsAccumulator += rawDt * params.timeScale;
+
+        // Sub-step fixed-timestep physics decoupled from display refresh rate
+        let subSteps = 0;
+        const maxSubSteps = 64;
+        while (physicsAccumulator >= FIXED_DT && subSteps < maxSubSteps) {
+          stepPhysics(FIXED_DT);
+          physicsAccumulator -= FIXED_DT;
+          subSteps++;
+        }
+
+        updateTrailGeometries();
+        updateHUD();
+      }
+
+      // Smoothly interpolate camera position and OrbitControls target when preset selected
+      if (isCameraTransitioning) {
+        const lerpAlpha = 1 - Math.exp(-5.5 * rawDt);
+        camera.position.lerp(targetCamPos, lerpAlpha);
+        controls.target.lerp(targetControlsCenter, lerpAlpha);
+
+        if (
+          camera.position.distanceTo(targetCamPos) < 0.01 &&
+          controls.target.distanceTo(targetControlsCenter) < 0.01
+        ) {
+          camera.position.copy(targetCamPos);
+          controls.target.copy(targetControlsCenter);
+          isCameraTransitioning = false;
+        }
+      }
+
+      controls.update();
+      composer.render();
+    }
+
+    // Initialize simulation and start render loop
+    buildPendulumSystem();
+    setCameraPreset('Free Orbit');
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

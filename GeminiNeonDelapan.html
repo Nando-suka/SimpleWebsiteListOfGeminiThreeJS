@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CloudNet Blueprint 3D – How Cloud & Networking Connect</title>
+<style>
+  :root {
+    --canvas-bg: #eef2f9;
+    --surface: rgba(255, 255, 255, 0.92);
+    --surface-solid: #ffffff;
+    --border: #dbe3f0;
+    --ink: #0f172a;
+    --ink-muted: #475569;
+    --indigo: #4f46e5;
+    --indigo-soft: #eef2ff;
+    --teal: #0d9488;
+    --teal-soft: #f0fdfa;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --rose: #e11d48;
+    --rose-soft: #fff1f2;
+    --shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.09);
+    --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.05);
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--canvas-bg);
+    color: var(--ink);
+    height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    cursor: grab;
+  }
+  #stage:active { cursor: grabbing; }
+  #labels {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .cloud-label {
+    position: absolute;
+    transform: translate(-50%, -140%);
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+    white-space: nowrap;
+  }
+  .cloud-label strong { color: var(--indigo); display: block; font-size: 11px; }
+  .cloud-label.private strong { color: var(--teal); }
+  .cloud-label.gateway strong { color: var(--amber); }
+
+  nav.top-dock {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    background: var(--surface);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: var(--shadow-lg);
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+  }
+  .brand-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 12px 5px 8px;
+    border-right: 1px solid var(--border);
+    margin-right: 4px;
+    flex-shrink: 0;
+  }
+  .brand-dot {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--indigo), var(--teal));
+    color: #fff; font-family: var(--mono); font-size: 11px; font-weight: 800;
+    display: grid; place-items: center;
+  }
+  .brand-pill span { font-size: 13px; font-weight: 700; letter-spacing: -0.2px; }
+
+  .pill-btn {
+    border: none; background: transparent; color: var(--ink-muted);
+    font-size: 12.5px; font-weight: 600; padding: 7px 13px;
+    border-radius: 999px; cursor: pointer; white-space: nowrap;
+    transition: all 0.18s ease;
+  }
+  .pill-btn:hover { background: #f1f5f9; color: var(--ink); }
+  .pill-btn.active { background: var(--indigo); color: #fff; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3); }
+
+  aside.sheet {
+    position: fixed;
+    top: 80px;
+    left: 18px;
+    bottom: 18px;
+    width: 410px;
+    max-width: calc(100vw - 36px);
+    z-index: 15;
+    background: var(--surface);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  aside.sheet.collapsed {
+    transform: translateX(calc(-100% - 24px));
+  }
+  .sheet-head {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    background: rgba(255,255,255,0.7);
+  }
+  .sheet-body {
+    padding: 16px 18px 24px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .sheet-toggle {
+    position: fixed;
+    top: 84px;
+    left: 18px;
+    z-index: 14;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12.5px; font-weight: 600; color: var(--indigo);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+  }
+
+  .hud-br {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .inspector-card {
+    pointer-events: auto;
+    width: 300px;
+    background: var(--surface-solid);
+    border: 1px solid var(--indigo);
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: var(--shadow-lg);
+    font-size: 12.5px;
+    display: none;
+  }
+  .inspector-card.visible { display: block; }
+  .cam-bar {
+    pointer-events: auto;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px 8px;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: var(--shadow-sm);
+    font-size: 11.5px; color: var(--ink-muted);
+  }
+
+  .kicker {
+    display: inline-block; font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.6px;
+    padding: 3px 8px; border-radius: 6px; margin-bottom: 6px;
+    background: var(--indigo-soft); color: var(--indigo);
+  }
+  .kicker.teal { background: var(--teal-soft); color: var(--teal); }
+  .kicker.amber { background: var(--amber-soft); color: var(--amber); }
+  .kicker.rose { background: var(--rose-soft); color: var(--rose); }
+
+  h2.title { font-size: 19px; font-weight: 800; letter-spacing: -0.3px; line-height: 1.25; }
+  p.lead { font-size: 13px; color: var(--ink-muted); margin-top: 4px; line-height: 1.5; }
+
+  .block {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 14px;
+    margin-bottom: 12px;
+  }
+  .block h3 { font-size: 13.5px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+  .block p, .block li { font-size: 12.8px; line-height: 1.58; color: #334155; }
+  .block ul, .block ol { padding-left: 17px; margin-top: 5px; }
+  .block li { margin-bottom: 4px; }
+
+  code {
+    font-family: var(--mono); font-size: 11.5px;
+    background: #f1f5f9; color: var(--indigo);
+    padding: 1px 5px; border-radius: 4px;
+  }
+
+  .callout {
+    border-left: 3px solid var(--indigo);
+    background: var(--indigo-soft);
+    padding: 9px 11px; border-radius: 0 8px 8px 0;
+    font-size: 12.3px; line-height: 1.5; margin: 10px 0; color: #1e1b4b;
+  }
+  .callout.teal { border-color: var(--teal); background: var(--teal-soft); color: #134e4a; }
+  .callout.rose { border-color: var(--rose); background: var(--rose-soft); color: #881337; }
+  .callout.amber { border-color: var(--amber); background: var(--amber-soft); color: #78350f; }
+
+  .btn {
+    background: var(--indigo); color: #fff; border: 1px solid var(--indigo);
+    padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn:hover { background: #4338ca; }
+  .btn-ghost {
+    background: #fff; color: var(--ink); border: 1px solid #cbd5e1;
+  }
+  .btn-ghost:hover { background: #f8fafc; border-color: var(--indigo); color: var(--indigo); }
+  .btn-rose { background: var(--rose); border-color: var(--rose); color: #fff; }
+  .btn-teal { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 9px 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  th { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; color: var(--ink-muted); background: #f8fafc; }
+
+  .log-box {
+    background: #0f172a; color: #e2e8f0; border-radius: 10px;
+    padding: 10px 12px; font-family: var(--mono); font-size: 11px;
+    max-height: 150px; overflow-y: auto; line-height: 1.55; margin-top: 8px;
+  }
+  .log-box .t { color: #38bdf8; font-weight: 700; }
+
+  .quiz-opt {
+    width: 100%; text-align: left; padding: 9px 11px; margin-bottom: 7px;
+    background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+    font-size: 12.5px; color: var(--ink); cursor: pointer;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: var(--indigo); background: var(--indigo-soft); }
+  .quiz-opt.correct { background: #ecfdf5; border-color: #059669; color: #065f46; font-weight: 600; }
+  .quiz-opt.wrong { background: var(--rose-soft); border-color: var(--rose); color: #9f1239; }
+
+  @media (max-width: 780px) {
+    aside.sheet { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; height: 48vh; }
+    .hud-br { top: 74px; bottom: auto; right: 12px; }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="stage"></div>
+<div id="labels"></div>
+
+<nav class="top-dock" id="topDock">
+  <div class="brand-pill">
+    <div class="brand-dot">CN</div>
+    <span>CloudNet 3D</span>
+  </div>
+  <button class="pill-btn active" data-mod="vpc">1. VPC & Subnets</button>
+  <button class="pill-btn" data-mod="gateways">2. IGW & NAT</button>
+  <button class="pill-btn" data-mod="security">3. SG vs NACL</button>
+  <button class="pill-btn" data-mod="edge">4. DNS, CDN & ALB</button>
+  <button class="pill-btn" data-mod="hybrid">5. Hybrid & Peering</button>
+  <button class="pill-btn" data-mod="lab">6. Live Packet Lab</button>
+  <button class="pill-btn" data-mod="quiz">7. Quiz</button>
+</nav>
+
+<button class="sheet-toggle" id="openSheetBtn">☰ Open Guide</button>
+
+<aside class="sheet" id="sheet">
+  <div class="sheet-head">
+    <div>
+      <span class="kicker" id="sheetKicker">Module</span>
+      <h2 class="title" id="sheetTitle">Cloud Networking</h2>
+    </div>
+    <button class="btn btn-ghost" id="collapseBtn" style="padding:4px 9px;font-size:11px;">Hide</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+
+<div class="hud-br">
+  <div class="inspector-card" id="inspectorCard">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <strong id="inspTitle" style="color:var(--indigo);font-family:var(--mono);">Cloud Resource</strong>
+      <button id="closeInsp" style="border:none;background:none;color:var(--ink-muted);cursor:pointer;">✕</button>
+    </div>
+    <div id="inspDesc" style="line-height:1.5;color:#334155;"></div>
+  </div>
+  <div class="cam-bar">
+    <span>Drag: Rotate • Scroll: Zoom • Click 3D Nodes</span>
+    <button class="btn btn-ghost" id="resetCamBtn" style="padding:3px 8px;font-size:11px;">Reset View</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================================
+   1. STUDIO-LIT 3D CLOUD ARCHITECTURE ENGINE
+   ============================================================================ */
+class CloudScene3D {
+  constructor(container, labelLayer) {
+    this.container = container;
+    this.labelLayer = labelLayer;
+    this.clock = new THREE.Clock();
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xeef2f9);
+    this.scene.fog = new THREE.Fog(0xeef2f9, 32, 75);
+
+    this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 150);
+    this.camera.position.set(11, 13.5, 19);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    container.appendChild(this.renderer.domElement);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.06;
+    this.controls.target.set(-1.5, 0, 0);
+
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+    sun.position.set(14, 24, 16);
+    this.scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xc7d2fe, 0.7);
+    fill.position.set(-14, 10, -12);
+    this.scene.add(fill);
+
+    const grid = new THREE.GridHelper(56, 56, 0xcbd5e1, 0xe2e8f0);
+    grid.position.y = -0.55;
+    this.scene.add(grid);
+
+    this.root = new THREE.Group();
+    this.scene.add(this.root);
+
+    this.nodes = new Map();
+    this.packets = [];
+    this.onSelect = null;
+
+    this.bindEvents();
+    this.animate();
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    this.renderer.domElement.addEventListener('pointerdown', e => { this._x = e.clientX; this._y = e.clientY; });
+    this.renderer.domElement.addEventListener('pointerup', e => {
+      if (Math.hypot(e.clientX - this._x, e.clientY - this._y) > 6) return;
+      this.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      this.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const clickables = [];
+      this.nodes.forEach(n => clickables.push(n.mesh));
+      const hits = this.raycaster.intersectObjects(clickables, true);
+      if (hits.length) {
+        let o = hits[0].object;
+        while (o && !o.userData.id) o = o.parent;
+        if (o && o.userData.id && this.onSelect) this.onSelect(this.nodes.get(o.userData.id).meta);
+      }
+    });
+  }
+
+  resetCamera(pos = [11, 13.5, 19], target = [-1.5, 0, 0]) {
+    this.camera.position.set(...pos);
+    this.controls.target.set(...target);
+    this.controls.update();
+  }
+
+  clear() {
+    while (this.root.children.length) {
+      const c = this.root.children[0];
+      this.root.remove(c);
+      c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    }
+    this.nodes.clear();
+    this.packets = [];
+    this.labelLayer.innerHTML = '';
+  }
+
+  addZonePlate(x, z, w, d, colorHex, y = -0.45, opacity = 0.22) {
+    const geo = new THREE.BoxGeometry(w, 0.12, d);
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, transparent: true, opacity, roughness: 0.6 });
+    const plate = new THREE.Mesh(geo, mat);
+    plate.position.set(x, y, z);
+    this.root.add(plate);
+
+    const edges = new THREE.EdgesGeometry(geo);
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.75 }));
+    line.position.copy(plate.position);
+    this.root.add(line);
+  }
+
+  buildIconMesh(type, color) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.15 });
+    const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+
+    if (type === 'gateway') {
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.5, 24), mat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 10, 28), white);
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.25;
+      g.add(cyl, ring);
+    } else if (type === 'db') {
+      for (let i = 0; i < 3; i++) {
+        const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.34, 24), mat);
+        disk.position.y = i * 0.44;
+        g.add(disk);
+      }
+    } else if (type === 'cloud') {
+      const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 18), mat);
+      const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), mat); s2.position.set(-0.6, -0.1, 0);
+      const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), mat); s3.position.set(0.6, -0.1, 0);
+      g.add(s1, s2, s3);
+    } else if (type === 'lb') {
+      const oct = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), mat);
+      oct.position.y = 0.45;
+      g.add(oct);
+    } else if (type === 'router') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 1.0), mat);
+      box.position.y = 0.3;
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), white);
+      ant.position.set(0.4, 0.9, 0);
+      g.add(box, ant);
+    } else {
+      // Compute instance / VM
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 1.15), mat);
+      box.position.y = 0.45;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.15, 1.18), white);
+      cap.position.y = 1.12;
+      g.add(box, cap);
+    }
+    return g;
+  }
+
+  addNode({ id, label, sub = '', type = 'vm', pos = [0,0,0], color = 0x4f46e5, style = '', meta = {} }) {
+    const mesh = this.buildIconMesh(type, color);
+    mesh.position.set(...pos);
+    mesh.userData.id = id;
+    this.root.add(mesh);
+
+    const el = document.createElement('div');
+    el.className = `cloud-label ${style}`;
+    el.innerHTML = `<strong>${label}</strong>${sub ? `<span>${sub}</span>` : ''}`;
+    this.labelLayer.appendChild(el);
+
+    this.nodes.set(id, { mesh, el, pos: new THREE.Vector3(...pos), meta: { label, sub, ...meta } });
+  }
+
+  addLink(aId, bId, color = 0x94a3b8) {
+    const a = this.nodes.get(aId), b = this.nodes.get(bId);
+    if (!a || !b) return;
+    const geo = new THREE.BufferGeometry().setFromPoints([a.pos.clone(), b.pos.clone()]);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 }));
+    this.root.add(line);
+  }
+
+  sendPacket({ path, color = 0x4f46e5, speed = 1.0, onStep = null, onDone = null }) {
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 16, 16),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    const start = this.nodes.get(path[0]);
+    if (!start) return;
+    ball.position.copy(start.pos);
+    this.root.add(ball);
+    this.packets.push({ ball, path, idx: 0, t: 0, speed, onStep, onDone });
+    if (onStep) onStep(path[0], 0);
+  }
+
+  animate() {
+    requestAnimationFrame(() => this.animate());
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    for (let i = this.packets.length - 1; i >= 0; i--) {
+      const p = this.packets[i];
+      const a = this.nodes.get(p.path[p.idx]), b = this.nodes.get(p.path[p.idx + 1]);
+      if (!a || !b) { this.root.remove(p.ball); this.packets.splice(i, 1); continue; }
+      p.t += dt * p.speed;
+      if (p.t >= 1) {
+        p.idx++; p.t = 0;
+        if (p.onStep) p.onStep(p.path[p.idx], p.idx);
+        if (p.idx >= p.path.length - 1) {
+          this.root.remove(p.ball); this.packets.splice(i, 1);
+          if (p.onDone) p.onDone();
+        }
+      } else {
+        p.ball.position.lerpVectors(a.pos, b.pos, p.t);
+        p.ball.position.y += Math.sin(p.t * Math.PI) * 0.85;
+      }
+    }
+
+    const v = new THREE.Vector3();
+    this.nodes.forEach(n => {
+      v.copy(n.pos); v.y += 1.25; v.project(this.camera);
+      if (v.z > 1) n.el.style.display = 'none';
+      else {
+        n.el.style.display = 'block';
+        n.el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+        n.el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+      }
+    });
+
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+/* ============================================================================
+   2. CLOUD TOPOLOGY PRESETS
+   ============================================================================ */
+const scene3D = new CloudScene3D(document.getElementById('stage'), document.getElementById('labels'));
+
+scene3D.onSelect = (meta) => {
+  document.getElementById('inspTitle').textContent = meta.label;
+  document.getElementById('inspDesc').innerHTML = `
+    ${meta.cidr ? `<div><strong>IP / CIDR:</strong> <code>${meta.cidr}</code></div>` : ''}
+    ${meta.role ? `<div><strong>Function:</strong> ${meta.role}</div>` : ''}
+    ${meta.sec ? `<div style="margin-top:4px;color:var(--teal);"><strong>Security:</strong> ${meta.sec}</div>` : ''}
+  `;
+  document.getElementById('inspectorCard').classList.add('visible');
+};
+document.getElementById('closeInsp').onclick = () => document.getElementById('inspectorCard').classList.remove('visible');
+
+function buildMainVPCScene() {
+  scene3D.clear();
+  scene3D.resetCamera([11, 13.5, 19], [-1.5, 0, 0]);
+
+  // VPC Outer Plate
+  scene3D.addZonePlate(2.5, 0, 14.5, 11.5, 0x4f46e5, -0.45, 0.12);
+  // Public Subnet Plate
+  scene3D.addZonePlate(-0.8, 0, 5.2, 9.5, 0xd97706, -0.32, 0.16);
+  // Private Subnet Plate
+  scene3D.addZonePlate(5.6, 0, 6.2, 9.5, 0x0d9488, -0.32, 0.16);
+
+  scene3D.addNode({ id: 'inet', label: 'Public Internet', sub: 'Users & External APIs', type: 'cloud', pos: [-8.5, 0.4, 0], color: 0x64748b,
+    meta: { cidr: '0.0.0.0/0', role: 'External clients accessing your cloud services over HTTPS.' } });
+  scene3D.addNode({ id: 'igw', label: 'Internet Gateway', sub: 'VPC Edge (IGW)', type: 'gateway', pos: [-3.8, 0, 0], color: 0xd97706, style: 'gateway',
+    meta: { cidr: 'Horizontally Scaled', role: 'Performs 1:1 NAT between Public IPs and Private IPs for Public Subnets.' } });
+  scene3D.addNode({ id: 'alb', label: 'App Load Balancer', sub: 'Public Subnet 10.0.1.0/24', type: 'lb', pos: [-0.8, 0, -2.2], color: 0x4f46e5,
+    meta: { cidr: '10.0.1.10 (Public IP)', role: 'Terminates TLS (HTTPS 443) and distributes requests across Private App VMs.', sec: 'SG allows TCP 443 from 0.0.0.0/0' } });
+  scene3D.addNode({ id: 'nat', label: 'NAT Gateway', sub: 'Public Subnet 10.0.1.20', type: 'gateway', pos: [-0.8, 0, 2.6], color: 0xd97706, style: 'gateway',
+    meta: { cidr: '10.0.1.20 (Elastic IP)', role: 'Allows Private Subnets outbound Internet access (patches/APIs) while blocking inbound connections.' } });
+  scene3D.addNode({ id: 'app1', label: 'App VM (AZ-a)', sub: 'Private 10.0.2.15', type: 'vm', pos: [4.2, 0, -2.5], color: 0x0d9488, style: 'private',
+    meta: { cidr: '10.0.2.15/24 (No Public IP)', role: 'Stateless application container/VM in Private Subnet.', sec: 'SG allows TCP 8080 ONLY from ALB SG' } });
+  scene3D.addNode({ id: 'app2', label: 'App VM (AZ-b)', sub: 'Private 10.0.3.15', type: 'vm', pos: [4.2, 0, 2.5], color: 0x0d9488, style: 'private',
+    meta: { cidr: '10.0.3.15/24 (No Public IP)', role: 'Redundant compute instance in second Availability Zone.', sec: 'SG allows TCP 8080 ONLY from ALB SG' } });
+  scene3D.addNode({ id: 'db', label: 'Managed Database', sub: 'Isolated 10.0.4.50', type: 'db', pos: [7.5, 0, 0], color: 0x0f766e, style: 'private',
+    meta: { cidr: '10.0.4.50/24', role: 'Primary SQL database with zero direct Internet route.', sec: 'SG allows TCP 5432 ONLY from App VMs' } });
+
+  scene3D.addLink('inet', 'igw', 0x64748b);
+  scene3D.addLink('igw', 'alb', 0xd97706);
+  scene3D.addLink('igw', 'nat', 0xd97706);
+  scene3D.addLink('alb', 'app1', 0x4f46e5);
+  scene3D.addLink('alb', 'app2', 0x4f46e5);
+  scene3D.addLink('app1', 'nat', 0x0d9488);
+  scene3D.addLink('app2', 'nat', 0x0d9488);
+  scene3D.addLink('app1', 'db', 0x0d9488);
+  scene3D.addLink('app2', 'db', 0x0d9488);
+}
+
+function buildHybridScene() {
+  scene3D.clear();
+  scene3D.resetCamera([9, 13, 18.5], [0, 0, 0]);
+
+  // On-premises zone
+  scene3D.addZonePlate(-7.5, 0, 6.5, 8, 0x64748b, -0.45, 0.18);
+  // Cloud VPC zone
+  scene3D.addZonePlate(5.5, 0, 10, 9, 0x4f46e5, -0.45, 0.14);
+  // Public / Private inside cloud
+  scene3D.addZonePlate(3.2, 0, 4.2, 7.5, 0xd97706, -0.32, 0.14);
+  scene3D.addZonePlate(8.2, 0, 4.5, 7.5, 0x0d9488, -0.32, 0.14);
+
+  scene3D.addNode({ id: 'onprem', label: 'On-Premises DC', sub: 'Corporate Network', type: 'router', pos: [-9.5, 0, 0], color: 0x475569,
+    meta: { cidr: '192.168.0.0/16', role: 'Traditional data center with routers, firewalls and internal servers.' } });
+  scene3D.addNode({ id: 'dx', label: 'Direct Connect / VPN', sub: 'Hybrid Link', type: 'gateway', pos: [-4.5, 0, 0], color: 0xd97706, style: 'gateway',
+    meta: { cidr: 'Private / Encrypted', role: 'Dedicated or IPsec connection between on-prem and cloud VPC.' } });
+  scene3D.addNode({ id: 'tgw', label: 'Transit Gateway', sub: 'Hub Router', type: 'gateway', pos: [0.5, 0, 0], color: 0x4f46e5, style: 'gateway',
+    meta: { cidr: 'Central Hub', role: 'Connects multiple VPCs and on-prem networks with centralized routing.' } });
+  scene3D.addNode({ id: 'vpc1', label: 'VPC A (Prod)', sub: '10.10.0.0/16', type: 'cloud', pos: [4.5, 0.3, -2.5], color: 0x4f46e5,
+    meta: { cidr: '10.10.0.0/16', role: 'Production workload VPC.' } });
+  scene3D.addNode({ id: 'vpc2', label: 'VPC B (Shared)', sub: '10.20.0.0/16', type: 'cloud', pos: [4.5, 0.3, 2.5], color: 0x0d9488,
+    meta: { cidr: '10.20.0.0/16', role: 'Shared services VPC (logging, monitoring, AD).' } });
+  scene3D.addNode({ id: 'app', label: 'App Tier', sub: 'Private Subnet', type: 'vm', pos: [8.5, 0, -2], color: 0x0d9488, style: 'private',
+    meta: { cidr: '10.10.2.10', role: 'Application servers reachable from on-prem via Transit Gateway.' } });
+  scene3D.addNode({ id: 'db', label: 'Database', sub: 'Isolated', type: 'db', pos: [10.5, 0, 1.5], color: 0x0f766e, style: 'private',
+    meta: { cidr: '10.10.4.20', role: 'Database only reachable from App tier and approved on-prem subnets.' } });
+
+  scene3D.addLink('onprem', 'dx', 0x64748b);
+  scene3D.addLink('dx', 'tgw', 0xd97706);
+  scene3D.addLink('tgw', 'vpc1', 0x4f46e5);
+  scene3D.addLink('tgw', 'vpc2', 0x0d9488);
+  scene3D.addLink('vpc1', 'app', 0x4f46e5);
+  scene3D.addLink('app', 'db', 0x0d9488);
+}
+
+function buildEdgeScene() {
+  scene3D.clear();
+  scene3D.resetCamera([8, 12, 16], [0, 0, 0]);
+
+  scene3D.addZonePlate(0, 0, 16, 10, 0x4f46e5, -0.45, 0.1);
+
+  scene3D.addNode({ id: 'user', label: 'End User', sub: 'Browser / Mobile', type: 'cloud', pos: [-8, 0.3, 0], color: 0x64748b,
+    meta: { role: 'Client making HTTPS request to your domain.' } });
+  scene3D.addNode({ id: 'dns', label: 'Route 53 / DNS', sub: 'Global Resolver', type: 'gateway', pos: [-4.5, 0, -2.5], color: 0xd97706, style: 'gateway',
+    meta: { role: 'Resolves domain name to CloudFront or ALB IP. Supports latency / geolocation routing.' } });
+  scene3D.addNode({ id: 'cdn', label: 'CloudFront CDN', sub: 'Edge Locations', type: 'cloud', pos: [-4.5, 0.3, 2.5], color: 0x0d9488,
+    meta: { role: 'Caches static content close to users. Can also act as reverse proxy to origin.' } });
+  scene3D.addNode({ id: 'alb', label: 'Application LB', sub: 'Public Subnet', type: 'lb', pos: [1, 0, 0], color: 0x4f46e5,
+    meta: { cidr: 'Public IP / Alias', role: 'Layer-7 load balancer. Terminates TLS, routes by path/host, health checks.' } });
+  scene3D.addNode({ id: 'app1', label: 'Target Group A', sub: 'AZ-a', type: 'vm', pos: [5.5, 0, -2.5], color: 0x0d9488, style: 'private',
+    meta: { role: 'Healthy targets receiving traffic from ALB.' } });
+  scene3D.addNode({ id: 'app2', label: 'Target Group B', sub: 'AZ-b', type: 'vm', pos: [5.5, 0, 2.5], color: 0x0d9488, style: 'private',
+    meta: { role: 'Second AZ for high availability.' } });
+
+  scene3D.addLink('user', 'dns', 0x64748b);
+  scene3D.addLink('user', 'cdn', 0x64748b);
+  scene3D.addLink('dns', 'alb', 0xd97706);
+  scene3D.addLink('cdn', 'alb', 0x0d9488);
+  scene3D.addLink('alb', 'app1', 0x4f46e5);
+  scene3D.addLink('alb', 'app2', 0x4f46e5);
+}
+
+/* ============================================================================
+   3. MODULE CONTENT
+   ============================================================================ */
+const modules = {
+  vpc: {
+    kicker: 'Module 1',
+    title: 'VPC & Subnets',
+    build: buildMainVPCScene,
+    html: `
+      <p class="lead">A Virtual Private Cloud (VPC) is your own isolated network inside the public cloud.</p>
+      <div class="block">
+        <h3>Key Concepts</h3>
+        <ul>
+          <li><strong>VPC CIDR</strong> – e.g. <code>10.0.0.0/16</code> (65 536 addresses)</li>
+          <li><strong>Public Subnet</strong> – has a route to an Internet Gateway</li>
+          <li><strong>Private Subnet</strong> – no direct Internet route; uses NAT for outbound</li>
+          <li><strong>Availability Zones</strong> – place resources in multiple AZs for resilience</li>
+        </ul>
+      </div>
+      <div class="callout">
+        Best practice: put load balancers and NAT Gateways in public subnets; keep application and database tiers in private subnets.
+      </div>
+      <div class="block">
+        <h3>Typical Layout</h3>
+        <table>
+          <tr><th>Tier</th><th>Subnet Type</th><th>Example CIDR</th></tr>
+          <tr><td>ALB / NAT</td><td>Public</td><td>10.0.1.0/24</td></tr>
+          <tr><td>Application</td><td>Private</td><td>10.0.2.0/24, 10.0.3.0/24</td></tr>
+          <tr><td>Database</td><td>Private / Isolated</td><td>10.0.4.0/24</td></tr>
+        </table>
+      </div>
+    `
+  },
+  gateways: {
+    kicker: 'Module 2',
+    title: 'Internet Gateway & NAT',
+    build: buildMainVPCScene,
+    html: `
+      <p class="lead">Two gateways control how traffic enters and leaves your VPC.</p>
+      <div class="block">
+        <h3>Internet Gateway (IGW)</h3>
+        <ul>
+          <li>Horizontally scaled, highly available</li>
+          <li>Performs 1:1 NAT between public IP and private IP</li>
+          <li>Required for any resource that needs a public IP</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h3>NAT Gateway</h3>
+        <ul>
+          <li>Sits in a public subnet and holds an Elastic IP</li>
+          <li>Allows private instances to initiate outbound connections</li>
+          <li>Blocks unsolicited inbound traffic</li>
+        </ul>
+      </div>
+      <div class="callout amber">
+        Never put a NAT Gateway in a private subnet. It must have a public IP and a route to the IGW.
+      </div>
+    `
+  },
+  security: {
+    kicker: 'Module 3',
+    title: 'Security Groups vs NACLs',
+    build: buildMainVPCScene,
+    html: `
+      <p class="lead">Two layers of network filtering protect your resources.</p>
+      <div class="block">
+        <h3>Security Groups (SG)</h3>
+        <ul>
+          <li>Stateful firewall attached to ENIs / instances</li>
+          <li>Allow rules only (implicit deny)</li>
+          <li>Return traffic is automatically allowed</li>
+          <li>Evaluated at the instance level</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h3>Network ACLs (NACL)</h3>
+        <ul>
+          <li>Stateless firewall attached to subnets</li>
+          <li>Supports both allow and deny rules</li>
+          <li>Rules evaluated in order (lowest number first)</li>
+          <li>Must explicitly allow return traffic</li>
+        </ul>
+      </div>
+      <div class="callout teal">
+        Prefer Security Groups for most controls. Use NACLs only when you need explicit deny or subnet-level filtering.
+      </div>
+    `
+  },
+  edge: {
+    kicker: 'Module 4',
+    title: 'DNS, CDN & Application Load Balancer',
+    build: buildEdgeScene,
+    html: `
+      <p class="lead">How users actually reach your application from the public Internet.</p>
+      <div class="block">
+        <h3>Request Flow</h3>
+        <ol>
+          <li>User types <code>app.example.com</code></li>
+          <li>DNS (Route 53) returns CloudFront or ALB address</li>
+          <li>CDN edge serves cached content or forwards to origin</li>
+          <li>ALB terminates TLS and routes to healthy targets</li>
+        </ol>
+      </div>
+      <div class="block">
+        <h3>ALB Features</h3>
+        <ul>
+          <li>Path-based and host-based routing</li>
+          <li>Health checks and automatic deregistration</li>
+          <li>Integration with Auto Scaling and WAF</li>
+        </ul>
+      </div>
+    `
+  },
+  hybrid: {
+    kicker: 'Module 5',
+    title: 'Hybrid Connectivity & Peering',
+    build: buildHybridScene,
+    html: `
+      <p class="lead">Connecting your on-premises data center with cloud VPCs.</p>
+      <div class="block">
+        <h3>Common Patterns</h3>
+        <ul>
+          <li><strong>Site-to-Site VPN</strong> – IPsec over the Internet (quick start)</li>
+          <li><strong>Direct Connect / ExpressRoute</strong> – dedicated private link</li>
+          <li><strong>Transit Gateway / Virtual WAN</strong> – central hub for many VPCs and on-prem</li>
+          <li><strong>VPC Peering</strong> – direct private connectivity between two VPCs (no transitive routing)</li>
+        </ul>
+      </div>
+      <div class="callout">
+        For large environments prefer a Transit Gateway (or equivalent) instead of a full mesh of peering connections.
+      </div>
+    `
+  },
+  lab: {
+    kicker: 'Module 6',
+    title: 'Live Packet Lab',
+    build: buildMainVPCScene,
+    html: `
+      <p class="lead">Watch packets travel through the architecture in real time.</p>
+      <div class="block">
+        <h3>Simulate Traffic</h3>
+        <div class="btn-row">
+          <button class="btn" id="pktUserToApp">User → ALB → App</button>
+          <button class="btn btn-teal" id="pktAppToInet">App → NAT → Internet</button>
+          <button class="btn btn-ghost" id="pktAppToDb">App → Database</button>
+        </div>
+        <div class="log-box" id="pktLog">
+          <div>Ready. Click a button to send a packet.</div>
+        </div>
+      </div>
+      <div class="callout rose">
+        Observe that private instances never talk directly to the Internet – they always go through the NAT Gateway.
+      </div>
+    `
+  },
+  quiz: {
+    kicker: 'Module 7',
+    title: 'Quick Knowledge Check',
+    build: buildMainVPCScene,
+    html: `
+      <p class="lead">Test your understanding of the core concepts.</p>
+      <div id="quizArea"></div>
+    `
+  }
+};
+
+/* ============================================================================
+   4. UI WIRING
+   ============================================================================ */
+const sheet = document.getElementById('sheet');
+const sheetBody = document.getElementById('sheetBody');
+const sheetKicker = document.getElementById('sheetKicker');
+const sheetTitle = document.getElementById('sheetTitle');
+const openSheetBtn = document.getElementById('openSheetBtn');
+const collapseBtn = document.getElementById('collapseBtn');
+
+function setModule(modId) {
+  const mod = modules[modId];
+  if (!mod) return;
+
+  document.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === modId));
+  sheetKicker.textContent = mod.kicker;
+  sheetTitle.textContent = mod.title;
+  sheetBody.innerHTML = mod.html;
+  mod.build();
+
+  // Lab packet buttons
+  if (modId === 'lab') {
+    const log = document.getElementById('pktLog');
+    const logMsg = (msg) => {
+      const d = document.createElement('div');
+      d.innerHTML = msg;
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+    };
+    document.getElementById('pktUserToApp').onclick = () => {
+      logMsg('<span class="t">→</span> Packet leaving Public Internet…');
+      scene3D.sendPacket({
+        path: ['inet', 'igw', 'alb', 'app1'],
+        color: 0x4f46e5,
+        speed: 1.3,
+        onStep: (id) => logMsg(`  reached <strong>${id}</strong>`),
+        onDone: () => logMsg('<span class="t">✓</span> Delivered to App VM')
+      });
+    };
+    document.getElementById('pktAppToInet').onclick = () => {
+      logMsg('<span class="t">→</span> Private App initiating outbound…');
+      scene3D.sendPacket({
+        path: ['app1', 'nat', 'igw', 'inet'],
+        color: 0xd97706,
+        speed: 1.3,
+        onStep: (id) => logMsg(`  reached <strong>${id}</strong>`),
+        onDone: () => logMsg('<span class="t">✓</span> Outbound via NAT complete')
+      });
+    };
+    document.getElementById('pktAppToDb').onclick = () => {
+      logMsg('<span class="t">→</span> App querying database…');
+      scene3D.sendPacket({
+        path: ['app1', 'db'],
+        color: 0x0d9488,
+        speed: 1.6,
+        onStep: (id) => logMsg(`  reached <strong>${id}</strong>`),
+        onDone: () => logMsg('<span class="t">✓</span> Query arrived at DB')
+      });
+    };
+  }
+
+  // Quiz
+  if (modId === 'quiz') {
+    const questions = [
+      {
+        q: 'Which resource allows private instances to reach the Internet while blocking inbound connections?',
+        options: ['Internet Gateway', 'NAT Gateway', 'VPC Peering', 'Transit Gateway'],
+        answer: 1
+      },
+      {
+        q: 'Security Groups are:',
+        options: ['Stateless and support deny rules', 'Stateful and allow-only', 'Attached only to subnets', 'Evaluated before NACLs always'],
+        answer: 1
+      },
+      {
+        q: 'A resource in a private subnet typically has:',
+        options: ['A public IP address', 'A route to an Internet Gateway', 'No public IP and uses NAT for outbound', 'Direct exposure to 0.0.0.0/0'],
+        answer: 2
+      }
+    ];
+    let qi = 0, score = 0;
+    const area = document.getElementById('quizArea');
+    function renderQ() {
+      if (qi >= questions.length) {
+        area.innerHTML = `<div class="block"><h3>Finished!</h3><p>You scored <strong>${score} / ${questions.length}</strong>.</p>
+          <button class="btn" id="restartQuiz">Try Again</button></div>`;
+        document.getElementById('restartQuiz').onclick = () => { qi = 0; score = 0; renderQ(); };
+        return;
+      }
+      const q = questions[qi];
+      area.innerHTML = `
+        <div class="block">
+          <h3>Question ${qi + 1} of ${questions.length}</h3>
+          <p style="margin:8px 0 12px;">${q.q}</p>
+          <div id="opts"></div>
+        </div>`;
+      const opts = document.getElementById('opts');
+      q.options.forEach((opt, i) => {
+        const b = document.createElement('button');
+        b.className = 'quiz-opt';
+        b.textContent = opt;
+        b.onclick = () => {
+          document.querySelectorAll('.quiz-opt').forEach(x => x.disabled = true);
+          if (i === q.answer) {
+            b.classList.add('correct');
+            score++;
+          } else {
+            b.classList.add('wrong');
+            opts.children[q.answer].classList.add('correct');
+          }
+          setTimeout(() => { qi++; renderQ(); }, 900);
+        };
+        opts.appendChild(b);
+      });
+    }
+    renderQ();
+  }
+}
+
+// Navigation
+document.querySelectorAll('.pill-btn').forEach(btn => {
+  btn.addEventListener('click', () => setModule(btn.dataset.mod));
+});
+
+// Sheet toggle
+collapseBtn.onclick = () => {
+  sheet.classList.add('collapsed');
+  openSheetBtn.style.display = 'block';
+};
+openSheetBtn.onclick = () => {
+  sheet.classList.remove('collapsed');
+  openSheetBtn.style.display = 'none';
+};
+openSheetBtn.style.display = 'none';
+
+// Reset camera
+document.getElementById('resetCamBtn').onclick = () => {
+  const active = document.querySelector('.pill-btn.active');
+  if (active) modules[active.dataset.mod].build();
+};
+
+// Start
+setModule('vpc');
+</script>
+</body>
+</html>

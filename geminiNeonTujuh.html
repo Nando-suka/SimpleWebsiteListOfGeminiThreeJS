@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Router Lab 3D – Complete Network Routing Techniques</title>
+<style>
+  :root {
+    --bg-deep: #040914;
+    --panel-bg: rgba(9, 20, 42, 0.84);
+    --panel-border: rgba(0, 240, 255, 0.22);
+    --cyan: #00f0ff;
+    --blue: #3b82f6;
+    --violet: #a855f7;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --rose: #f43f5e;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+    --mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: radial-gradient(circle at 20% 20%, #0a1938 0%, var(--bg-deep) 70%);
+    color: var(--text-main);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(4, 9, 20, 0.6); }
+  ::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.35); border-radius: 4px; }
+
+  header.topbar {
+    height: 56px;
+    background: rgba(5, 12, 28, 0.94);
+    border-bottom: 1px solid var(--panel-border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; z-index: 30; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 800; font-size: 13px; color: #040914;
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.4);
+  }
+  .brand h1 { font-size: 15px; font-weight: 700; }
+  .brand span { font-size: 11px; color: var(--cyan); display: block; font-family: var(--mono); }
+
+  .topbar-controls { display: flex; align-items: center; gap: 12px; }
+  .quality-select {
+    background: rgba(15, 30, 60, 0.9); color: var(--text-main);
+    border: 1px solid var(--panel-border); border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; font-family: var(--mono); cursor: pointer;
+  }
+  .menu-toggle {
+    display: none; background: transparent; border: 1px solid var(--panel-border);
+    color: var(--cyan); padding: 5px 9px; border-radius: 6px; cursor: pointer;
+  }
+
+  .app-shell { display: flex; flex: 1; overflow: hidden; position: relative; }
+
+  aside.sidebar {
+    width: 240px;
+    background: rgba(6, 14, 32, 0.92);
+    border-right: 1px solid var(--panel-border);
+    overflow-y: auto; padding: 12px 10px; flex-shrink: 0; z-index: 20;
+    transition: transform 0.25s ease;
+  }
+  .nav-group {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px;
+    color: var(--text-muted); padding: 10px 10px 5px; font-weight: 700;
+  }
+  .nav-btn {
+    width: 100%; text-align: left; background: transparent;
+    border: 1px solid transparent; color: var(--text-main);
+    padding: 8px 10px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 3px; transition: all 0.16s;
+  }
+  .nav-btn:hover { background: rgba(0, 240, 255, 0.08); border-color: rgba(0, 240, 255, 0.2); }
+  .nav-btn.active {
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.18), rgba(168, 85, 247, 0.14));
+    border-color: var(--cyan); color: #fff; font-weight: 600;
+  }
+
+  main.workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(390px, 1.12fr) minmax(320px, 0.88fr);
+    overflow: hidden;
+  }
+  section.content-pane {
+    overflow-y: auto; padding: 20px 22px 40px;
+    background: rgba(5, 11, 24, 0.65);
+    border-right: 1px solid var(--panel-border);
+  }
+  section.viewport-pane {
+    position: relative;
+    background: radial-gradient(circle at center, #091a3a 0%, #030712 100%);
+    overflow: hidden;
+  }
+  #three-container { width: 100%; height: 100%; position: relative; cursor: grab; }
+  #three-container:active { cursor: grabbing; }
+  #label-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+
+  .node-label {
+    position: absolute; transform: translate(-50%, -135%);
+    background: rgba(4, 12, 28, 0.88);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    padding: 3px 7px; border-radius: 5px;
+    font-family: var(--mono); font-size: 10px; color: #e2e8f0;
+    white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,0.65);
+  }
+  .node-label strong { color: var(--cyan); display: block; font-size: 10.5px; }
+
+  .hud-top {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 5; gap: 8px;
+  }
+  .hud-card {
+    pointer-events: auto;
+    background: rgba(5, 14, 32, 0.86);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    border-radius: 10px; padding: 8px 12px; font-size: 12px;
+  }
+  .hud-title { font-family: var(--mono); font-size: 11px; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.7px; }
+  .hud-bottom {
+    position: absolute; bottom: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 5; gap: 10px;
+  }
+  .hud-inspector {
+    pointer-events: auto; max-width: 320px;
+    background: rgba(5, 14, 32, 0.92); border: 1px solid var(--cyan);
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; display: none;
+  }
+  .hud-inspector.visible { display: block; }
+  .hud-hint {
+    background: rgba(5, 14, 32, 0.72); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px; padding: 5px 10px; font-size: 11px; color: var(--text-muted);
+  }
+
+  /* UI Components */
+  .mod-header { margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 12px; }
+  .badge {
+    display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 3px 8px; border-radius: 12px; text-transform: uppercase; margin-bottom: 6px;
+    background: rgba(0, 240, 255, 0.14); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.35);
+  }
+  .badge-purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.45); }
+  .badge-amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+  .badge-green { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+
+  h2.mod-title { font-size: 21px; font-weight: 700; color: #fff; }
+  .mod-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
+
+  .card {
+    background: var(--panel-bg); border: 1px solid var(--panel-border);
+    border-radius: 12px; padding: 15px 16px; margin-bottom: 14px;
+  }
+  .card h3 { font-size: 14.5px; color: var(--cyan); margin-bottom: 8px; }
+  .card p, .card li { font-size: 13px; line-height: 1.6; }
+  .card ul, .card ol { padding-left: 18px; margin-top: 6px; }
+  .card li { margin-bottom: 4px; }
+
+  .callout {
+    border-left: 3px solid var(--amber); background: rgba(245, 158, 11, 0.1);
+    padding: 10px 12px; border-radius: 0 8px 8px 0; font-size: 12.5px; margin: 10px 0; line-height: 1.55;
+  }
+  .callout.info { border-color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
+  .callout.good { border-color: var(--emerald); background: rgba(16, 185, 129, 0.1); }
+
+  .btn {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(59, 130, 246, 0.25));
+    border: 1px solid var(--cyan); color: #fff; padding: 7px 12px;
+    border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: all 0.16s;
+  }
+  .btn:hover { background: var(--cyan); color: #040914; }
+  .btn-secondary { background: rgba(30, 41, 59, 0.75); border-color: rgba(148, 163, 184, 0.35); color: var(--text-main); }
+  .btn-secondary:hover { background: rgba(51, 65, 85, 0.95); color: #fff; }
+  .btn-danger { background: rgba(244, 63, 94, 0.18); border-color: var(--rose); color: #fda4af; }
+  .btn-danger:hover { background: var(--rose); color: #fff; }
+  .btn.active-btn { background: var(--cyan); color: #040914; }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+
+  select.ctrl-input, input[type="text"] {
+    width: 100%; background: rgba(3, 8, 20, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.35); color: #fff;
+    font-family: var(--mono); font-size: 12.5px; padding: 8px 10px; border-radius: 8px;
+  }
+  code {
+    font-family: var(--mono); background: rgba(0, 240, 255, 0.1);
+    color: var(--cyan); padding: 1px 5px; border-radius: 4px; font-size: 12px;
+  }
+
+  .table-wrap { overflow-x: auto; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 7px 9px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  th { background: rgba(0, 240, 255, 0.1); color: var(--cyan); font-family: var(--mono); font-size: 11px; text-transform: uppercase; }
+
+  .terminal {
+    background: #02060f; border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 10px; padding: 11px; font-family: var(--mono);
+    font-size: 11.5px; line-height: 1.55; color: #a7f3d0;
+    overflow-x: auto; white-space: pre; margin-top: 8px;
+  }
+  .event-log {
+    background: rgba(2, 6, 16, 0.85); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px; padding: 10px; max-height: 170px; overflow-y: auto;
+    font-family: var(--mono); font-size: 11.5px; margin-top: 8px;
+  }
+  .log-entry { padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.07); }
+  .log-entry span.tag { color: var(--cyan); font-weight: 700; }
+
+  .quiz-opt {
+    width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px;
+    background: rgba(12, 25, 52, 0.8); border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 8px; color: var(--text-main); cursor: pointer; font-size: 13px;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: var(--cyan); }
+  .quiz-opt.correct { border-color: var(--emerald); background: rgba(16, 185, 129, 0.22); color: #fff; }
+  .quiz-opt.wrong { border-color: var(--rose); background: rgba(244, 63, 94, 0.22); color: #fff; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  @media (max-width: 1020px) {
+    main.workspace { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; }
+    section.viewport-pane { order: -1; border-bottom: 1px solid var(--panel-border); }
+    section.content-pane { border-right: none; }
+  }
+  @media (max-width: 760px) {
+    .menu-toggle { display: inline-block; }
+    aside.sidebar { position: absolute; top: 0; bottom: 0; left: 0; transform: translateX(-100%); }
+    aside.sidebar.open { transform: translateX(0); }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <button class="menu-toggle" id="menuToggle">☰</button>
+    <div class="brand-logo">RT</div>
+    <div>
+      <h1>Router Lab 3D</h1>
+      <span>Complete Network Routing Techniques</span>
+    </div>
+  </div>
+  <div class="topbar-controls">
+    <select class="quality-select" id="qualitySelect">
+      <option value="low">3D: Low</option>
+      <option value="medium" selected>3D: Med</option>
+      <option value="high">3D: High</option>
+    </select>
+  </div>
+</header>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="nav-group">Fundamentals</div>
+    <button class="nav-btn active" data-mod="fundamentals">1. LPM, AD & Metrics</button>
+    <button class="nav-btn" data-mod="static">2. Static & Floating Static</button>
+
+    <div class="nav-group">Interior Gateway (IGP)</div>
+    <button class="nav-btn" data-mod="rip">3. RIPv2 (Distance-Vector)</button>
+    <button class="nav-btn" data-mod="ospf">4. OSPF (Link-State / SPF)</button>
+    <button class="nav-btn" data-mod="eigrp">5. EIGRP (DUAL Hybrid)</button>
+
+    <div class="nav-group">Exterior & Advanced</div>
+    <button class="nav-btn" data-mod="bgp">6. BGP (Path-Vector / AS)</button>
+    <button class="nav-btn" data-mod="ecmp">7. ECMP & Redistribution</button>
+
+    <div class="nav-group">Interactive Lab & Exam</div>
+    <button class="nav-btn" data-mod="sandbox">8. Live Protocol Sandbox</button>
+    <button class="nav-btn" data-mod="quiz">9. Routing Mastery Quiz</button>
+  </aside>
+
+  <main class="workspace">
+    <section class="content-pane" id="contentPane"></section>
+
+    <section class="viewport-pane">
+      <div id="three-container"><div id="label-layer"></div></div>
+      <div class="hud-top">
+        <div class="hud-card">
+          <div class="hud-title" id="hudTitle">3D ROUTING TOPOLOGY</div>
+          <div id="hudSub" style="font-size:11.5px;color:var(--text-main);">Interactive WebGL Lab</div>
+        </div>
+        <div class="hud-card" style="display:flex;gap:6px;padding:6px;">
+          <button class="btn btn-secondary" id="resetCamBtn" style="padding:4px 8px;font-size:11px;">Reset Cam</button>
+          <button class="btn btn-secondary" id="toggleLabelsBtn" style="padding:4px 8px;font-size:11px;">Labels: ON</button>
+        </div>
+      </div>
+      <div class="hud-bottom">
+        <div class="hud-inspector" id="nodeInspector">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+            <strong id="inspName" style="color:var(--cyan);font-family:var(--mono);">Router</strong>
+            <button id="closeInspBtn" style="background:none;border:none;color:var(--text-muted);cursor:pointer;">✕</button>
+          </div>
+          <div id="inspBody" style="font-size:11.5px;line-height:1.5;"></div>
+        </div>
+        <div class="hud-hint">Drag to Rotate • Scroll to Zoom • Click 3D Devices</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================================
+   1. THREE.JS 3D ROUTING VISUALIZATION ENGINE
+   ============================================================================ */
+class Routing3DEngine {
+  constructor(container, labelLayer) {
+    this.container = container;
+    this.labelLayer = labelLayer;
+    this.quality = 'medium';
+    this.showLabels = true;
+    this.clock = new THREE.Clock();
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x040914, 0.017);
+
+    this.camera = new THREE.PerspectiveCamera(48, container.clientWidth / container.clientHeight, 0.1, 200);
+    this.camera.position.set(0, 10.5, 19);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    container.insertBefore(this.renderer.domElement, labelLayer);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.06;
+
+    this.scene.add(new THREE.AmbientLight(0x6488cc, 1.15));
+    const dir = new THREE.DirectionalLight(0x00f0ff, 1.4);
+    dir.position.set(12, 18, 12);
+    this.scene.add(dir);
+    const rim = new THREE.PointLight(0xa855f7, 2.2, 45);
+    rim.position.set(-12, 8, -10);
+    this.scene.add(rim);
+
+    const grid = new THREE.GridHelper(44, 44, 0x0c3b66, 0x071a33);
+    grid.position.y = -2.2;
+    this.scene.add(grid);
+
+    this.topoGroup = new THREE.Group();
+    this.scene.add(this.topoGroup);
+
+    this.nodes = new Map();
+    this.links = [];
+    this.packets = [];
+    this.ambientInstanced = null;
+    this.ambientMeta = [];
+    this.onNodeClick = null;
+
+    this.buildAmbient();
+    this.bindEvents();
+    this.animate();
+  }
+
+  buildAmbient() {
+    if (this.ambientInstanced) {
+      this.scene.remove(this.ambientInstanced);
+      this.ambientInstanced.geometry.dispose();
+      this.ambientInstanced.material.dispose();
+    }
+    const count = this.quality === 'low' ? 50 : this.quality === 'medium' ? 120 : 220;
+    const geo = new THREE.OctahedronGeometry(0.11, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.4 });
+    this.ambientInstanced = new THREE.InstancedMesh(geo, mat, count);
+    this.ambientMeta = [];
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      const r = 11 + Math.random() * 20;
+      const theta = Math.random() * Math.PI * 2;
+      const y = (Math.random() - 0.3) * 14;
+      this.ambientMeta.push({ r, theta, y, speed: 0.08 + Math.random() * 0.2, phase: Math.random() * 6.28 });
+      dummy.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
+      dummy.updateMatrix();
+      this.ambientInstanced.setMatrixAt(i, dummy.matrix);
+    }
+    this.scene.add(this.ambientInstanced);
+  }
+
+  setQuality(q) {
+    this.quality = q;
+    this.renderer.setPixelRatio(q === 'low' ? 1 : q === 'medium' ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
+    this.buildAmbient();
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => this.resize());
+    this.renderer.domElement.addEventListener('pointerdown', e => { this._dx = e.clientX; this._dy = e.clientY; });
+    this.renderer.domElement.addEventListener('pointerup', e => {
+      if (Math.hypot(e.clientX - this._dx, e.clientY - this._dy) > 6) return;
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const objs = [];
+      this.nodes.forEach(n => objs.push(n.group));
+      const hits = this.raycaster.intersectObjects(objs, true);
+      if (hits.length) {
+        let o = hits[0].object;
+        while (o && !o.userData.nodeId) o = o.parent;
+        if (o && o.userData.nodeId && this.onNodeClick) this.onNodeClick(this.nodes.get(o.userData.nodeId).data);
+      }
+    });
+  }
+
+  resize() {
+    const w = this.container.clientWidth, h = this.container.clientHeight;
+    if (!w || !h) return;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
+  clear() {
+    while (this.topoGroup.children.length) {
+      const c = this.topoGroup.children[0];
+      this.topoGroup.remove(c);
+      c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    }
+    this.nodes.clear();
+    this.links = [];
+    this.packets = [];
+    this.labelLayer.innerHTML = '';
+  }
+
+  resetCamera(pos = [0, 10.5, 19], target = [0, 0, 0]) {
+    this.camera.position.set(...pos);
+    this.controls.target.set(...target);
+    this.controls.update();
+  }
+
+  createMesh(type, color) {
+    const g = new THREE.Group();
+    const base = new THREE.MeshStandardMaterial({ color: 0x0f2244, metalness: 0.55, roughness: 0.35 });
+    const glow = new THREE.MeshBasicMaterial({ color });
+    if (type === 'router') {
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.55, 24), base));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.06, 10, 32), glow);
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.25;
+      g.add(ring, new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.62, 16), glow));
+    } else if (type === 'server') {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 1.1), base); t.position.y = 0.4; g.add(t);
+      for (let i = 0; i < 4; i++) {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.07, 0.06), glow);
+        s.position.set(0, -0.2 + i * 0.4, 0.56); g.add(s);
+      }
+    } else {
+      const scr = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 0.14), base); scr.position.y = 0.55;
+      const disp = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.75), glow); disp.position.set(0, 0.55, 0.08);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.25), base); st.position.y = -0.05;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, 0.6), base); b.position.y = -0.25;
+      g.add(scr, disp, st, b);
+    }
+    return g;
+  }
+
+  addNode({ id, label, sublabel = '', type = 'router', pos = [0,0,0], color = 0x00f0ff, info = {} }) {
+    const group = this.createMesh(type, color);
+    group.position.set(...pos);
+    group.userData.nodeId = id;
+    this.topoGroup.add(group);
+    const labelEl = document.createElement('div');
+    labelEl.className = 'node-label';
+    labelEl.innerHTML = `<strong>${label}</strong>${sublabel ? `<span>${sublabel}</span>` : ''}`;
+    this.labelLayer.appendChild(labelEl);
+    this.nodes.set(id, { group, labelEl, pos: new THREE.Vector3(...pos), data: { id, label, sublabel, type, ...info } });
+  }
+
+  addLink(fromId, toId, color = 0x1d4ed8) {
+    const a = this.nodes.get(fromId), b = this.nodes.get(toId);
+    if (!a || !b) return;
+    const geo = new THREE.BufferGeometry().setFromPoints([a.pos.clone(), b.pos.clone()]);
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.75 });
+    const line = new THREE.Line(geo, mat);
+    this.topoGroup.add(line);
+    this.links.push({ from: fromId, to: toId, line, mat, baseColor: color });
+  }
+
+  setLinkStatus(a, b, isUp, upColor = 0x7c3aed) {
+    this.links.forEach(l => {
+      if ((l.from === a && l.to === b) || (l.from === b && l.to === a)) {
+        l.baseColor = isUp ? upColor : 0xf43f5e;
+        l.mat.color.setHex(l.baseColor);
+        l.mat.opacity = isUp ? 0.8 : 0.25;
+      }
+    });
+  }
+
+  highlightLink(a, b, active = true) {
+    this.links.forEach(l => {
+      if ((l.from === a && l.to === b) || (l.from === b && l.to === a)) {
+        l.mat.color.setHex(active ? 0x00f0ff : l.baseColor);
+        l.mat.opacity = active ? 1.0 : 0.75;
+      }
+    });
+  }
+
+  resetHighlights() {
+    this.links.forEach(l => { l.mat.color.setHex(l.baseColor); l.mat.opacity = l.baseColor === 0xf43f5e ? 0.25 : 0.75; });
+  }
+
+  sendPacket({ pathIds, color = 0x00f0ff, speed = 1.0, onHop = null, onComplete = null }) {
+    if (!pathIds || pathIds.length < 2) return;
+    const mesh = new THREE.Group();
+    mesh.add(
+      new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), new THREE.MeshBasicMaterial({ color })),
+      new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 8, 20), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }))
+    );
+    const start = this.nodes.get(pathIds[0]);
+    if (!start) return;
+    mesh.position.copy(start.pos);
+    this.topoGroup.add(mesh);
+    this.packets.push({ mesh, pathIds, segIdx: 0, t: 0, speed, onHop, onComplete });
+    if (onHop) onHop(pathIds[0], 0);
+  }
+
+  animate() {
+    requestAnimationFrame(() => this.animate());
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.getElapsedTime();
+
+    if (this.ambientInstanced) {
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < this.ambientMeta.length; i++) {
+        const m = this.ambientMeta[i];
+        const ang = m.theta + elapsed * m.speed * 0.1;
+        dummy.position.set(Math.cos(ang) * m.r, m.y + Math.sin(elapsed * 0.6 + m.phase) * 0.3, Math.sin(ang) * m.r);
+        dummy.rotation.set(elapsed * 0.3, elapsed * 0.5, 0);
+        dummy.updateMatrix();
+        this.ambientInstanced.setMatrixAt(i, dummy.matrix);
+      }
+      this.ambientInstanced.instanceMatrix.needsUpdate = true;
+    }
+
+    for (let i = this.packets.length - 1; i >= 0; i--) {
+      const p = this.packets[i];
+      const a = this.nodes.get(p.pathIds[p.segIdx]), b = this.nodes.get(p.pathIds[p.segIdx + 1]);
+      if (!a || !b) { this.topoGroup.remove(p.mesh); this.packets.splice(i, 1); continue; }
+      p.t += dt * p.speed;
+      p.mesh.rotation.y += dt * 4;
+      if (p.t >= 1) {
+        p.segIdx++; p.t = 0;
+        if (p.onHop) p.onHop(p.pathIds[p.segIdx], p.segIdx);
+        if (p.segIdx >= p.pathIds.length - 1) {
+          this.topoGroup.remove(p.mesh); this.packets.splice(i, 1);
+          if (p.onComplete) p.onComplete();
+        }
+      } else {
+        p.mesh.position.lerpVectors(a.pos, b.pos, p.t);
+        p.mesh.position.y += Math.sin(p.t * Math.PI) * 0.65;
+      }
+    }
+
+    const w = this.container.clientWidth, h = this.container.clientHeight;
+    const v = new THREE.Vector3();
+    this.nodes.forEach(n => {
+      if (!this.showLabels) { n.labelEl.style.display = 'none'; return; }
+      v.copy(n.pos); v.y += 1.05; v.project(this.camera);
+      if (v.z > 1) n.labelEl.style.display = 'none';
+      else {
+        n.labelEl.style.display = 'block';
+        n.labelEl.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        n.labelEl.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      }
+    });
+
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+/* ============================================================================
+   2. SHARED 3D TOPOLOGY BUILDERS
+   ============================================================================ */
+const engine = new Routing3DEngine(
+  document.getElementById('three-container'),
+  document.getElementById('label-layer')
+);
+
+function setHud(title, sub) {
+  document.getElementById('hudTitle').textContent = title;
+  document.getElementById('hudSub').textContent = sub;
+}
+
+engine.onNodeClick = (d) => {
+  document.getElementById('inspName').textContent = d.label;
+  document.getElementById('inspBody').innerHTML = `
+    ${d.ip ? `<div><strong>IP:</strong> <code>${d.ip}</code></div>` : ''}
+    ${d.role ? `<div><strong>Role:</strong> ${d.role}</div>` : ''}
+    ${d.details ? `<div style="margin-top:4px;color:var(--text-muted);">${d.details}</div>` : ''}
+  `;
+  document.getElementById('nodeInspector').classList.add('visible');
+};
+document.getElementById('closeInspBtn').onclick = () => document.getElementById('nodeInspector').classList.remove('visible');
+
+function buildEnterpriseTopology() {
+  engine.clear();
+  engine.resetCamera([0, 10.5, 19.5], [0, 0, 0]);
+  engine.addNode({ id: 'pc1', label: 'PC-1', sublabel: '10.1.0.10/24', type: 'pc', pos: [-8.5, 0, 1.5], color: 0x00f0ff,
+    info: { ip: '10.1.0.10/24', role: 'Source Workstation (LAN A)' } });
+  engine.addNode({ id: 'r1', label: 'R1 (Edge)', sublabel: '10.1.0.1', type: 'router', pos: [-4.2, 0, 0], color: 0x3b82f6,
+    info: { ip: '10.1.0.1', role: 'Ingress Edge Router', details: 'G0/0: LAN A | G0/1: 10 Gbps → R2 | G0/2: 100 Mbps → R4' } });
+  engine.addNode({ id: 'r2', label: 'R2 (Fast Core)', sublabel: '10 Gbps | Cost 10', type: 'router', pos: [-1.2, 0, -3.6], color: 0xa855f7,
+    info: { ip: '172.16.12.2/30', role: 'High-Speed Core Hop 1 (10 Gbps Fiber)' } });
+  engine.addNode({ id: 'r3', label: 'R3 (Fast Core)', sublabel: '10 Gbps | Cost 10', type: 'router', pos: [1.8, 0, -3.6], color: 0xa855f7,
+    info: { ip: '172.16.23.2/30', role: 'High-Speed Core Hop 2 (10 Gbps Fiber)' } });
+  engine.addNode({ id: 'r4', label: 'R4 (Slow Backup)', sublabel: '100 Mbps | 1 Hop', type: 'router', pos: [0.3, 0, 3.6], color: 0xf59e0b,
+    info: { ip: '172.16.14.2/30', role: 'Low-Bandwidth Direct Backup (100 Mbps)' } });
+  engine.addNode({ id: 'r5', label: 'R5 (Edge)', sublabel: '10.2.0.1', type: 'router', pos: [4.5, 0, 0], color: 0x3b82f6,
+    info: { ip: '10.2.0.1', role: 'Egress Edge Router (LAN B)' } });
+  engine.addNode({ id: 'srv', label: 'App Server', sublabel: '10.2.0.50/24', type: 'server', pos: [8.6, 0, 1.5], color: 0x10b981,
+    info: { ip: '10.2.0.50/24', role: 'Destination Application Server' } });
+
+  engine.addLink('pc1', 'r1', 0x1d4ed8);
+  engine.addLink('r1', 'r2', 0x7c3aed);
+  engine.addLink('r2', 'r3', 0x7c3aed);
+  engine.addLink('r3', 'r5', 0x7c3aed);
+  engine.addLink('r1', 'r4', 0xb45309);
+  engine.addLink('r4', 'r5', 0xb45309);
+  engine.addLink('r5', 'srv', 0x1d4ed8);
+}
+
+function buildBGPTopology() {
+  engine.clear();
+  engine.resetCamera([0, 11, 20], [0, 0, 0]);
+  engine.addNode({ id: 'as1', label: 'AS 65001 (Enterprise)', sublabel: '203.0.113.0/24', type: 'router', pos: [-7.2, 0, 0], color: 0x00f0ff,
+    info: { ip: 'BGP Router-ID 1.1.1.1', role: 'Originating Enterprise AS' } });
+  engine.addNode({ id: 'as2', label: 'AS 65002 (ISP-A)', sublabel: 'Direct Transit', type: 'router', pos: [0, 0, -3.8], color: 0x10b981,
+    info: { ip: 'BGP Router-ID 2.2.2.2', role: 'Tier-1 ISP (Shorter AS-Path)' } });
+  engine.addNode({ id: 'as3', label: 'AS 65003 (ISP-B)', sublabel: 'Transit Hop 1', type: 'router', pos: [-2.2, 0, 3.8], color: 0xf59e0b,
+    info: { ip: 'BGP Router-ID 3.3.3.3', role: 'Regional ISP' } });
+  engine.addNode({ id: 'as4', label: 'AS 65004 (ISP-C)', sublabel: 'Transit Hop 2', type: 'router', pos: [2.6, 0, 3.8], color: 0xf59e0b,
+    info: { ip: 'BGP Router-ID 4.4.4.4', role: 'Upstream Transit ISP' } });
+  engine.addNode({ id: 'as5', label: 'AS 65005 (Cloud)', sublabel: '198.51.100.0/24', type: 'server', pos: [7.2, 0, 0], color: 0xa855f7,
+    info: { ip: '198.51.100.10', role: 'Destination Cloud Autonomous System' } });
+
+  engine.addLink('as1', 'as2', 0x10b981);
+  engine.addLink('as2', 'as5', 0x10b981);
+  engine.addLink('as1', 'as3', 0xb45309);
+  engine.addLink('as3', 'as4', 0xb45309);
+  engine.addLink('as4', 'as5', 0xb45309);
+}
+
+/* ============================================================================
+   3. MODULES
+   ============================================================================ */
+const contentPane = document.getElementById('contentPane');
+
+const Modules = {
+  fundamentals() {
+    buildEnterpriseTopology();
+    setHud('MODULE 1: ROUTER DECISION HIERARCHY', '1. Longest Prefix Match → 2. Administrative Distance → 3. Metric');
+    contentPane.innerHTML = `
+      <div class="mod-header">
+        <span class="badge">Module 1 • Core Router Architecture</span>
+        <h2 class="mod-title">How Every Router Chooses a Path</h2>
+        <p class="mod-sub">Whether running IPv4 or IPv6, every router follows a strict 3-step hierarchy to populate its routing table (RIB) and forward packets.</p>
+      </div>
+
+      <div class="card">
+        <h3>The 3-Step Routing Decision Hierarchy</h3>
+        <ol>
+          <li><strong>Longest Prefix Match (LPM) — Always Wins First:</strong> A more specific route (e.g., <code>10.2.0.0/24</code>) ALWAYS beats a less specific route (e.g., <code>10.2.0.0/16</code> or <code>0.0.0.0/0</code>), regardless of protocol or metric.</li>
+          <li><strong>Administrative Distance (AD) — Tie-Breaker Between Protocols:</strong> If two <em>different</em> routing protocols advertise the exact same prefix, the router installs the route with the <strong>lowest AD</strong> (most trustworthy source).</li>
+          <li><strong>Metric — Tie-Breaker Within One Protocol:</strong> If the <em>same</em> protocol learns multiple paths to the same prefix, it picks the path with the <strong>lowest metric</strong> (hop count, OSPF cost, EIGRP composite, etc.).</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h3>Default Administrative Distance (AD) Reference</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Route Source</th><th>Default AD</th><th>Category</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Directly Connected</strong></td><td><code>0</code></td><td>Local Interface</td></tr>
+              <tr><td><strong>Static Route</strong></td><td><code>1</code></td><td>Manual (Floating = higher AD)</td></tr>
+              <tr><td><strong>eBGP (External)</strong></td><td><code>20</code></td><td>Exterior Path-Vector</td></tr>
+              <tr><td><strong>Internal EIGRP</strong></td><td><code>90</code></td><td>Advanced Distance-Vector</td></tr>
+              <tr><td><strong>OSPF</strong></td><td><code>110</code></td><td>Link-State (Dijkstra SPF)</td></tr>
+              <tr><td><strong>IS-IS</strong></td><td><code>115</code></td><td>Link-State (ISP Core)</td></tr>
+              <tr><td><strong>RIPv2 / RIPng</strong></td><td><code>120</code></td><td>Distance-Vector (Hop Count)</td></tr>
+              <tr><td><strong>iBGP (Internal)</strong></td><td><code>200</code></td><td>Interior Path-Vector</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Interactive LPM Tester</h3>
+        <p>Suppose R1 has routes for <code>0.0.0.0/0</code> (Static, AD 1), <code>10.2.0.0/16</code> (EIGRP, AD 90), and <code>10.2.0.0/24</code> (RIP, AD 120). Which route forwards a packet to <code>10.2.0.50</code>?</p>
+        <div class="btn-group">
+          <button class="btn" id="lpmTestBtn">▶ Simulate LPM Lookup</button>
+        </div>
+        <div id="lpmOut" class="callout info">Click above to see why RIP (AD 120) beats Static (AD 1) here!</div>
+      </div>
+    `;
+    document.getElementById('lpmTestBtn').onclick = () => {
+      engine.resetHighlights();
+      engine.sendPacket({ pathIds: ['pc1','r1','r4','r5','srv'], color: 0x00f0ff, speed: 1.0 });
+      document.getElementById('lpmOut').innerHTML =
+        '<strong>Winner: <code>10.2.0.0/24</code> (RIP, AD 120)!</strong> Even though Static has AD 1 and EIGRP has AD 90, <strong>Longest Prefix Match (/24 &gt; /16 &gt; /0)</strong> is evaluated BEFORE Administrative Distance.';
+    };
+  },
+
+  static() {
+    buildEnterpriseTopology();
+    setHud('MODULE 2: STATIC & FLOATING STATIC ROUTING', 'Manual routes (AD 1) + Backup Floating Static Route (AD 5)');
+    let primaryUp = true;
+    let floatingEnabled = false;
+
+    contentPane.innerHTML = `
+      <div class="mod-header">
+        <span class="badge badge-green">Module 2 • Manual Routing</span>
+        <h2 class="mod-title">Static, Default & Floating Static Routes</h2>
+        <p class="mod-sub">Zero CPU/bandwidth overhead, predictable paths, and backup failover via Administrative Distance.</p>
+      </div>
+
+      <div class="card">
+        <h3>Interactive Floating Static Failover Lab</h3>
+        <div class="btn-group">
+          <button class="btn" id="stSendBtn">▶ Send Packet (PC-1 → Server)</button>
+          <button class="btn btn-secondary" id="stFloatBtn">Enable Floating Static (AD 5): OFF</button>
+          <button class="btn btn-danger" id="stCutBtn">⚡ Cut Primary Link (R1 ↔ R2)</button>
+        </div>
+        <div class="event-log" id="stLog">
+          <div class="log-entry"><span class="tag">[READY]</span> Primary static route points to R2 (AD 1). Try cutting R1 ↔ R2 with Floating Static OFF vs ON.</div>
+        </div>
+        <div class="terminal" id="stCli">R1(config)# ip route 10.2.0.0 255.255.255.0 172.16.12.2
+! (Default Administrative Distance = 1)</div>
+      </div>
+
+      <div class="card">
+        <h3>When to Use Static Routing</h3>
+        <ul>
+          <li><strong>Stub Networks:</strong> Single-exit branch offices where dynamic protocol overhead is unnecessary.</li>
+          <li><strong>Default Route (Gateway of Last Resort):</strong> <code>0.0.0.0/0</code> (IPv4) or <code>::/0</code> (IPv6) to forward unknown Internet destinations.</li>
+          <li><strong>Floating Static Route:</strong> A backup static route configured with a higher AD (e.g., <code>AD 5</code> or <code>AD 130</code>) so it stays hidden until the primary route disappears from the RIB.</li>
+        </ul>
+      </div>
+    `;
+
+    const logEl = document.getElementById('stLog');
+    const cliEl = document.getElementById('stCli');
+    const log = (t, m) => { logEl.innerHTML = `<div class="log-entry"><span class="tag">[${t}]</span> ${m}</div>` + logEl.innerHTML; };
+
+    document.getElementById('stFloatBtn').onclick = (e) => {
+      floatingEnabled = !floatingEnabled;
+      e.target.textContent = `Enable Floating Static (AD 5): ${floatingEnabled ? 'ON' : 'OFF'}`;
+      e.target.className = `btn ${floatingEnabled ? 'active-btn' : 'btn-secondary'}`;
+      cliEl.textContent = floatingEnabled
+        ? `R1(config)# ip route 10.2.0.0 255.255.255.0 172.16.12.2 1\nR1(config)# ip route 10.2.0.0 255.255.255.0 172.16.14.2 5`
+        : `R1(config)# ip route 10.2.0.0 255.255.255.0 172.16.12.2`;
+      log('CONFIG', floatingEnabled ? 'Floating Static Route (via R4, AD 5) added as backup.' : 'Floating Static Route removed.');
+    };
+
+    document.getElementById('stCutBtn').onclick = (e) => {
+      primaryUp = !primaryUp;
+      engine.setLinkStatus('r1', 'r2', primaryUp, 0x7c3aed);
+      e.target.textContent = primaryUp ? '⚡ Cut Primary Link (R1 ↔ R2)' : '🔧 Restore Primary Link (R1 ↔ R2)';
+      log(primaryUp ? 'LINK UP' : 'LINK DOWN', primaryUp
+        ? 'R1 ↔ R2 restored. Primary static route (AD 1) active.'
+        : (floatingEnabled ? 'R1 ↔ R2 failed! Floating Static (AD 5 via R4) automatically promoted into RIB.' : 'R1 ↔ R2 failed! No backup route configured — packets will drop.'));
+    };
+
+    document.getElementById('stSendBtn').onclick = () => {
+      engine.resetHighlights();
+      if (primaryUp) {
+        log('FORWARD', 'Using Primary Static Route (AD 1) via R2 → R3 → R5.');
+        engine.sendPacket({ pathIds: ['pc1','r1','r2','r3','r5','srv'], color: 0x00f0ff, speed: 0.95 });
+      } else if (floatingEnabled) {
+        log('FAILOVER', 'Using Floating Static Route (AD 5) via R4 → R5.');
+        engine.sendPacket({ pathIds: ['pc1','r1','r4','r5','srv'], color: 0xf59e0b, speed: 0.95 });
+      } else {
+        log('DROPPED', 'R1 has no valid route to 10.2.0.0/24! ICMP Destination Unreachable returned.');
+        engine.sendPacket({ pathIds: ['pc1','r1'], color: 0xf43f5e, speed: 1.0 });
+      }
+    };
+  },
+
+  rip() {
+    buildEnterpriseTopology();
+    setHud('MODULE 3: RIPv2 (DISTANCE-VECTOR)', 'Metric: Hop Count ONLY (ignores link bandwidth!)');
+    contentPane.innerHTML = `
+      <div class="mod-header">
+        <span class="badge badge-amber">Module 3 • Distance-Vector IGP</span>
+        <h2 class="mod-title">RIPv2 (Routing Information Protocol)</h2>
+        <p class="mod-sub">Simple Bellman-Ford distance-vector routing using Hop Count (max 15 hops; 16 = unreachable).</p>
+      </div>
+
+      <div class="card">
+        <h3>The Classic RIPv2 Bandwidth Trap</h3>
+        <p>Look at the 3D topology: the top path (<code>R1 → R2 → R3 → R5</code>) is a <strong>10 Gbps Fiber</strong> backbone (3 hops), while the bottom path (<code>R1 → R4 → R5</code>) is a congested <strong>100 Mbps</strong> link (2 hops). Click below to see which path RIP chooses!</p>
+        <div class="btn-group">
+          <button class="btn" id="ripSimBtn">▶ Route Packet with RIPv2</button>
+        </div>
+        <div id="ripOut" class="callout">Click above to observe RIPv2's hop-count limitation.</div>
+        <div class="terminal">R1(config)# router rip
+R1(config-router)# version 2
+R1(config-router)# no auto-summary
+R1(config-router)# network 10.0.0.0
+R1(config-router)# network 172.16.0.0</div>
+      </div>
+
+      <div class="card">
+        <h3>Key RIPv2 Characteristics</h3>
+        <ul>
+          <li><strong>AD:</strong> <code>120</code> | <strong>Updates:</strong> Periodic every 30s to multicast <code>224.0.0.9</code> (RIPng for IPv6 uses <code>FF02::9</code>).</li>
+          <li><strong>Loop Prevention:</strong> Split Horizon, Route Poisoning (hop 16), and Hold-Down Timers.</li>
+          <li><strong>Limitation:</strong> Slow convergence and blind to bandwidth—replaced by OSPF/EIGRP in modern enterprises.</li>
+        </ul>
+      </div>
+    `;
+    document.getElementById('ripSimBtn').onclick = () => {
+      engine.resetHighlights();
+      engine.highlightLink('r1','r4',true); engine.highlightLink('r4','r5',true);
+      engine.sendPacket({ pathIds: ['pc1','r1','r4','r5','srv'], color: 0xf59e0b, speed: 0.75 });
+      document.getElementById('ripOut').innerHTML =
+        '<strong>RIPv2 chose the SLOW 100 Mbps path (R4)!</strong> Because RIP only counts hops (2 hops via R4 &lt; 3 hops via R2–R3), it completely ignores the 100× faster 10 Gbps fiber path.';
+    };
+  },
+
+  ospf() {
+    buildEnterpriseTopology();
+    setHud('MODULE 4: OSPF (LINK-STATE / DIJKSTRA SPF)', 'Metric: Cost = Ref Bandwidth / Link Bandwidth');
+    let primaryUp = true;
+
+    contentPane.innerHTML = `
+      <div class="mod-header">
+        <span class="badge badge-purple">Module 4 • Link-State IGP</span>
+        <h2 class="mod-title">OSPF (Open Shortest Path First)</h2>
+        <p class="mod-sub">The industry-standard enterprise IGP. Builds a complete topology map (LSDB) and runs Dijkstra's SPF algorithm.</p>
+      </div>
+
+      <div class="card">
+        <h3>Interactive OSPF Cost & SPF Failover Lab</h3>
+        <p>Unlike RIP, OSPF calculates <strong>Cost</strong> from bandwidth: Top 10 Gbps path = Cost <code>30</code> (10+10+10), Bottom 100 Mbps path = Cost <code>200</code> (100+100).</p>
+        <div class="btn-group">
+          <button class="btn" id="ospfSendBtn">▶ Send Packet (SPF Best Path)</button>
+          <button class="btn btn-secondary" id="ospfLsaBtn">Flood LSAs (224.0.0.5)</button>
+          <button class="btn btn-danger" id="ospfCutBtn">⚡ Cut R1 ↔ R2 Link</button>
+        </div>
+        <div class="event-log" id="ospfLog">
+          <div class="log-entry"><span class="tag">[OSPF AREA 0]</span> LSDB synchronized. Best SPF path: R1 → R2 → R3 → R5 (Total Cost: 30).</div>
+        </div>
+        <div class="terminal">R1(config)# router ospf 1
+R1(config-router)# router-id 1.1.1.1
+R1(config-router)# auto-cost reference-bandwidth 100000
+R1(config-router)# network 10.1.0.0 0.0.0.255 area 0
+R1(config-router)# network 172.16.0.0 0.0.255.255 area 0</div>
+      </div>
+
+      <div class="card">
+        <h3>Core OSPF Concepts</h3>
+        <ul>
+          <li><strong>AD:</strong> <code>110</code> | <strong>Multicast:</strong> <code>224.0.0.5</code> (AllSPFRouters) &amp; <code>224.0.0.6</code> (DR/BDR).</li>
+          <li><strong>Hierarchy:</strong> Uses <strong>Area 0 (Backbone)</strong> to contain LSA flooding and scale to thousands of routers.</li>
+          <li><strong>OSPFv2 vs OSPFv3:</strong> OSPFv2 routes IPv4; OSPFv3 (RFC 5340) routes IPv6 (and IPv4 via address families).</li>
+        </ul>
+      </div>
+    `;
+    const logEl = document.getElementById('ospfLog');
+    const log = (t, m) => { logEl.innerHTML = `<div class="log-entry"><span class="tag">[${t}]</span> ${m}</div>` + logEl.innerHTML; };
+
+    document.getElementById('ospfLsaBtn').onclick = () => {
+      log('LSA FLOOD', 'Flooding Type-1 Router LSAs across Area 0 to synchronize Link-State Databases.');
+      if (primaryUp) engine.sendPacket({ pathIds: ['r1','r2','r3','r5'], color: 0xa855f7, speed: 1.3 });
+      engine.sendPacket({ pathIds: ['r1','r4','r5'], color: 0xa855f7, speed: 1.2 });
+    };
+
+    document.getElementById('ospfCutBtn').onclick = (e) => {
+      primaryUp = !primaryUp;
+      engine.setLinkStatus('r1', 'r2', primaryUp, 0x7c3aed);
+      e.target.textContent = primaryUp ? '⚡ Cut R1 ↔ R2 Link' : '🔧 Restore R1 ↔ R2 Link';
+      log('SPF RECALC', primaryUp
+        ? 'R1 ↔ R2 restored! New LSA flooded → SPF reconverges to 10 Gbps path (Cost 30).'
+        : 'R1 ↔ R2 down! OSPF immediately floods updated LSA → Dijkstra SPF reroutes via R4 (Cost 200).');
+    };
+
+    document.getElementById('ospfSendBtn').onclick = () => {
+      engine.resetHighlights();
+      const path = primaryUp ? ['pc1','r1','r2','r3','r5','srv'] : ['pc1','r1','r4','r5','srv'];
+      log('FORWARD', primaryUp ? 'Following 10 Gbps SPF path (Cost 30).' : 'Following backup SPF path via R4 (Cost 200).');
+      engine.sendPacket({ pathIds: path, color: primaryUp ? 0x00f0ff : 0xf59e0b, speed: 1.0 });
+    };
+  },
+
+  eigrp() {
+    buildEnterpriseTopology();
+    setHud('MODULE 5: EIGRP (DUAL ALGORITHM)', 'Successor (Primary) + Feasible Successor (Instant Backup)');
+    let primaryUp = true;
+
+    contentPane.innerHTML = `
+      <div class="mod-header">
+        <span class="badge">Module 5 • Advanced Distance-Vector</span>
+        <h2 class="mod-title">EIGRP (Enhanced Interior Gateway Routing Protocol)</h2>
+        <p class="mod-sub">Uses the Diffusing Update Algorithm (DUAL) with a composite metric (Bandwidth + Delay) for sub-second failover.</p>
+      </div>
+
+      <div class="card">
+        <h3>Successor vs. Feasible Successor Demo</h3>
+        <p>EIGRP pre-calculates a loop-free backup path called the <strong>Feasible Successor (R4)</strong> in its Topology Table. When the <strong>Successor (R2)</strong> fails, DUAL switches instantly without waiting to query neighbors.</p>
+        <div class="btn-group">
+          <button class="btn" id="eigrpSendBtn">▶ Send Packet via DUAL</button>
+          <button class="btn btn-danger" id="eigrpCutBtn">⚡ Fail Successor (R1 ↔ R2)</button>
+        </div>
+        <div class="event-log" id="eigrpLog">
+          <div class="log-entry"><span class="tag">[DUAL]</span> Successor: R2 (FD: 3072) | Feasible Successor: R4 (RD: 2560 &lt; FD 3072 — Ready!).</div>
+        </div>
+        <div class="terminal">R1(config)# router eigrp 100
+R1(config-router)# network 10.1.0.0 0.0.0.255
+R1(config-router)# network 172.16.0.0
+R1(config-router)# no auto-summary</div>
+      </div>
+
+      <div class="card">
+        <h3>Key EIGRP Facts</h3>
+        <ul>
+          <li><strong>AD:</strong> <code>90</code> (Internal) / <code>170</code> (External) | <strong>Multicast:</strong> <code>224.0.0.10</code>.</li>
+          <li><strong>Feasibility Condition:</strong> A backup neighbor is a loop-free Feasible Successor if its Reported Distance (RD) is strictly less than the current Feasible Distance (FD).</li>
+          <li><strong>Unequal-Cost Load Balancing:</strong> Unique among IGPs via the <code>variance</code> command.</li>
+        </ul>
+      </div>
+    `;
+    const logEl = document.getElementById('eigrpLog');
+    const log = (t, m) => { logEl.innerHTML = `<div class="log-entry"><span class="tag">[${t}]</span> ${m}</div>` + logEl.innerHTML; };
+
+    document.getElementById('eigrpCutBtn').onclick = (e) => {
+      primaryUp = !primaryUp;
+      engine.setLinkStatus('r1', 'r2', primaryUp, 0x7c3aed);
+      e.target.textContent = primaryUp ? '⚡ Fail Successor (R1 ↔ R2)' : '🔧 Restore Successor (R1 ↔ R2)';
+      log('DUAL', primaryUp
+        ? 'Successor R2 restored to Routing Table.'
+        : 'INSTANT FAILOVER (<50ms): Feasible Successor R4 promoted from Topology Table with zero neighbor queries!');
+    };
+    document.getElementById('eigrpSendBtn').onclick = () => {
+      engine.resetHighlights();
+      const path = primaryUp ? ['pc1','r1','r2','r3','r5','srv'] : ['pc1','r1','r4','r5','srv'];
+      engine.sendPacket({ pathIds: path, color: primaryUp ? 0x00f0ff : 0x10b981, speed: 1.05 });
+    };
+  },
+
+  bgp() {
+    buildBGPTopology();
+    setHud('MODULE 6: BGP (PATH-VECTOR / INTERNET ROUTING)', 'Routing between Autonomous Systems using AS-Path & Policy');
+    let prepend = false;
+
+    contentPane.innerHTML = `
+      <div class="mod-header">
+        <span class="badge badge-green">Module 6 • Exterior Gateway Protocol (EGP)</span>
+        <h2 class="mod-title">BGP (Border Gateway Protocol)</h2>
+        <p class="mod-sub">The routing protocol of the global Internet. Selects paths based on Policy Attributes (Local Pref, AS-Path, MED) rather than raw speed.</p>
+      </div>
+
+      <div class="card">
+        <h3>Interactive AS-Path & Traffic Engineering Simulator</h3>
+        <p>AS 65001 can reach Cloud AS 65005 via <strong>ISP-A</strong> (AS-Path: <code>65002 65005</code>, length 2) or via <strong>ISP-B → ISP-C</strong> (AS-Path: <code>65003 65004 65005</code>, length 3).</p>
+        <div class="btn-group">
+          <button class="btn" id="bgpSendBtn">▶ Send Internet Traffic</button>
+          <button class="btn btn-secondary" id="bgpPrependBtn">Toggle AS-Path Prepend on ISP-A: OFF</button>
+        </div>
+        <div id="bgpOut" class="callout info">Currently preferring ISP-A (AS 65002) due to shorter AS-Path length (2 vs 3).</div>
+        <div class="terminal" id="bgpCli">router bgp 65001
+ neighbor 192.0.2.2 remote-as 65002
+ neighbor 192.0.2.6 remote-as 65003
+ network 203.0.113.0 mask 255.255.255.0</div>
+      </div>
+
+      <div class="card">
+        <h3>BGP Essentials</h3>
+        <ul>
+          <li><strong>AD:</strong> <code>20</code> (eBGP between different ASes) / <code>200</code> (iBGP inside the same AS).</li>
+          <li><strong>Transport:</strong> Runs over <strong>TCP Port 179</strong> for reliable session state.</li>
+          <li><strong>Best Path Order (Simplified):</strong> Weight (Cisco) → Local Preference → Shortest AS-Path → Origin → MED.</li>
+        </ul>
+      </div>
+    `;
+
+    document.getElementById('bgpPrependBtn').onclick = (e) => {
+      prepend = !prepend;
+      e.target.textContent = `Toggle AS-Path Prepend on ISP-A: ${prepend ? 'ON' : 'OFF'}`;
+      e.target.className = `btn ${prepend ? 'active-btn' : 'btn-secondary'}`;
+      document.getElementById('bgpOut').innerHTML = prepend
+        ? '<strong>AS-Path Prepending Active:</strong> ISP-A path is now artificially lengthened to <code>65002 65002 65002 65005</code> (length 4). BGP now prefers <strong>ISP-B → ISP-C</strong> (length 3)!'
+        : 'Preferring <strong>ISP-A (AS 65002)</strong> due to shorter AS-Path length (2 vs 3).';
+    };
+
+    document.getElementById('bgpSendBtn').onclick = () => {
+      engine.resetHighlights();
+      const path = prepend ? ['as1','as3','as4','as5'] : ['as1','as2','as5'];
+      engine.sendPacket({ pathIds: path, color: prepend ? 0xf59e0b : 0x10b981, speed: 0.95 });
+    };
+  },
+
+  ecmp() {
+    buildEnterpriseTopology();
+    setHud('MODULE 7: ECMP LOAD BALANCING & REDISTRIBUTION', 'Simultaneous forwarding across equal-cost paths');
+    contentPane.innerHTML = `
+      <div class="mod-header">
+        <span class="badge badge-purple">Module 7 • Scaling & Multi-Protocol</span>
+        <h2 class="mod-title">ECMP Load Balancing & Route Redistribution</h2>
+        <p class="mod-sub">How routers utilize parallel links simultaneously and exchange routes between different protocols.</p>
+      </div>
+
+      <div class="card">
+        <h3>Interactive ECMP (Equal-Cost Multi-Path) Demo</h3>
+        <p>When two paths have the <strong>exact same metric</strong> (e.g., both OSPF Cost 20), the router installs <em>both</em> next-hops in the RIB and hashes flows across both links simultaneously.</p>
+        <div class="btn-group">
+          <button class="btn" id="ecmpBtn">▶ Launch Dual-Path ECMP Flows</button>
+        </div>
+        <div class="callout good">Per-flow hashing (using Source/Dest IP + L4 Ports) ensures packets of the same TCP session stay in order while balancing total traffic across links.</div>
+      </div>
+
+      <div class="card">
+        <h3>Route Redistribution</h3>
+        <p>When merging companies or connecting an enterprise OSPF core to a branch running EIGRP or BGP, an <strong>ASBR (Autonomous System Boundary Router)</strong> redistributes routes between protocols:</p>
+        <div class="terminal">router ospf 1
+ redistribute eigrp 100 subnets metric 50
+! Always assign a seed metric & use route-maps to prevent routing loops!</div>
+      </div>
+    `;
+    document.getElementById('ecmpBtn').onclick = () => {
+      engine.resetHighlights();
+      engine.sendPacket({ pathIds: ['pc1','r1','r2','r3','r5','srv'], color: 0x00f0ff, speed: 0.95 });
+      engine.sendPacket({ pathIds: ['pc1','r1','r4','r5','srv'], color: 0xa855f7, speed: 0.95 });
+    };
+  },
+
+  sandbox() {
+    buildEnterpriseTopology();
+    setHud('MODULE 8: UNIFIED ROUTING SANDBOX', 'Compare Static, RIP, OSPF, EIGRP & ECMP live on one topology');
+    let proto = 'ospf';
+    let topUp = true;
+
+    contentPane.innerHTML = `
+      <div class="mod-header">
+        <span class="badge">Module 8 • Live Multi-Protocol Lab</span>
+        <h2 class="mod-title">Interactive Routing Protocol Sandbox</h2>
+        <p class="mod-sub">Switch the active routing engine on R1–R5, cut the primary fiber link, and observe real-time behavior.</p>
+      </div>
+
+      <div class="card">
+        <h3>Active Protocol Engine</h3>
+        <div class="btn-group" id="sbProtos">
+          <button class="btn btn-secondary" data-p="static">Static</button>
+          <button class="btn btn-secondary" data-p="rip">RIPv2</button>
+          <button class="btn active-btn" data-p="ospf">OSPF</button>
+          <button class="btn btn-secondary" data-p="eigrp">EIGRP</button>
+          <button class="btn btn-secondary" data-p="ecmp">ECMP</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn" id="sbSend">▶ Send Packet (PC-1 → Server)</button>
+          <button class="btn btn-danger" id="sbCut">⚡ Cut Top Fiber (R1 ↔ R2)</button>
+        </div>
+        <div class="event-log" id="sbLog">
+          <div class="log-entry"><span class="tag">[SANDBOX]</span> Active: OSPF. Send a packet or toggle the R1 ↔ R2 link.</div>
+        </div>
+      </div>
+    `;
+
+    const logEl = document.getElementById('sbLog');
+    const log = (t, m) => { logEl.innerHTML = `<div class="log-entry"><span class="tag">[${t}]</span> ${m}</div>` + logEl.innerHTML; };
+
+    document.querySelectorAll('#sbProtos button').forEach(b => {
+      b.onclick = () => {
+        proto = b.dataset.p;
+        document.querySelectorAll('#sbProtos button').forEach(x => x.className = `btn ${x.dataset.p === proto ? 'active-btn' : 'btn-secondary'}`);
+        log('ENGINE', `Switched network to ${proto.toUpperCase()}.`);
+      };
+    });
+
+    document.getElementById('sbCut').onclick = (e) => {
+      topUp = !topUp;
+      engine.setLinkStatus('r1', 'r2', topUp, 0x7c3aed);
+      e.target.textContent = topUp ? '⚡ Cut Top Fiber (R1 ↔ R2)' : '🔧 Restore Top Fiber (R1 ↔ R2)';
+      log('LINK', topUp ? 'R1 ↔ R2 Fiber UP.' : 'R1 ↔ R2 Fiber DOWN.');
+    };
+
+    document.getElementById('sbSend').onclick = () => {
+      engine.resetHighlights();
+      if (proto === 'static') {
+        if (topUp) { log('STATIC', 'Forwarding via static route R2 → R3 → R5.'); engine.sendPacket({ pathIds: ['pc1','r1','r2','r3','r5','srv'], color: 0x00f0ff }); }
+        else { log('STATIC DROP', 'Static route points to dead link R1↔R2! Packet dropped.'); engine.sendPacket({ pathIds: ['pc1','r1'], color: 0xf43f5e }); }
+      } else if (proto === 'rip') {
+        log('RIPv2', 'Choosing 2-hop R4 path (100 Mbps) regardless of top fiber status.');
+        engine.sendPacket({ pathIds: ['pc1','r1','r4','r5','srv'], color: 0xf59e0b, speed: 0.8 });
+      } else if (proto === 'ospf' || proto === 'eigrp') {
+        const path = topUp ? ['pc1','r1','r2','r3','r5','srv'] : ['pc1','r1','r4','r5','srv'];
+        log(proto.toUpperCase(), topUp ? 'Using high-speed 10 Gbps path (R2→R3).' : 'Auto-converged to backup path via R4!');
+        engine.sendPacket({ pathIds: path, color: topUp ? 0x00f0ff : 0x10b981 });
+      } else if (proto === 'ecmp') {
+        if (topUp) {
+          log('ECMP', 'Load-balancing simultaneous flows across top and bottom paths!');
+          engine.sendPacket({ pathIds: ['pc1','r1','r2','r3','r5','srv'], color: 0x00f0ff });
+          engine.sendPacket({ pathIds: ['pc1','r1','r4','r5','srv'], color: 0xa855f7 });
+        } else {
+          log('ECMP', 'Top path down — 100% of flows shifted to surviving R4 path.');
+          engine.sendPacket({ pathIds: ['pc1','r1','r4','r5','srv'], color: 0xa855f7 });
+        }
+      }
+    };
+  },
+
+  quiz() {
+    buildEnterpriseTopology();
+    setHud('MODULE 9: ROUTING MASTERY QUIZ', '12 Questions covering LPM, AD, Static, RIP, OSPF, EIGRP & BGP');
+    renderQuiz();
+  }
+};
+
+/* ============================================================================
+   4. QUIZ ENGINE (12 QUESTIONS)
+   ============================================================================ */
+const QUIZ = [
+  { q: 'Which criterion does a router evaluate FIRST when forwarding a packet?',
+    opts: ['Lowest Administrative Distance', 'Longest Prefix Match (LPM)', 'Lowest OSPF Cost', 'Shortest AS-Path'], ans: 1,
+    exp: 'Longest Prefix Match ALWAYS wins first. AD and Metric are only compared for identical prefix lengths.' },
+  { q: 'What is the default Administrative Distance (AD) of OSPF?',
+    opts: ['20', '90', '110', '120'], ans: 2,
+    exp: 'OSPF has a default AD of 110 (eBGP=20, Internal EIGRP=90, RIP=120).' },
+  { q: 'How do you configure a Floating Static Route so it only activates when an OSPF route fails?',
+    opts: ['Set its AD lower than 110', 'Set its AD higher than 110 (e.g., 130)', 'Disable OSPF on the interface', 'Use a /32 mask'], ans: 1,
+    exp: 'A Floating Static Route uses an AD higher than the primary protocol (AD > 110 for OSPF) so it stays inactive until the primary route disappears.' },
+  { q: 'Why might RIPv2 choose a slow 100 Mbps link over a 10 Gbps fiber path?',
+    opts: ['RIP prefers higher delay', 'RIP only uses Hop Count as its metric', 'RIP has a higher AD', 'RIP uses Dijkstra SPF'], ans: 1,
+    exp: 'RIPv2 is a distance-vector protocol that only counts router hops (max 15) and ignores link bandwidth.' },
+  { q: 'Which algorithm does OSPF run on its Link-State Database (LSDB) to compute loop-free shortest paths?',
+    opts: ['Bellman-Ford', 'DUAL', 'Dijkstra SPF', 'SHA-256'], ans: 2,
+    exp: 'OSPF uses Dijkstra\'s Shortest Path First (SPF) algorithm to build its routing tree.' },
+  { q: 'In EIGRP, what is a pre-calculated loop-free backup route stored in the Topology Table called?',
+    opts: ['Designated Router', 'Feasible Successor', 'Floating Route', 'Next-Hop Self'], ans: 1,
+    exp: 'A Feasible Successor satisfies the Feasibility Condition (RD < FD) and allows instant failover.' },
+  { q: 'Which transport protocol and port does BGP use to establish neighbor sessions?',
+    opts: ['UDP 520', 'IP Protocol 89', 'TCP 179', 'ICMPv6 Type 134'], ans: 2,
+    exp: 'BGP runs over TCP port 179 for reliable, stateful peering between Autonomous Systems.' },
+  { q: 'What is the default Administrative Distance of eBGP vs iBGP?',
+    opts: ['eBGP = 20, iBGP = 200', 'eBGP = 90, iBGP = 170', 'eBGP = 110, iBGP = 120', 'Both are 20'], ans: 0,
+    exp: 'External BGP (eBGP) has AD 20, while Internal BGP (iBGP) has AD 200.' },
+  { q: 'Which technique allows a BGP administrator to make an inbound path look less attractive to external peers?',
+    opts: ['Split Horizon', 'AS-Path Prepending', 'Route Poisoning', 'Auto-Summary'], ans: 1,
+    exp: 'AS-Path Prepending repeats your own AS number multiple times in outbound updates to artificially lengthen the AS-Path.' },
+  { q: 'When does a router perform ECMP (Equal-Cost Multi-Path) load balancing?',
+    opts: ['When two different protocols have different ADs', 'When multiple paths in the same protocol have the exact same lowest metric', 'Only on RIPv2', 'Only when a link fails'], ans: 1,
+    exp: 'ECMP installs multiple equal-metric paths into the RIB and hashes flows across them simultaneously.' },
+  { q: 'What is the backbone area required in multi-area OSPF designs?',
+    opts: ['Area 1', 'Area 0', 'Area 255', 'AS 65000'], ans: 1,
+    exp: 'All non-backbone OSPF areas must connect to Area 0 (the backbone area) to prevent inter-area routing loops.' },
+  { q: 'Which multicast address do OSPF routers use to send Hello packets to AllSPFRouters (IPv4)?',
+    opts: ['224.0.0.5', '224.0.0.9', '224.0.0.10', '255.255.255.255'], ans: 0,
+    exp: 'OSPF uses 224.0.0.5 (AllSPFRouters) and 224.0.0.6 (DR/BDR). RIPv2 uses 224.0.0.9; EIGRP uses 224.0.0.10.' }
+];
+
+let qIdx = 0;
+const qAnswers = {};
+
+function renderQuiz() {
+  const item = QUIZ[qIdx];
+  const chosen = qAnswers[qIdx];
+  const correctCount = Object.entries(qAnswers).filter(([k, v]) => QUIZ[k].ans === v).length;
+
+  contentPane.innerHTML = `
+    <div class="mod-header">
+      <span class="badge badge-green">Assessment • Score: ${correctCount} / ${Object.keys(qAnswers).length}</span>
+      <h2 class="mod-title">Routing Techniques Mastery Quiz</h2>
+      <p class="mod-sub">Question ${qIdx + 1} of ${QUIZ.length}</p>
+    </div>
+    <div class="card">
+      <h3 style="color:#fff;font-size:15px;margin-bottom:12px;">${item.q}</h3>
+      ${item.opts.map((o, i) => {
+        let cls = 'quiz-opt';
+        if (chosen !== undefined) {
+          if (i === item.ans) cls += ' correct';
+          else if (i === chosen) cls += ' wrong';
+        }
+        return `<button class="${cls}" data-i="${i}" ${chosen !== undefined ? 'disabled' : ''}>${String.fromCharCode(65 + i)}. ${o}</button>`;
+      }).join('')}
+      ${chosen !== undefined ? `<div class="callout ${chosen === item.ans ? 'good' : ''}"><strong>${chosen === item.ans ? '✓ Correct!' : '✗ Incorrect.'}</strong> ${item.exp}</div>` : ''}
+      <div class="btn-group" style="justify-content:space-between;margin-top:12px;">
+        <button class="btn btn-secondary" id="qPrev" ${qIdx === 0 ? 'disabled' : ''}>← Prev</button>
+        <button class="btn" id="qNext">${qIdx < QUIZ.length - 1 ? 'Next →' : 'Restart'}</button>
+      </div>
+    </div>
+  `;
+
+  contentPane.querySelectorAll('.quiz-opt').forEach(b => {
+    b.onclick = () => { qAnswers[qIdx] = Number(b.dataset.i); renderQuiz(); };
+  });
+  document.getElementById('qPrev').onclick = () => { if (qIdx > 0) { qIdx--; renderQuiz(); } };
+  document.getElementById('qNext').onclick = () => { qIdx = (qIdx + 1) % QUIZ.length; renderQuiz(); };
+}
+
+/* ============================================================================
+   5. NAVIGATION & CONTROLS
+   ============================================================================ */
+function navigateTo(mod) {
+  document.getElementById('nodeInspector').classList.remove('visible');
+  document.getElementById('sidebar').classList.remove('open');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+  if (Modules[mod]) Modules[mod]();
+  contentPane.scrollTop = 0;
+  setTimeout(() => engine.resize(), 50);
+}
+
+document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => navigateTo(b.dataset.mod));
+document.getElementById('menuToggle').onclick = () => document.getElementById('sidebar').classList.toggle('open');
+document.getElementById('qualitySelect').onchange = e => engine.setQuality(e.target.value);
+document.getElementById('resetCamBtn').onclick = () => engine.resetCamera();
+document.getElementById('toggleLabelsBtn').onclick = e => {
+  engine.showLabels = !engine.showLabels;
+  e.target.textContent = `Labels: ${engine.showLabels ? 'ON' : 'OFF'}`;
+};
+
+navigateTo('fundamentals');
+</script>
+</body>
+</html>

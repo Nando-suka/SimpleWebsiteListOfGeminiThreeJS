@@ -1,0 +1,3 @@
+# Conversation exports and generated visualizations may contain private content.
+kota-denyut/conversations*.json
+kota-denyut/data.visual.json

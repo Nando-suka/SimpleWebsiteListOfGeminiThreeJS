@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大阪の夢 — A Neon Night in Osaka</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&family=Noto+Serif+JP:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-navy: #070914;
+      --glass-bg: rgba(11, 14, 28, 0.52);
+      --glass-border: rgba(246, 239, 230, 0.14);
+      --glass-border-active: rgba(255, 110, 176, 0.55);
+      --cream: #f6efe6;
+      --cream-muted: rgba(246, 239, 230, 0.68);
+      --neon-pink: #ff6eb0;
+      --neon-cyan: #5ce1e6;
+      --neon-amber: #ff9f43;
+      --shadow-soft: 0 12px 36px rgba(4, 6, 16, 0.52);
+      --radius-pill: 999px;
+      --radius-card: 16px;
+      --transition: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-navy);
+      color: var(--cream);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, transparent 52%, rgba(4, 6, 16, 0.62) 100%);
+    }
+
+    /* UI Layer */
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 26px 32px 28px;
+      transition: opacity 0.6s ease;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    body.cinematic-active .top-bar {
+      opacity: 0.22;
+      transform: translateY(-6px);
+    }
+
+    body.cinematic-active .top-bar:hover {
+      opacity: 0.95;
+      transform: translateY(0);
+    }
+
+    .glass-panel {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-soft);
+      transition: background var(--transition), border-color var(--transition), transform var(--transition);
+    }
+
+    /* Brand Panel */
+    .title-panel {
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .jp-seal {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(92, 225, 230, 0.4);
+      background: linear-gradient(145deg, rgba(255, 110, 176, 0.24), rgba(92, 225, 230, 0.14));
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: var(--neon-cyan);
+    }
+
+    .title-text h1 {
+      font-family: 'Noto Serif JP', serif;
+      font-weight: 400;
+      font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+      letter-spacing: 0.14em;
+      line-height: 1.2;
+      color: var(--cream);
+      text-shadow: 0 2px 16px rgba(255, 110, 176, 0.35);
+    }
+
+    .title-text .subtitle {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 0.96rem;
+      letter-spacing: 0.04em;
+      color: var(--neon-cyan);
+      margin-top: 2px;
+    }
+
+    .location-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 7px;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cream-muted);
+    }
+
+    .location-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--neon-pink);
+      box-shadow: 0 0 10px var(--neon-pink);
+    }
+
+    /* Clock & Weather Panel */
+    .atmosphere-panel {
+      padding: 14px 20px;
+      text-align: right;
+      min-width: 225px;
+    }
+
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    #live-clock {
+      font-family: 'Inter', sans-serif;
+      font-weight: 300;
+      font-size: 1.45rem;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+      color: var(--cream);
+    }
+
+    .clock-zone {
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      color: var(--neon-pink);
+      text-transform: uppercase;
+    }
+
+    .weather-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--cream-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .weather-divider {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(246, 239, 230, 0.35);
+    }
+
+    /* Poetic Toast */
+    .poetic-toast {
+      position: fixed;
+      bottom: 102px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 12;
+      pointer-events: none;
+      padding: 10px 20px;
+      border-radius: var(--radius-pill);
+      background: rgba(11, 14, 28, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(92, 225, 230, 0.32);
+      color: var(--cream);
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .poetic-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom Dock */
+    .bottom-dock-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hint-text {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(246, 239, 230, 0.48);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+      transition: opacity 0.6s ease;
+    }
+
+    body.cinematic-active .hint-text {
+      opacity: 0;
+    }
+
+    .control-dock {
+      padding: 8px 10px;
+      border-radius: var(--radius-pill);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--cream-muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      padding: 9px 15px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition);
+      white-space: nowrap;
+    }
+
+    .ctrl-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn:hover {
+      color: var(--cream);
+      background: rgba(246, 239, 230, 0.08);
+    }
+
+    .ctrl-btn.active {
+      color: var(--cream);
+      background: rgba(255, 110, 176, 0.16);
+      border-color: var(--glass-border-active);
+      box-shadow: 0 0 18px rgba(255, 110, 176, 0.18);
+    }
+
+    .ctrl-btn.active svg {
+      color: var(--neon-pink);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(246, 239, 230, 0.12);
+      margin: 0 2px;
+    }
+
+    /* Loading & Error Overlays */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 40%, #161433 0%, #060812 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-emblem {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1px solid rgba(92, 225, 230, 0.4);
+      display: grid;
+      place-items: center;
+      color: var(--neon-cyan);
+      box-shadow: 0 0 32px rgba(255, 110, 176, 0.25);
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 22px rgba(92, 225, 230, 0.18); }
+      50% { transform: scale(1.05); box-shadow: 0 0 38px rgba(255, 110, 176, 0.36); }
+    }
+
+    .loader-title {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 1.5rem;
+      letter-spacing: 0.25em;
+      color: var(--cream);
+    }
+
+    .loader-sub {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 1rem;
+      color: var(--cream-muted);
+    }
+
+    .loader-bar-track {
+      width: 180px;
+      height: 2px;
+      background: rgba(246, 239, 230, 0.12);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .loader-bar-fill {
+      width: 35%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink));
+      border-radius: 2px;
+      transition: width 0.35s ease;
+    }
+
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(8, 11, 22, 0.94);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      gap: 14px;
+    }
+
+    #error-overlay.visible {
+      display: flex;
+    }
+
+    #error-overlay h2 {
+      font-family: 'Noto Serif JP', serif;
+      color: var(--neon-pink);
+      font-weight: 400;
+    }
+
+    #error-overlay p {
+      max-width: 440px;
+      color: var(--cream-muted);
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 768px) {
+      .ui-layer { padding: 16px 16px 18px; }
+      .top-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+      .atmosphere-panel {
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 16px;
+        min-width: 0;
+      }
+      .clock-row, .weather-row { justify-content: flex-start; margin-top: 0; }
+      .ctrl-btn { padding: 8px 11px; font-size: 0.72rem; }
+      .ctrl-btn span { display: none; }
+      .dock-sep { display: none; }
+      .poetic-toast { font-size: 0.88rem; white-space: normal; text-align: center; max-width: 86vw; }
+    }
+  </style>
+
+  <!-- Three.js & OrbitControls via CDN Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loader-emblem">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M12 2L9 10h6L12 2zM8 10l-2 11h12l-2-11M5 21h14" />
+      </svg>
+    </div>
+    <div class="loader-title">大阪の夢</div>
+    <div class="loader-sub">Illuminating the Dotonbori canal...</div>
+    <div class="loader-bar-track">
+      <div class="loader-bar-fill" id="loader-progress"></div>
+    </div>
+  </div>
+
+  <!-- Error Fallback -->
+  <div id="error-overlay">
+    <h2>Unable to Initialize 3D Scene</h2>
+    <p id="error-message">Your browser may not support WebGL or the 3D graphics library could not be loaded.</p>
+  </div>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+  <div class="poetic-toast" id="poetic-toast"></div>
+
+  <!-- Minimalist Osaka Glassmorphism UI -->
+  <div class="ui-layer">
+    <header class="top-bar">
+      <div class="glass-panel title-panel">
+        <div class="jp-seal" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M12 2L9.5 9h5L12 2zM8.5 9L6.5 20h11L15.5 9M4 20h16" />
+          </svg>
+        </div>
+        <div class="title-text">
+          <h1>大阪の夢</h1>
+          <div class="subtitle">Neon Reflections Along Dotonbori</div>
+          <div class="location-badge">
+            <span class="location-dot"></span>
+            <span>Osaka, Japan</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-panel atmosphere-panel">
+        <div class="clock-row">
+          <span id="live-clock">22:15:00</span>
+          <span class="clock-zone">JST</span>
+        </div>
+        <div class="weather-row" id="weather-info">
+          <span id="weather-temp">16°C</span>
+          <span class="weather-divider"></span>
+          <span id="weather-cond">Neon Mist · Canal Breeze</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="bottom-dock-wrap">
+      <div class="hint-text">Drag to orbit · Scroll to zoom · Click neon signs, bridge, river boat, or Tsutenkaku</div>
+      <nav class="glass-panel control-dock" aria-label="Environment Controls">
+        <button class="ctrl-btn" id="btn-atmosphere" title="Toggle Night / Dusk Atmosphere">
+          <svg id="icon-atmosphere" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <span id="label-atmosphere">Night</span>
+        </button>
+
+        <button class="ctrl-btn active" id="btn-rain" title="Toggle Neon Rain">
+          <svg viewBox="0 0 24 24">
+            <path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25" />
+          </svg>
+          <span>Neon Rain</span>
+        </button>
+
+        <button class="ctrl-btn" id="btn-audio" title="Toggle Ambient Osaka Soundscape">
+          <svg id="icon-audio" viewBox="0 0 24 24">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <span id="label-audio">Sound Off</span>
+        </button>
+
+        <div class="dock-sep"></div>
+
+        <button class="ctrl-btn" id="btn-cinematic" title="Toggle Cinematic Camera Tour">
+          <svg viewBox="0 0 24 24">
+            <rect x="2" y="6" width="15" height="12" rx="2" />
+            <polygon points="17 10 22 7 22 17 17 14 17 10" />
+          </svg>
+          <span>Cinematic</span>
+        </button>
+
+        <button class="ctrl-btn" id="btn-reset" title="Reset Camera Position">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <polyline points="3 3 3 8 8 8" />
+          </svg>
+          <span>Reset</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. ERROR HANDLING & LOADING UTILITIES
+    // =========================================================================
+    const loadingScreen = document.getElementById('loading-screen');
+    const loaderProgress = document.getElementById('loader-progress');
+    const errorOverlay = document.getElementById('error-overlay');
+    const errorMessage = document.getElementById('error-message');
+
+    function showError(msg) {
+      errorMessage.textContent = msg;
+      errorOverlay.classList.add('visible');
+      loadingScreen.classList.add('hidden');
+    }
+    function setProgress(pct) { loaderProgress.style.width = `${pct}%`; }
+
+    try {
+      const testCanvas = document.createElement('canvas');
+      if (!(testCanvas.getContext('webgl2') || testCanvas.getContext('webgl'))) {
+        throw new Error('WebGL is not supported by your browser or graphics driver.');
+      }
+    } catch (err) {
+      showError(err.message);
+      throw err;
+    }
+
+    // =========================================================================
+    // 2. LIVE OSAKA DIGITAL CLOCK & POETIC TOAST
+    // =========================================================================
+    const clockEl = document.getElementById('live-clock');
+    function updateOsakaClock() {
+      const now = new Date();
+      try {
+        clockEl.textContent = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Tokyo',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).format(now);
+      } catch {
+        clockEl.textContent = now.toTimeString().slice(0, 8);
+      }
+    }
+    updateOsakaClock();
+    const clockInterval = setInterval(updateOsakaClock, 1000);
+
+    const toastEl = document.getElementById('poetic-toast');
+    let toastTimer = null;
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 3600);
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL TEXTURES (Neon Signs, Wet Promenade, Windows, Glows)
+    // =========================================================================
+    const disposables = { geometries: [], materials: [], textures: [] };
+    const trackTex = (t) => { disposables.textures.push(t); return t; };
+    const trackGeo = (g) => { disposables.geometries.push(g); return g; };
+    const trackMat = (m) => { disposables.materials.push(m); return m; };
+
+    // Wet Tombori River Walk Promenade Tiles
+    function createPromenadeTextures() {
+      const size = 512;
+      const diffC = document.createElement('canvas');
+      const roughC = document.createElement('canvas');
+      diffC.width = roughC.width = size;
+      diffC.height = roughC.height = size;
+      const dCtx = diffC.getContext('2d');
+      const rCtx = roughC.getContext('2d');
+
+      dCtx.fillStyle = '#141722';
+      dCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#2a2a2a';
+      rCtx.fillRect(0, 0, size, size);
+
+      const step = 64;
+      for (let y = 0; y < size; y += step) {
+        for (let x = 0; x < size; x += step) {
+          const v = 28 + Math.floor(((Math.sin(x * 0.13 + y * 0.21) + 1) * 0.5) * 18);
+          dCtx.fillStyle = `rgb(${v}, ${v + 3}, ${v + 10})`;
+          dCtx.fillRect(x + 2, y + 2, step - 4, step - 4);
+
+          const rv = 35 + Math.floor(((Math.cos(x * 0.19 + y * 0.11) + 1) * 0.5) * 75);
+          rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+          rCtx.fillRect(x + 2, y + 2, step - 4, step - 4);
+        }
+      }
+
+      // Glossy rain puddles
+      for (let i = 0; i < 6; i++) {
+        const px = Math.random() * size, py = Math.random() * size, pr = 45 + Math.random() * 70;
+        const g = rCtx.createRadialGradient(px, py, 5, px, py, pr);
+        g.addColorStop(0, 'rgba(8,8,8,0.9)');
+        g.addColorStop(1, 'rgba(8,8,8,0)');
+        rCtx.fillStyle = g;
+        rCtx.beginPath();
+        rCtx.arc(px, py, pr, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+
+      const setup = (c, srgb) => {
+        const t = trackTex(new THREE.CanvasTexture(c));
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(2, 16);
+        t.anisotropy = 4;
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      };
+      return { map: setup(diffC, true), roughnessMap: setup(roughC, false) };
+    }
+
+    // Crisp Japanese Neon Signboard Generator
+    function createNeonSignTexture(text, bgHex, borderHex, textHex, vertical = false, subText = '') {
+      const c = document.createElement('canvas');
+      c.width = vertical ? 256 : 512;
+      c.height = vertical ? 512 : 256;
+      const ctx = c.getContext('2d');
+
+      // Deep dark panel
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Subtle scanlines
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      for (let y = 0; y < c.height; y += 6) ctx.fillRect(0, y, c.width, 2);
+
+      // Glowing neon border
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 10;
+      ctx.shadowColor = borderHex;
+      ctx.shadowBlur = 22;
+      ctx.strokeRect(14, 14, c.width - 28, c.height - 28);
+
+      // Glowing Japanese Typography
+      ctx.fillStyle = textHex;
+      ctx.shadowColor = borderHex;
+      ctx.shadowBlur = 26;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (vertical) {
+        const chars = [...text];
+        const fontSize = Math.min(82, Math.floor((c.height - 90) / Math.max(1, chars.length)));
+        ctx.font = `600 ${fontSize}px "Noto Serif JP", sans-serif`;
+        const startY = c.height / 2 - ((chars.length - 1) * fontSize * 1.08) / 2;
+        chars.forEach((ch, idx) => {
+          ctx.fillText(ch, c.width / 2, startY + idx * fontSize * 1.08);
+        });
+      } else {
+        ctx.font = '600 96px "Noto Serif JP", sans-serif';
+        ctx.fillText(text, c.width / 2, subText ? c.height * 0.44 : c.height * 0.52);
+        if (subText) {
+          ctx.font = '500 30px "Inter", sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(subText, c.width / 2, c.height * 0.78);
+        }
+      }
+
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Iconic Dotonbori "Running Man" Inspired Hero Billboard Texture
+    function createHeroRunnerBillboardTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Electric blue stadium track backdrop
+      const bg = ctx.createLinearGradient(0, 0, 0, 512);
+      bg.addColorStop(0, '#0a4be8');
+      bg.addColorStop(0.6, '#1488ff');
+      bg.addColorStop(1, '#082066');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Sunburst rays
+      ctx.save();
+      ctx.translate(256, 260);
+      for (let i = 0; i < 16; i++) {
+        ctx.rotate(Math.PI / 8);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-24, -300);
+        ctx.lineTo(24, -300);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Stylized triumphant runner silhouette in glowing white/gold
+      ctx.strokeStyle = '#ffffff';
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#7ae8ff';
+      ctx.shadowBlur = 24;
+      ctx.lineWidth = 18;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Head
+      ctx.beginPath(); ctx.arc(256, 130, 26, 0, Math.PI * 2); ctx.fill();
+      // Torso
+      ctx.beginPath(); ctx.moveTo(256, 160); ctx.lineTo(256, 275); ctx.stroke();
+      // Arms raised in victory
+      ctx.beginPath();
+      ctx.moveTo(155, 115); ctx.lineTo(205, 185); ctx.lineTo(256, 185);
+      ctx.lineTo(307, 185); ctx.lineTo(357, 115);
+      ctx.stroke();
+      // Running legs
+      ctx.beginPath();
+      ctx.moveTo(256, 275); ctx.lineTo(215, 345); ctx.lineTo(185, 415);
+      ctx.moveTo(256, 275); ctx.lineTo(305, 330); ctx.lineTo(285, 395);
+      ctx.stroke();
+
+      // Finish tape
+      ctx.strokeStyle = '#ff4f8b';
+      ctx.shadowColor = '#ff4f8b';
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(60, 240); ctx.lineTo(452, 240); ctx.stroke();
+
+      // Bottom label
+      ctx.fillStyle = '#fff5d6';
+      ctx.shadowColor = '#ff9f43';
+      ctx.font = '600 44px "Noto Serif JP", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('大阪・道頓堀', 256, 472);
+
+      // Neon frame
+      ctx.strokeStyle = '#5ce1e6';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(10, 10, 492, 492);
+
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Lit Urban Building Window Grid Texture
+    function createWindowGridTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#101422';
+      ctx.fillRect(0, 0, 256, 512);
+
+      const cols = 4, rows = 10;
+      const cw = 256 / cols, rh = 512 / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const lit = Math.sin(r * 11.3 + col * 5.7) > -0.25;
+          if (lit) {
+            const warm = Math.cos(r * 3.1 + col * 7.2) > 0;
+            ctx.fillStyle = warm ? '#ffd89e' : '#a9e2ff';
+          } else {
+            ctx.fillStyle = '#192033';
+          }
+          ctx.fillRect(col * cw + 8, r * rh + 8, cw - 16, rh - 16);
+        }
+      }
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Soft Radial Glow Sprite
+    function createRadialGlowTexture(inner, mid, outer = 'rgba(0,0,0,0)') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+      g.addColorStop(0, inner);
+      g.addColorStop(0.35, mid);
+      g.addColorStop(1, outer);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    setProgress(22);
+
+    // =========================================================================
+    // 4. CORE THREE.JS SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const nightFogColor = new THREE.Color('#090c1c');
+    const duskFogColor = new THREE.Color('#472c4d');
+    scene.fog = new THREE.FogExp2(nightFogColor.getHex(), 0.0135);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 280);
+    camera.position.set(5, 14.5, 38);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.65;
+    controls.zoomSpeed = 0.85;
+    controls.minDistance = 7;
+    controls.maxDistance = 46;
+    controls.minPolarAngle = 0.2;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.target.set(0, 4.5, -10);
+
+    const defaultCamPos = new THREE.Vector3(2.8, 5.2, 24.5);
+    const defaultTarget = new THREE.Vector3(0.0, 5.2, -12.0);
+
+    let introActive = true, introProgress = 0, resetActive = false, cinematicMode = false, cinematicTime = 0;
+
+    controls.addEventListener('start', () => {
+      introActive = false;
+      resetActive = false;
+      if (cinematicMode) {
+        cinematicMode = false;
+        document.getElementById('btn-cinematic').classList.remove('active');
+        document.body.classList.remove('cinematic-active');
+      }
+    });
+
+    // =========================================================================
+    // 5. SKY DOME, MOON, STARS & OSAKA SKYLINE SILHOUETTE
+    // =========================================================================
+    const skyUniforms = {
+      uTopColor: { value: new THREE.Color('#040612') },
+      uMidColor: { value: new THREE.Color('#131433') },
+      uBottomColor: { value: new THREE.Color('#2c183b') }
+    };
+    const skyMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uBottomColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          vec3 col = mix(uBottomColor, uMidColor, smoothstep(-0.04, 0.28, h));
+          col = mix(col, uTopColor, smoothstep(0.24, 0.82, h));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    }));
+    scene.add(new THREE.Mesh(trackGeo(new THREE.SphereGeometry(185, 32, 20)), skyMat));
+
+    // Glowing Moon
+    const moonGroup = new THREE.Group();
+    const moonMesh = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(5.8, 28, 28)),
+      trackMat(new THREE.MeshBasicMaterial({ color: '#fff4dc', fog: false }))
+    );
+    moonGroup.add(moonMesh);
+
+    const moonHaloMat = trackMat(new THREE.SpriteMaterial({
+      map: createRadialGlowTexture('rgba(255, 240, 210, 0.65)', 'rgba(180, 170, 255, 0.22)'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    }));
+    const moonHalo = new THREE.Sprite(moonHaloMat);
+    moonHalo.scale.set(34, 34, 1);
+    moonGroup.add(moonHalo);
+    moonGroup.position.set(28, 44, -105);
+    scene.add(moonGroup);
+
+    // Subtle Night Stars
+    const starPos = new Float32Array(300 * 3);
+    for (let i = 0; i < 300; i++) {
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(0.22 + Math.random() * 0.78);
+      const r = 155;
+      starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+      starPos[i * 3 + 1] = r * Math.cos(ph);
+      starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+    }
+    const starGeo = trackGeo(new THREE.BufferGeometry());
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = trackMat(new THREE.PointsMaterial({ color: '#eef2ff', size: 0.7, transparent: true, opacity: 0.75, fog: false }));
+    scene.add(new THREE.Points(starGeo, starMat));
+
+    // =========================================================================
+    // 6. LIGHTING SYSTEM (Neon Urban Glow)
+    // =========================================================================
+    const ambientLight = new THREE.AmbientLight('#272348', 0.72);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight('#5c70c8', '#221226', 0.75);
+    scene.add(hemiLight);
+
+    const moonLight = new THREE.DirectionalLight('#9ab8ff', 1.15);
+    moonLight.position.set(22, 36, -24);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.set(1024, 1024);
+    moonLight.shadow.camera.left = -36;
+    moonLight.shadow.camera.right = 36;
+    moonLight.shadow.camera.top = 36;
+    moonLight.shadow.camera.bottom = -36;
+    scene.add(moonLight);
+
+    // Strategic Neon PointLights (Budgeted for smooth FPS)
+    const neonLights = [];
+    const neonLightCfgs = [
+      { pos: [-8.5, 6.2, 12.0], color: '#ff4fa3', intensity: 22, dist: 24 },
+      { pos: [8.5, 6.5, 10.5], color: '#3ae3ff', intensity: 22, dist: 24 },
+      { pos: [0, 5.2, 2.0], color: '#ff9c42', intensity: 18, dist: 22 },      // Ebisu Bridge
+      { pos: [-9.0, 7.5, -7.5], color: '#2b9dff', intensity: 26, dist: 28 },  // Hero Runner Sign
+      { pos: [9.0, 6.8, -10.0], color: '#ff5268', intensity: 22, dist: 24 },
+      { pos: [-8.5, 5.8, -22.0], color: '#ffd147', intensity: 20, dist: 24 },
+      { pos: [0, 18.0, -48.0], color: '#5ce1e6', intensity: 28, dist: 40 }    // Tsutenkaku Glow
+    ];
+    neonLightCfgs.forEach((cfg, idx) => {
+      const pl = new THREE.PointLight(cfg.color, cfg.intensity, cfg.dist, 1.5);
+      pl.position.set(...cfg.pos);
+      scene.add(pl);
+      neonLights.push({ light: pl, base: cfg.intensity, phase: idx * 1.4, boost: 0 });
+    });
+
+    setProgress(42);
+
+    // =========================================================================
+    // 7. DOTONBORI CANAL (GLSL Neon Ripple Water) & WET PROMENADES
+    // =========================================================================
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uDuskFactor: { value: 0.0 }
+    };
+    const canalMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: waterUniforms,
+      transparent: true,
+      vertexShader: `
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 pos = position;
+          pos.z += sin(pos.x * 1.1 + uTime * 1.7) * 0.04 + cos(pos.y * 0.9 - uTime * 1.3) * 0.03;
+          vec4 wp = modelMatrix * vec4(pos, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uDuskFactor;
+        varying vec3 vWorldPos;
+
+        void main() {
+          float w1 = sin(vWorldPos.z * 1.9 + uTime * 2.1 + sin(vWorldPos.x * 2.4)) * 0.5 + 0.5;
+          float w2 = cos(vWorldPos.z * 3.1 - uTime * 1.6 + vWorldPos.x * 3.2) * 0.5 + 0.5;
+          float ripple = w1 * 0.55 + w2 * 0.45;
+
+          vec3 baseCol = mix(vec3(0.03, 0.05, 0.12), vec3(0.16, 0.11, 0.22), uDuskFactor);
+          vec3 col = baseCol + vec3(0.03, 0.06, 0.11) * ripple;
+
+          // Vibrant neon streaks reflecting along the canal banks
+          float leftBank = exp(-abs(vWorldPos.x + 4.2) * 0.35);
+          float rightBank = exp(-abs(vWorldPos.x - 4.2) * 0.35);
+
+          vec3 pinkNeon = vec3(1.0, 0.28, 0.62);
+          vec3 cyanNeon = vec3(0.22, 0.88, 1.0);
+          vec3 amberNeon = vec3(1.0, 0.62, 0.22);
+
+          float zBand1 = sin(vWorldPos.z * 0.22) * 0.5 + 0.5;
+          float zBand2 = cos(vWorldPos.z * 0.18 + 1.2) * 0.5 + 0.5;
+
+          vec3 leftRefl = mix(pinkNeon, cyanNeon, zBand1) * leftBank;
+          vec3 rightRefl = mix(amberNeon, pinkNeon, zBand2) * rightBank;
+
+          float streak = smoothstep(0.32, 0.96, ripple);
+          col += (leftRefl + rightRefl) * (0.28 + streak * 0.62) * (1.0 - uDuskFactor * 0.35);
+
+          gl_FragColor = vec4(col, 0.95);
+        }
+      `
+    }));
+
+    const canal = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.6, 120, 28, 96)), canalMat);
+    canal.rotation.x = -Math.PI / 2;
+    canal.position.set(0, -0.35, -12);
+    scene.add(canal);
+
+    // Wet Stone Promenades (Tombori River Walk) flanking both sides of the canal
+    const promTex = createPromenadeTextures();
+    const promMat = trackMat(new THREE.MeshStandardMaterial({
+      map: promTex.map,
+      roughnessMap: promTex.roughnessMap,
+      roughness: 0.24,
+      metalness: 0.28
+    }));
+    const wallMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1e2230', roughness: 0.85 }));
+    const railMat = trackMat(new THREE.MeshStandardMaterial({ color: '#394054', roughness: 0.4, metalness: 0.75 }));
+
+    [-9.4, 9.4].forEach((sideX) => {
+      const walk = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.2, 110)), promMat);
+      walk.rotation.x = -Math.PI / 2;
+      walk.position.set(sideX, 0.45, -12);
+      walk.receiveShadow = true;
+      scene.add(walk);
+
+      // Canal concrete embankment wall
+      const edgeX = sideX > 0 ? 5.8 : -5.8;
+      const wall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.45, 1.3, 110)), wallMat);
+      wall.position.set(edgeX, -0.1, -12);
+      scene.add(wall);
+
+      // Sleek metal canal guardrail
+      const rail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.08, 110)), railMat);
+      rail.position.set(edgeX + (sideX > 0 ? 0.15 : -0.15), 1.25, -12);
+      scene.add(rail);
+    });
+
+    // =========================================================================
+    // 8. INTERACTIVE REGISTRY & SHARED MATERIALS
+    // =========================================================================
+    const interactiveObjects = [];
+    function registerInteractive(obj, type, message) {
+      obj.userData.interactive = true;
+      obj.userData.type = type;
+      obj.userData.message = message;
+      interactiveObjects.push(obj);
+    }
+
+    const windowTex = createWindowGridTexture();
+    const buildingBodyMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#171b2b',
+      map: windowTex,
+      emissive: new THREE.Color('#ffdfb0'),
+      emissiveMap: windowTex,
+      emissiveIntensity: 0.48,
+      roughness: 0.72
+    }));
+    const darkMetalMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1a1e2b', roughness: 0.5, metalness: 0.6 }));
+
+    // =========================================================================
+    // 9. EBISU BRIDGE (Ebisubashi) SPANNING THE CANAL
+    // =========================================================================
+    function buildEbisuBridge() {
+      const g = new THREE.Group();
+      g.position.set(0, 0.55, 2.0);
+
+      // Arched bridge deck
+      const deck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(13.2, 0.45, 4.6)), promMat);
+      deck.position.y = 0.65;
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      g.add(deck);
+
+      // Curved steel side arches & glowing LED strips
+      const ledMat = trackMat(new THREE.MeshBasicMaterial({ color: '#5ce1e6' }));
+      [-2.2, 2.2].forEach((zOff) => {
+        const rail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(13.0, 0.9, 0.14)), darkMetalMat);
+        rail.position.set(0, 1.32, zOff);
+        g.add(rail);
+
+        const led = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(12.6, 0.08, 0.18)), ledMat);
+        led.position.set(0, 0.85, zOff);
+        g.add(led);
+
+        // Bridge lamps
+        [-4.2, 0, 4.2].forEach((lx) => {
+          const post = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 8)), darkMetalMat);
+          post.position.set(lx, 2.2, zOff);
+          g.add(post);
+
+          const orb = new THREE.Mesh(
+            trackGeo(new THREE.SphereGeometry(0.22, 12, 10)),
+            trackMat(new THREE.MeshBasicMaterial({ color: '#fff0d4' }))
+          );
+          orb.position.set(lx, 3.45, zOff);
+          g.add(orb);
+        });
+      });
+
+      registerInteractive(g, 'bridge', 'Ebisu Bridge (Ebisubashi) — the vibrant heart of Dotonbori.');
+      scene.add(g);
+    }
+    buildEbisuBridge();
+
+    // =========================================================================
+    // 10. DOTONBORI BUILDINGS, NEON BILLBOARDS & TAKOYAKI STALLS
+    // =========================================================================
+    const neonSignConfigs = [
+      { text: '道頓堀', bg: '#1a0614', border: '#ff4fa3', color: '#ffe3f1', vert: true },
+      { text: 'たこ焼き', bg: '#1f0d05', border: '#ff8c38', color: '#fff0d4', vert: false, sub: 'OSAKA TAKOYAKI' },
+      { text: 'ラーメン', bg: '#1c0508', border: '#ff3b4e', color: '#ffe8ea', vert: false, sub: '24H RAMEN' },
+      { text: '大阪満月', bg: '#051724', border: '#3ae3ff', color: '#e6fbff', vert: true },
+      { text: '居酒屋', bg: '#1a1204', border: '#ffd147', color: '#fff8db', vert: true },
+      { text: '串カツ', bg: '#160824', border: '#c46bff', color: '#f5e8ff', vert: false, sub: 'KUSHIKATSU' }
+    ];
+
+    const neonSignMaterials = neonSignConfigs.map((cfg) => {
+      const tex = createNeonSignTexture(cfg.text, cfg.bg, cfg.border, cfg.color, cfg.vert, cfg.sub);
+      return trackMat(new THREE.MeshBasicMaterial({ map: tex }));
+    });
+
+    const lanternPositions = [];
+
+    function buildDotonboriBlock(x, z, facingRight, height, width, signIdx) {
+      const g = new THREE.Group();
+      g.position.set(x, 0.45, z);
+      g.rotation.y = facingRight ? Math.PI / 2 : -Math.PI / 2;
+
+      const depth = 6.2;
+      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width, height, depth)), buildingBodyMat);
+      body.position.y = height / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      g.add(body);
+
+      // Rooftop mechanical penthouse
+      const roofBox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width * 0.55, 1.4, depth * 0.5)), darkMetalMat);
+      roofBox.position.set(0, height + 0.7, 0);
+      g.add(roofBox);
+
+      // Glowing Neon Signboards mounted on canal-facing facade
+      const cfg = neonSignConfigs[signIdx % neonSignConfigs.length];
+      const mat = neonSignMaterials[signIdx % neonSignMaterials.length];
+      const signW = cfg.vert ? 2.1 : Math.min(width - 0.8, 5.2);
+      const signH = cfg.vert ? Math.min(height * 0.65, 6.2) : 2.5;
+
+      const signMesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(signW, signH, 0.24)), mat);
+      signMesh.position.set(
+        cfg.vert ? (signIdx % 2 === 0 ? -width * 0.22 : width * 0.22) : 0,
+        height * 0.58,
+        depth / 2 + 0.22
+      );
+      registerInteractive(signMesh, 'neon', `${cfg.text} — electric Osaka neon glowing over the canal.`);
+      g.add(signMesh);
+
+      // Ground-floor awning & lantern anchors
+      const awning = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width + 0.2, 0.22, 1.3)), darkMetalMat);
+      awning.position.set(0, 2.8, depth / 2 + 0.55);
+      awning.rotation.x = 0.18;
+      g.add(awning);
+
+      g.updateMatrixWorld(true);
+      [-width * 0.3, 0, width * 0.3].forEach((lx) => {
+        const p = new THREE.Vector3(lx, 2.32, depth / 2 + 1.0);
+        p.applyMatrix4(g.matrixWorld);
+        lanternPositions.push(p);
+      });
+
+      scene.add(g);
+    }
+
+    // Left Bank Buildings (West)
+    buildDotonboriBlock(-13.8, 16.0, true, 12.5, 7.6, 0);
+    buildDotonboriBlock(-13.8, 7.5, true, 10.5, 7.4, 1);
+    buildDotonboriBlock(-13.8, -14.5, true, 13.5, 7.8, 3);
+    buildDotonboriBlock(-13.8, -23.5, true, 11.2, 7.6, 4);
+
+    // Right Bank Buildings (East)
+    buildDotonboriBlock(13.8, 15.5, false, 11.8, 7.6, 2);
+    buildDotonboriBlock(13.8, 7.0, false, 13.0, 7.4, 5);
+    buildDotonboriBlock(13.8, -6.5, false, 12.2, 7.8, 0);
+    buildDotonboriBlock(13.8, -15.5, false, 14.0, 7.8, 1);
+    buildDotonboriBlock(13.8, -24.5, false, 11.5, 7.4, 3);
+
+    // Hero Iconic Dotonbori "Running Man" Billboard on the Left Bank near Ebisu Bridge
+    const heroBuilding = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.2, 14.5, 6.2)), buildingBodyMat);
+    heroBuilding.position.set(-13.8, 7.7, -5.8);
+    scene.add(heroBuilding);
+
+    const heroSignMat = trackMat(new THREE.MeshBasicMaterial({ map: createHeroRunnerBillboardTexture() }));
+    const heroSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.35, 7.2, 6.4)), heroSignMat);
+    heroSign.position.set(-10.4, 7.4, -5.8);
+    registerInteractive(heroSign, 'neon', 'Dotonbori Hero Sign — Osaka’s most iconic neon beacon.');
+    scene.add(heroSign);
+
+    // =========================================================================
+    // 11. TSUTENKAKU TOWER (Background Osaka Skyline Hero Landmark)
+    // =========================================================================
+    function buildTsutenkakuTower(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+
+      const towerMat = trackMat(new THREE.MeshStandardMaterial({ color: '#2b344d', roughness: 0.45, metalness: 0.65 }));
+      const glowCyan = trackMat(new THREE.MeshBasicMaterial({ color: '#5ce1e6' }));
+      const glowPink = trackMat(new THREE.MeshBasicMaterial({ color: '#ff6eb0' }));
+
+      // Base arch legs
+      const base = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.2, 5.2, 10, 4)), towerMat);
+      base.rotation.y = Math.PI / 4;
+      base.position.y = 5;
+      g.add(base);
+
+      // Main tapered shaft
+      const shaft = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.8, 3.0, 18, 4)), towerMat);
+      shaft.rotation.y = Math.PI / 4;
+      shaft.position.y = 18;
+      g.add(shaft);
+
+      // Glowing Neon Ring Bands
+      [13, 21, 27].forEach((ry, idx) => {
+        const ring = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.4 - idx * 0.5, 0.55, 4.4 - idx * 0.5)), idx % 2 === 0 ? glowCyan : glowPink);
+        ring.position.y = ry;
+        g.add(ring);
+      });
+
+      // Observation Deck
+      const deck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.4, 2.8, 4.2, 8)), towerMat);
+      deck.position.y = 29.2;
+      g.add(deck);
+
+      const deckWindows = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.48, 3.48, 1.4, 8)), glowCyan);
+      deckWindows.position.y = 29.3;
+      g.add(deckWindows);
+
+      // Top Spire & Weather Beacon
+      const spire = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.15, 0.9, 8.5, 8)), towerMat);
+      spire.position.y = 35.5;
+      g.add(spire);
+
+      const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.65, 12, 10)), glowPink);
+      beacon.position.y = 39.8;
+      g.add(beacon);
+
+      registerInteractive(g, 'tower', 'Tsutenkaku Tower — Shinsekai’s beloved symbol watching over Osaka.');
+      scene.add(g);
+    }
+    buildTsutenkakuTower(0, -56);
+
+    // Distant Skyscraper Silhouettes framing Tsutenkaku
+    const skyBuildMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#101526',
+      map: windowTex,
+      emissive: new THREE.Color('#7ca8ff'),
+      emissiveMap: windowTex,
+      emissiveIntensity: 0.24,
+      roughness: 0.85
+    }));
+    [
+      [-26, -68, 12, 34, 12], [-14, -74, 11, 28, 11],
+      [16, -72, 12, 32, 12], [29, -66, 14, 38, 13],
+      [-38, -54, 12, 24, 12], [38, -52, 12, 26, 12]
+    ].forEach(([x, z, w, h, d]) => {
+      const b = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, d)), skyBuildMat);
+      b.position.set(x, h / 2, z);
+      scene.add(b);
+    });
+
+    // =========================================================================
+    // 12. TOMBORI RIVER CRUISE BOAT (Animated gliding along the canal)
+    // =========================================================================
+    const boatGroup = new THREE.Group();
+    const hullMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1d2438', roughness: 0.45, metalness: 0.35 }));
+    const hull = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.3, 0.65, 6.2)), hullMat);
+    hull.position.y = 0.05;
+    boatGroup.add(hull);
+
+    const cabin = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(1.9, 0.85, 3.8)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#ffd99e', emissive: '#ff9c42', emissiveIntensity: 0.85 }))
+    );
+    cabin.position.y = 0.72;
+    boatGroup.add(cabin);
+
+    const boatLight = new THREE.PointLight('#ffaa55', 10, 12, 1.6);
+    boatLight.position.set(0, 1.6, 0);
+    boatGroup.add(boatLight);
+
+    boatGroup.position.set(1.2, -0.1, -18);
+    registerInteractive(boatGroup, 'boat', 'Tombori River Cruise — drifting beneath Dotonbori’s neon bridges.');
+    scene.add(boatGroup);
+
+    // =========================================================================
+    // 13. INSTANCED AKACHOCHIN LANTERNS ALONG THE PROMENADE
+    // =========================================================================
+    const lanternCount = lanternPositions.length;
+    const lBodyGeo = trackGeo(new THREE.SphereGeometry(0.24, 10, 8));
+    lBodyGeo.scale(1, 1.45, 1);
+    const lBodyMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#ff5238',
+      emissive: new THREE.Color('#ff5e2b'),
+      emissiveIntensity: 2.0,
+      roughness: 0.4
+    }));
+    const lInst = new THREE.InstancedMesh(lBodyGeo, lBodyMat, lanternCount);
+    const dummy = new THREE.Object3D();
+
+    lanternPositions.forEach((pos, idx) => {
+      dummy.position.copy(pos);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      lInst.setMatrixAt(idx, dummy.matrix);
+    });
+    lInst.instanceMatrix.needsUpdate = true;
+    scene.add(lInst);
+
+    setProgress(72);
+
+    // =========================================================================
+    // 14. NEON RAIN STREAKS (InstancedMesh) & FLOATING URBAN MOTES
+    // =========================================================================
+    const rainCount = 420;
+    const rainGeo = trackGeo(new THREE.BoxGeometry(0.025, 0.72, 0.025));
+    const rainMat = trackMat(new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.42
+    }));
+    const rainInst = new THREE.InstancedMesh(rainGeo, rainMat, rainCount);
+    const rainDrops = [];
+    const tmpCol = new THREE.Color();
+    const rainPalette = [0x5ce1e6, 0xff6eb0, 0xd8e8ff, 0xffb86c];
+    let rainEnabled = true;
+
+    for (let i = 0; i < rainCount; i++) {
+      rainDrops.push({
+        x: (Math.random() - 0.5) * 32,
+        y: Math.random() * 24,
+        z: -36 + Math.random() * 64,
+        speed: 13 + Math.random() * 8
+      });
+      tmpCol.setHex(rainPalette[i % rainPalette.length]);
+      rainInst.setColorAt(i, tmpCol);
+    }
+    rainInst.instanceColor.needsUpdate = true;
+    scene.add(rainInst);
+
+    // =========================================================================
+    // 15. PROCEDURAL AMBIENT OSAKA SOUNDSCAPE (Web Audio API)
+    // =========================================================================
+    let audioCtx = null, masterGain = null, audioPlaying = false, chimeTimer = null;
+    const osakaNotes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33]; // Yo pentatonic
+
+    function initAudio() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.0001;
+      masterGain.connect(audioCtx.destination);
+
+      // Canal water & soft rain hiss
+      const bufSize = audioCtx.sampleRate * 3;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      let b0 = 0, b1 = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99 * b0 + w * 0.03;
+        b1 = 0.96 * b1 + w * 0.05;
+        data[i] = (b0 + b1) * 0.16;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 680;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.22;
+      src.connect(lp).connect(g).connect(masterGain);
+      src.start();
+
+      // Warm midnight city synth pad (C3 + G3)
+      [130.81, 196.0].forEach((f) => {
+        const osc = audioCtx.createOscillator();
+        const pg = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        pg.gain.value = 0.035;
+        osc.connect(pg).connect(masterGain);
+        osc.start();
+      });
+    }
+
+    function playChime(freqOverride = null) {
+      if (!audioCtx || !audioPlaying) return;
+      const now = audioCtx.currentTime;
+      const freq = freqOverride || osakaNotes[Math.floor(Math.random() * osakaNotes.length)];
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.08, now + 0.04);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+      osc.connect(env).connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 2.9);
+    }
+
+    function scheduleChime() {
+      if (!audioPlaying) return;
+      playChime();
+      chimeTimer = setTimeout(scheduleChime, 1900 + Math.random() * 2800);
+    }
+
+    function toggleAudio() {
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      audioPlaying = !audioPlaying;
+      const btn = document.getElementById('btn-audio');
+      const label = document.getElementById('label-audio');
+      const icon = document.getElementById('icon-audio');
+
+      if (audioPlaying) {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setTargetAtTime(0.65, audioCtx.currentTime, 0.5);
+        btn.classList.add('active');
+        label.textContent = 'Sound On';
+        icon.innerHTML = '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+        scheduleChime();
+      } else {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.35);
+        clearTimeout(chimeTimer);
+        btn.classList.remove('active');
+        label.textContent = 'Sound Off';
+        icon.innerHTML = '<path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+      }
+    }
+
+    // =========================================================================
+    // 16. RAYCASTING INTERACTION
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      renderer.domElement.style.cursor = raycaster.intersectObjects(interactiveObjects, true).length > 0 ? 'pointer' : 'grab';
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, true);
+      if (!hits.length) return;
+
+      let obj = hits[0].object;
+      while (obj && !obj.userData.interactive && obj.parent) obj = obj.parent;
+      if (!obj || !obj.userData.interactive) return;
+
+      showToast(obj.userData.message);
+      if (audioPlaying) playChime(osakaNotes[Math.floor(Math.random() * osakaNotes.length)]);
+      if (obj.userData.type === 'neon' || obj.userData.type === 'tower') {
+        neonLights.forEach((n) => { n.boost = 1.0; });
+      }
+    });
+
+    // =========================================================================
+    // 17. ATMOSPHERE & UI CONTROLS
+    // =========================================================================
+    let isDuskMode = false, duskFactor = 0;
+    const pal = {
+      nightTop: new THREE.Color('#040612'), duskTop: new THREE.Color('#2c224d'),
+      nightMid: new THREE.Color('#131433'), duskMid: new THREE.Color('#7a3e65'),
+      nightBot: new THREE.Color('#2c183b'), duskBot: new THREE.Color('#f08a65')
+    };
+
+    document.getElementById('btn-atmosphere').addEventListener('click', () => {
+      isDuskMode = !isDuskMode;
+      const btn = document.getElementById('btn-atmosphere');
+      const label = document.getElementById('label-atmosphere');
+      const icon = document.getElementById('icon-atmosphere');
+      btn.classList.toggle('active', isDuskMode);
+      if (isDuskMode) {
+        label.textContent = 'Dusk';
+        icon.innerHTML = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>';
+        document.getElementById('weather-temp').textContent = '19°C';
+        document.getElementById('weather-cond').textContent = 'Golden Dusk · Warm Glow';
+        showToast('Osaka twilight paints the sky in violet and amber.');
+      } else {
+        label.textContent = 'Night';
+        icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+        document.getElementById('weather-temp').textContent = '16°C';
+        document.getElementById('weather-cond').textContent = 'Neon Mist · Canal Breeze';
+        showToast('Midnight settles over Dotonbori — the neon lights shine brightest.');
+      }
+    });
+
+    document.getElementById('btn-rain').addEventListener('click', (e) => {
+      rainEnabled = !rainEnabled;
+      rainInst.visible = rainEnabled;
+      e.currentTarget.classList.toggle('active', rainEnabled);
+    });
+
+    document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+
+    document.getElementById('btn-cinematic').addEventListener('click', (e) => {
+      cinematicMode = !cinematicMode;
+      introActive = false;
+      resetActive = false;
+      e.currentTarget.classList.toggle('active', cinematicMode);
+      document.body.classList.toggle('cinematic-active', cinematicMode);
+      if (cinematicMode) showToast('Cinematic cruise engaged — gliding down the Dotonbori canal.');
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      cinematicMode = false;
+      introActive = false;
+      resetActive = true;
+      document.getElementById('btn-cinematic').classList.remove('active');
+      document.body.classList.remove('cinematic-active');
+    });
+
+    // =========================================================================
+    // 18. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const camGoalPos = new THREE.Vector3();
+    const camGoalTarget = new THREE.Vector3();
+    let animFrameId = null;
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Night / Dusk Interpolation
+      const targetDusk = isDuskMode ? 1 : 0;
+      if (Math.abs(duskFactor - targetDusk) > 0.001) {
+        duskFactor += (targetDusk - duskFactor) * Math.min(1, dt * 2.2);
+        skyUniforms.uTopColor.value.copy(pal.nightTop).lerp(pal.duskTop, duskFactor);
+        skyUniforms.uMidColor.value.copy(pal.nightMid).lerp(pal.duskMid, duskFactor);
+        skyUniforms.uBottomColor.value.copy(pal.nightBot).lerp(pal.duskBot, duskFactor);
+        scene.fog.color.copy(nightFogColor).lerp(duskFogColor, duskFactor);
+        starMat.opacity = 0.75 * (1 - duskFactor * 0.85);
+        ambientLight.intensity = 0.72 + duskFactor * 0.45;
+        waterUniforms.uDuskFactor.value = duskFactor;
+      }
+
+      // 2. Canal Water Ripples & River Cruise Boat
+      waterUniforms.uTime.value = elapsed;
+      boatGroup.position.z += dt * 1.45;
+      if (boatGroup.position.z > 28) boatGroup.position.z = -36;
+      boatGroup.position.y = -0.1 + Math.sin(elapsed * 2.2) * 0.04;
+      boatGroup.rotation.z = Math.sin(elapsed * 1.5) * 0.02;
+
+      // 3. Subtle Neon Pulse
+      for (let i = 0; i < neonLights.length; i++) {
+        const n = neonLights[i];
+        const pulse = Math.sin(elapsed * 2.6 + n.phase) * 0.07;
+        if (n.boost > 0) n.boost = Math.max(0, n.boost - dt * 1.5);
+        n.light.intensity = n.base * (1 + pulse + n.boost * 0.5);
+      }
+
+      // 4. Falling Neon Rain
+      if (rainEnabled) {
+        for (let i = 0; i < rainCount; i++) {
+          const r = rainDrops[i];
+          r.y -= r.speed * dt;
+          if (r.y < 0) {
+            r.y = 22 + Math.random() * 4;
+            r.x = (Math.random() - 0.5) * 32;
+            r.z = -36 + Math.random() * 64;
+          }
+          dummy.position.set(r.x, r.y, r.z);
+          dummy.rotation.set(0, 0, 0.06);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          rainInst.setMatrixAt(i, dummy.matrix);
+        }
+        rainInst.instanceMatrix.needsUpdate = true;
+      }
+
+      // 5. Camera Choreography
+      if (introActive) {
+        introProgress = Math.min(1, introProgress + dt * 0.28);
+        const ease = 1 - Math.pow(1 - introProgress, 3);
+        camera.position.lerpVectors(new THREE.Vector3(5, 14.5, 38), defaultCamPos, ease);
+        controls.target.lerpVectors(new THREE.Vector3(0, 6.5, -16), defaultTarget, ease);
+        if (introProgress >= 1) introActive = false;
+      } else if (resetActive) {
+        camera.position.lerp(defaultCamPos, Math.min(1, dt * 3.5));
+        controls.target.lerp(defaultTarget, Math.min(1, dt * 3.5));
+        if (camera.position.distanceTo(defaultCamPos) < 0.08) resetActive = false;
+      } else if (cinematicMode) {
+        cinematicTime += dt * 0.16;
+        camGoalPos.set(
+          Math.sin(cinematicTime) * 4.5,
+          4.2 + Math.sin(cinematicTime * 1.5) * 1.2,
+          19.0 + Math.cos(cinematicTime * 0.8) * 11.0
+        );
+        camGoalTarget.set(Math.sin(cinematicTime * 0.5) * 2.5, 5.5, -14.0);
+        camera.position.lerp(camGoalPos, Math.min(1, dt * 1.4));
+        controls.target.lerp(camGoalTarget, Math.min(1, dt * 1.4));
+      }
+
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -8, 8);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, 1.5, 14);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -32, 20);
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 19. RESIZE, STARTUP & CLEANUP
+    // =========================================================================
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    }
+    window.addEventListener('resize', onResize);
+
+    window.addEventListener('beforeunload', () => {
+      cancelAnimationFrame(animFrameId);
+      clearInterval(clockInterval);
+      clearTimeout(chimeTimer);
+      window.removeEventListener('resize', onResize);
+      controls.dispose();
+      disposables.geometries.forEach((g) => g.dispose());
+      disposables.materials.forEach((m) => m.dispose());
+      disposables.textures.forEach((t) => t.dispose());
+      renderer.dispose();
+      if (audioCtx) audioCtx.close();
+    });
+
+    setProgress(100);
+    animate();
+    requestAnimationFrame(() => {
+      setTimeout(() => loadingScreen.classList.add('hidden'), 450);
+    });
+  </script>
+</body>
+</html>

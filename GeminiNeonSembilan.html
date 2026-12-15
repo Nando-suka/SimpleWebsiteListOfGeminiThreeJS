@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Procedural Earth — Three.js + GLSL</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #02040d;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #a8d8ff;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    #hud {
+      position: fixed;
+      bottom: 18px;
+      left: 20px;
+      pointer-events: none;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(130, 215, 255, 0.55);
+      user-select: none;
+    }
+
+    /* Subtle dark-neon styling for lil-gui */
+    .lil-gui {
+      --background-color: rgba(6, 12, 28, 0.82);
+      --text-color: #cdeaff;
+      --title-background-color: rgba(10, 22, 48, 0.9);
+      --widget-color: rgba(0, 240, 255, 0.14);
+      --hover-color: rgba(0, 240, 255, 0.25);
+      --focus-color: rgba(0, 240, 255, 0.35);
+      --number-color: #00f0ff;
+      --string-color: #ff47b6;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(0, 240, 255, 0.18);
+      border-radius: 6px;
+    }
+  </style>
+
+  <!-- ES Module Import Map for Three.js (r170) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">Drag to Orbit · Scroll to Zoom</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
+
+    // =========================================================================
+    // 1. CENTRALIZED CONFIG & SHADER UNIFORMS
+    // =========================================================================
+    const CONFIG = {
+      glowIntensity: 1.2,
+      bloomRadius: 0.6,
+      bloomThreshold: 0.1,
+      rotationSpeed: 0.12,
+      cloudDriftSpeed: 0.035,
+      autoRotateResumeDelayMs: 3000,
+      starCount: 3800,
+      atmosphereColor: '#1e90ff',
+      landColor: '#00f0ff',
+      accentColor: '#ff2a9d',
+      sunDirection: new THREE.Vector3(1.0, 0.35, 0.85).normalize(),
+    };
+
+    const UNIFORMS = {
+      shared: {
+        uTime: { value: 0 },
+        uSunDir: { value: CONFIG.sunDirection.clone() },
+      },
+      earth: {
+        uOceanDeep: { value: new THREE.Color('#020717') },
+        uOceanMid: { value: new THREE.Color('#061534') },
+        uLandColor: { value: new THREE.Color(CONFIG.landColor) },
+        uAccentColor: { value: new THREE.Color(CONFIG.accentColor) },
+        uAtmoColor: { value: new THREE.Color(CONFIG.atmosphereColor) },
+        uCityColor: { value: new THREE.Color('#ffaa38') },
+      },
+      atmosphere: {
+        uColor: { value: new THREE.Color(CONFIG.atmosphereColor) },
+      },
+      clouds: {
+        uColor: { value: new THREE.Color('#a6e8ff') },
+      },
+      nebula: {
+        uColorA: { value: new THREE.Color('#02040f') },
+        uColorB: { value: new THREE.Color('#0b163d') },
+        uColorC: { value: new THREE.Color('#280b38') },
+      },
+    };
+
+    // =========================================================================
+    // 2. SHARED GLSL NOISE LIBRARY (3D Simplex Noise + FBM)
+    // =========================================================================
+    const GLSL_NOISE = /* glsl */ `
+      vec4 permute(vec4 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
+      vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+      float snoise(vec3 v) {
+        const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+        const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+
+        vec3 i  = floor(v + dot(v, C.yyy));
+        vec3 x0 = v - i + dot(i, C.xxx);
+
+        vec3 g = step(x0.yzx, x0.xyz);
+        vec3 l = 1.0 - g;
+        vec3 i1 = min(g.xyz, l.zxy);
+        vec3 i2 = max(g.xyz, l.zxy);
+
+        vec3 x1 = x0 - i1 + C.xxx;
+        vec3 x2 = x0 - i2 + C.yyy;
+        vec3 x3 = x0 - D.yyy;
+
+        i = mod(i, 289.0);
+        vec4 p = permute(permute(permute(
+                  i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+
+        float n_ = 1.0 / 7.0;
+        vec3 ns = n_ * D.wyz - D.xzx;
+
+        vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+        vec4 x_ = floor(j * ns.z);
+        vec4 y_ = floor(j - 7.0 * x_);
+
+        vec4 x = x_ * ns.x + ns.yyyy;
+        vec4 y = y_ * ns.x + ns.yyyy;
+        vec4 h = 1.0 - abs(x) - abs(y);
+
+        vec4 b0 = vec4(x.xy, y.xy);
+        vec4 b1 = vec4(x.zw, y.zw);
+
+        vec4 s0 = floor(b0) * 2.0 + 1.0;
+        vec4 s1 = floor(b1) * 2.0 + 1.0;
+        vec4 sh = -step(h, vec4(0.0));
+
+        vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+        vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+
+        vec3 p0 = vec3(a0.xy, h.x);
+        vec3 p1 = vec3(a0.zw, h.y);
+        vec3 p2 = vec3(a1.xy, h.z);
+        vec3 p3 = vec3(a1.zw, h.w);
+
+        vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+        p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+
+        vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+        m = m * m;
+        return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+      }
+
+      float fbm(vec3 p, int octaves) {
+        float value = 0.0;
+        float amp = 0.5;
+        float freq = 1.0;
+        for (int i = 0; i < 6; i++) {
+          if (i >= octaves) break;
+          value += amp * snoise(p * freq);
+          freq *= 2.05;
+          amp *= 0.5;
+        }
+        return value;
+      }
+
+      float hash31(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.yzx + 33.33);
+        return fract((p.x + p.y) * p.z);
+      }
+
+      vec3 hash33(vec3 p) {
+        p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+        p += dot(p, p.yxz + 33.33);
+        return fract((p.xxy + p.yxx) * p.zyx);
+      }
+    `;
+
+    // =========================================================================
+    // 3. CUSTOM SHADERS
+    // =========================================================================
+
+    // --- 3A. Earth Surface Shader (Continents, Neon Wireframe, City Lights, Rim) ---
+    const EARTH_VERT = /* glsl */ `
+      varying vec3 vLocalPos;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+
+      void main() {
+        vLocalPos = position;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    const EARTH_FRAG = /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uOceanDeep;
+      uniform vec3 uOceanMid;
+      uniform vec3 uLandColor;
+      uniform vec3 uAccentColor;
+      uniform vec3 uAtmoColor;
+      uniform vec3 uCityColor;
+
+      varying vec3 vLocalPos;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+
+      ${GLSL_NOISE}
+
+      // Anti-aliased procedural line helper using screen-space derivatives
+      float aaLine(float signal, float width) {
+        float fw = max(fwidth(signal), 0.0001);
+        return 1.0 - smoothstep(width * 0.5, width * 0.5 + fw * 1.4, abs(signal));
+      }
+
+      void main() {
+        vec3 p = normalize(vLocalPos);
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDir);
+
+        float NdotL = dot(N, L);
+        float dayFactor = smoothstep(-0.22, 0.32, NdotL);
+        float nightFactor = smoothstep(0.16, -0.26, NdotL);
+
+        // Domain-warped FBM for organic continent shapes
+        vec3 warp = vec3(
+          fbm(p * 1.7 + vec3(3.1, 1.7, 5.2), 3),
+          fbm(p * 1.7 + vec3(8.3, 2.8, 1.4), 3),
+          fbm(p * 1.7 + vec3(2.4, 6.1, 4.9), 3)
+        );
+        float elevation = fbm(p * 2.15 + warp * 0.42, 6);
+        float seaLevel = 0.04;
+
+        float landMask = smoothstep(seaLevel - 0.015, seaLevel + 0.015, elevation);
+        float coastGlow = exp(-abs(elevation - seaLevel) * 52.0);
+
+        // Seamless spherical grid (periodic sin avoids atan() antimeridian seam)
+        float lon = atan(p.z, p.x);
+        float lat = asin(clamp(p.y, -1.0, 1.0));
+        float poleFade = smoothstep(0.985, 0.84, abs(p.y));
+
+        float lonGrid = aaLine(sin(lon * 18.0), 0.045) * poleFade;
+        float latGrid = aaLine(sin(lat * 18.0), 0.045);
+        float grid = max(lonGrid, latGrid);
+
+        // Topographic elevation contour lines on landmasses
+        float contours = aaLine(sin((elevation - seaLevel) * 58.0), 0.06) * landMask;
+
+        // Ocean shading: deep navy with subtle specular and faint bathymetry grid
+        float oceanDepth = smoothstep(-0.55, seaLevel, elevation);
+        vec3 oceanCol = mix(uOceanDeep, uOceanMid, oceanDepth * (0.35 + 0.65 * dayFactor));
+        oceanCol += uLandColor * grid * 0.045 * (0.4 + 0.6 * dayFactor);
+
+        // Subtle ocean specular highlight on the day side
+        vec3 H = normalize(L + V);
+        float spec = pow(max(dot(N, H), 0.0), 48.0) * (1.0 - landMask) * dayFactor;
+        oceanCol += uAtmoColor * spec * 0.28;
+
+        // Landmass neon wireframe: cyan-to-magenta gradient driven by elevation & noise
+        float magentaMix = smoothstep(0.08, 0.45, elevation) * 0.75
+                         + smoothstep(-0.2, 0.5, snoise(p * 4.0 + 1.5)) * 0.25;
+        vec3 neonLandTint = mix(uLandColor, uAccentColor, clamp(magentaMix, 0.0, 1.0));
+
+        // Dark translucent land fill + glowing grid, contours, and shoreline
+        vec3 landFill = mix(vec3(0.01, 0.03, 0.09), neonLandTint * 0.14, dayFactor * 0.75 + 0.25);
+        float wireIntensity = max(grid * 0.85, contours * 0.95);
+        vec3 wireGlow = neonLandTint * wireIntensity * (0.42 + 0.68 * dayFactor);
+        vec3 coastLine = mix(uLandColor, uAccentColor, 0.25) * coastGlow * (0.55 + 0.75 * dayFactor);
+
+        vec3 surfaceCol = mix(oceanCol, landFill + wireGlow, landMask) + coastLine;
+
+        // Night-side city lights clustered on landmasses (away from extreme poles)
+        float urbanDensity = smoothstep(0.08, 0.52, snoise(p * 6.8 + vec3(4.2, -2.1, 3.7)));
+        float coastalBias = smoothstep(0.45, 0.04, elevation - seaLevel);
+        float habitability = landMask * smoothstep(0.88, 0.55, abs(p.y)) * (urbanDensity * 0.8 + coastalBias * 0.35);
+
+        // Two-scale 3D cell grid for sharp sparkling city clusters
+        vec3 cellA = floor(p * 88.0);
+        vec3 localA = fract(p * 88.0) - 0.5;
+        vec3 jitterA = (hash33(cellA) - 0.5) * 0.52;
+        float distA = length(localA - jitterA);
+        float activeA = step(0.62, hash31(cellA + 11.7));
+        float dotA = smoothstep(0.18, 0.03, distA) * activeA;
+
+        vec3 cellB = floor(p * 145.0);
+        vec3 localB = fract(p * 145.0) - 0.5;
+        vec3 jitterB = (hash33(cellB) - 0.5) * 0.55;
+        float distB = length(localB - jitterB);
+        float activeB = step(0.72, hash31(cellB + 29.3));
+        float dotB = smoothstep(0.20, 0.04, distB) * activeB;
+
+        float twinkle = 0.85 + 0.15 * sin(uTime * 2.2 + hash31(cellA) * 30.0);
+        float cities = (dotA * 1.15 + dotB * 0.75) * habitability * nightFactor * twinkle;
+        vec3 cityTint = mix(uCityColor, vec3(1.0, 0.9, 0.65), hash31(cellA + 5.1) * 0.5);
+        surfaceCol += cityTint * cities * 1.45;
+
+        // Inner Fresnel atmospheric rim on the globe edge
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+        surfaceCol += uAtmoColor * fresnel * (0.45 + 0.55 * dayFactor);
+
+        gl_FragColor = vec4(surfaceCol, 1.0);
+      }
+    `;
+
+    // --- 3B. Fresnel Atmosphere Halo Shell (BackSide Additive) ---
+    const ATMO_VERT = /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+
+      void main() {
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    const ATMO_FRAG = /* glsl */ `
+      uniform vec3 uColor;
+      uniform vec3 uSunDir;
+
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDir);
+
+        // On BackSide sphere, dot(N, V) is 0 at outer halo edge and ~ -0.5 at Earth limb
+        float viewDot = dot(N, V);
+        float rim = smoothstep(0.0, -0.52, viewDot);
+        float glow = pow(rim, 3.2);
+
+        // Brighter electric rim on the sunlit hemisphere, moody glow on the dark side
+        float sunBias = 0.42 + 0.58 * smoothstep(-0.4, 0.5, dot(N, L));
+        vec3 col = uColor * glow * sunBias * 1.25;
+
+        gl_FragColor = vec4(col, glow * sunBias);
+      }
+    `;
+
+    // --- 3C. Procedural Drifting Cloud Layer ---
+    const CLOUD_VERT = /* glsl */ `
+      varying vec3 vLocalPos;
+      varying vec3 vWorldNormal;
+
+      void main() {
+        vLocalPos = position;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+
+    const CLOUD_FRAG = /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uColor;
+
+      varying vec3 vLocalPos;
+      varying vec3 vWorldNormal;
+
+      ${GLSL_NOISE}
+
+      void main() {
+        vec3 p = normalize(vLocalPos);
+        vec3 N = normalize(vWorldNormal);
+        vec3 L = normalize(uSunDir);
+
+        // Gentle wind shear + domain-warped FBM clouds
+        vec3 drift = vec3(uTime * 0.025, uTime * 0.008, -uTime * 0.018);
+        vec3 q = p * 2.8 + drift;
+        vec3 warp = vec3(
+          fbm(q + vec3(1.7, 9.2, 3.4), 3),
+          fbm(q + vec3(8.3, 2.8, 5.1), 3),
+          fbm(q + vec3(4.1, 6.5, 2.2), 3)
+        );
+
+        float n = fbm(q + warp * 0.65, 5);
+        float cloudAlpha = smoothstep(0.14, 0.58, n);
+
+        float lit = 0.22 + 0.78 * smoothstep(-0.25, 0.45, dot(N, L));
+        vec3 col = uColor * lit * 0.65;
+
+        gl_FragColor = vec4(col, cloudAlpha * 0.34);
+      }
+    `;
+
+    // --- 3D. Twinkling Starfield Shader ---
+    const STAR_VERT = /* glsl */ `
+      uniform float uTime;
+      attribute float aSize;
+      attribute float aPhase;
+      attribute vec3 aColor;
+
+      varying vec3 vColor;
+      varying float vTwinkle;
+
+      void main() {
+        vColor = aColor;
+        vTwinkle = 0.55 + 0.45 * sin(uTime * (1.2 + fract(aPhase) * 2.2) + aPhase * 6.2831);
+
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * (260.0 / -mvPosition.z);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `;
+
+    const STAR_FRAG = /* glsl */ `
+      varying vec3 vColor;
+      varying float vTwinkle;
+
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        float core = smoothstep(0.5, 0.04, d);
+        gl_FragColor = vec4(vColor * vTwinkle, core * vTwinkle);
+      }
+    `;
+
+    // --- 3E. Faint Procedural Nebula Background Dome ---
+    const NEBULA_VERT = /* glsl */ `
+      varying vec3 vDir;
+
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+
+    const NEBULA_FRAG = /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uColorA;
+      uniform vec3 uColorB;
+      uniform vec3 uColorC;
+
+      varying vec3 vDir;
+
+      ${GLSL_NOISE}
+
+      void main() {
+        vec3 d = normalize(vDir);
+        float n1 = fbm(d * 2.2 + vec3(uTime * 0.004, 0.0, 0.0), 4) * 0.5 + 0.5;
+        float n2 = fbm(d * 3.6 - vec3(0.0, uTime * 0.003, 2.5), 4) * 0.5 + 0.5;
+
+        // Subtle galactic band + faint cyan/magenta nebula mist (kept below bloom threshold)
+        float band = exp(-abs(d.y * 1.4 + d.x * 0.35) * 2.4);
+        vec3 col = mix(uColorA, uColorB, smoothstep(0.32, 0.78, n1) * 0.75);
+        col = mix(col, uColorC, smoothstep(0.45, 0.85, n2) * band * 0.45);
+
+        gl_FragColor = vec4(col * 0.72, 1.0);
+      }
+    `;
+
+    // =========================================================================
+    // 4. SCENE, CAMERA, RENDERER & POST-PROCESSING
+    // =========================================================================
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      250
+    );
+    camera.position.set(0, 0.65, 3.6);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    document.body.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      CONFIG.glowIntensity,
+      CONFIG.bloomRadius,
+      CONFIG.bloomThreshold
+    );
+    const outputPass = new OutputPass();
+
+    composer.addPass(renderPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
+
+    // =========================================================================
+    // 5. WORLD OBJECTS (EARTH, CLOUDS, ATMOSPHERE, STARS, NEBULA)
+    // =========================================================================
+    const disposables = { geometries: [], materials: [] };
+
+    function track(mesh) {
+      if (mesh.geometry) disposables.geometries.push(mesh.geometry);
+      if (mesh.material) disposables.materials.push(mesh.material);
+      return mesh;
+    }
+
+    // Group holding the planet so tilt & rotation stay clean
+    const planetGroup = new THREE.Group();
+    planetGroup.rotation.z = THREE.MathUtils.degToRad(23.4); // Earth axial tilt
+    scene.add(planetGroup);
+
+    // 5A. Earth Globe
+    const earthGeo = new THREE.SphereGeometry(1.0, 96, 96);
+    const earthMat = new THREE.ShaderMaterial({
+      vertexShader: EARTH_VERT,
+      fragmentShader: EARTH_FRAG,
+      uniforms: {
+        ...UNIFORMS.shared,
+        ...UNIFORMS.earth,
+      },
+    });
+    const earthMesh = track(new THREE.Mesh(earthGeo, earthMat));
+    planetGroup.add(earthMesh);
+
+    // 5B. Drifting Cloud Shell
+    const cloudGeo = new THREE.SphereGeometry(1.022, 64, 64);
+    const cloudMat = new THREE.ShaderMaterial({
+      vertexShader: CLOUD_VERT,
+      fragmentShader: CLOUD_FRAG,
+      uniforms: {
+        ...UNIFORMS.shared,
+        ...UNIFORMS.clouds,
+      },
+      transparent: true,
+      depthWrite: false,
+    });
+    const cloudMesh = track(new THREE.Mesh(cloudGeo, cloudMat));
+    planetGroup.add(cloudMesh);
+
+    // 5C. Fresnel Atmosphere Halo
+    const atmoGeo = new THREE.SphereGeometry(1.16, 64, 64);
+    const atmoMat = new THREE.ShaderMaterial({
+      vertexShader: ATMO_VERT,
+      fragmentShader: ATMO_FRAG,
+      uniforms: {
+        uSunDir: UNIFORMS.shared.uSunDir,
+        ...UNIFORMS.atmosphere,
+      },
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    });
+    const atmoMesh = track(new THREE.Mesh(atmoGeo, atmoMat));
+    planetGroup.add(atmoMesh);
+
+    // 5D. Procedural Nebula Background Sphere
+    const nebulaGeo = new THREE.SphereGeometry(140, 32, 32);
+    const nebulaMat = new THREE.ShaderMaterial({
+      vertexShader: NEBULA_VERT,
+      fragmentShader: NEBULA_FRAG,
+      uniforms: {
+        uTime: UNIFORMS.shared.uTime,
+        ...UNIFORMS.nebula,
+      },
+      side: THREE.BackSide,
+      depthWrite: false,
+    });
+    const nebulaMesh = track(new THREE.Mesh(nebulaGeo, nebulaMat));
+    scene.add(nebulaMesh);
+
+    // 5E. Twinkling Starfield (3,800 points)
+    function createStarfield(count) {
+      const positions = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      const phases = new Float32Array(count);
+      const colors = new Float32Array(count * 3);
+
+      const palette = [
+        new THREE.Color('#cceeff'),
+        new THREE.Color('#88d8ff'),
+        new THREE.Color('#ffffff'),
+        new THREE.Color('#ff9ce6'),
+      ];
+
+      for (let i = 0; i < count; i++) {
+        // Uniform spherical distribution
+        const u = Math.random();
+        const v = Math.random();
+        const theta = 2.0 * Math.PI * u;
+        const phi = Math.acos(2.0 * v - 1.0);
+        const radius = 38 + Math.random() * 68;
+
+        positions[i * 3]     = radius * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+        positions[i * 3 + 2] = radius * Math.cos(phi);
+
+        sizes[i] = 0.6 + Math.pow(Math.random(), 2.8) * 2.4;
+        phases[i] = Math.random() * 10.0;
+
+        const c = palette[Math.floor(Math.random() * palette.length)];
+        colors[i * 3]     = c.r;
+        colors[i * 3 + 1] = c.g;
+        colors[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: STAR_VERT,
+        fragmentShader: STAR_FRAG,
+        uniforms: {
+          uTime: UNIFORMS.shared.uTime,
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+
+      return track(new THREE.Points(geo, mat));
+    }
+
+    const starfield = createStarfield(CONFIG.starCount);
+    scene.add(starfield);
+
+    // =========================================================================
+    // 6. INTERACTION (ORBIT CONTROLS + 3s AUTO-ROTATE RESUME) & LIL-GUI
+    // =========================================================================
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.enablePan = false;
+    controls.minDistance = 1.65;
+    controls.maxDistance = 8.5;
+
+    let isAutoRotating = true;
+    let resumeTimerId = null;
+
+    const onControlStart = () => {
+      isAutoRotating = false;
+      if (resumeTimerId !== null) {
+        clearTimeout(resumeTimerId);
+        resumeTimerId = null;
+      }
+    };
+
+    const onControlEnd = () => {
+      if (resumeTimerId !== null) clearTimeout(resumeTimerId);
+      resumeTimerId = setTimeout(() => {
+        isAutoRotating = true;
+        resumeTimerId = null;
+      }, CONFIG.autoRotateResumeDelayMs);
+    };
+
+    controls.addEventListener('start', onControlStart);
+    controls.addEventListener('end', onControlEnd);
+
+    // Minimal Control Panel
+    const gui = new GUI({ title: 'Neon Earth', width: 230 });
+    gui.add(CONFIG, 'glowIntensity', 0.0, 2.5, 0.05)
+      .name('Glow Intensity')
+      .onChange((v) => { bloomPass.strength = v; });
+
+    gui.add(CONFIG, 'rotationSpeed', 0.0, 0.8, 0.01)
+      .name('Rotation Speed');
+
+    gui.addColor(CONFIG, 'atmosphereColor')
+      .name('Atmosphere Color')
+      .onChange((hex) => {
+        UNIFORMS.atmosphere.uColor.value.set(hex);
+        UNIFORMS.earth.uAtmoColor.value.set(hex);
+      });
+
+    gui.addColor(CONFIG, 'landColor')
+      .name('Land Color')
+      .onChange((hex) => {
+        UNIFORMS.earth.uLandColor.value.set(hex);
+      });
+
+    // =========================================================================
+    // 7. ANIMATION LOOP, RESIZE & CLEANUP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let animFrameId = null;
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+
+      const delta = Math.min(clock.getDelta(), 0.05);
+      UNIFORMS.shared.uTime.value += delta;
+
+      if (isAutoRotating) {
+        earthMesh.rotation.y += CONFIG.rotationSpeed * delta;
+        cloudMesh.rotation.y += (CONFIG.rotationSpeed + CONFIG.cloudDriftSpeed) * delta;
+      } else {
+        // Clouds continue drifting gently even while inspecting the globe
+        cloudMesh.rotation.y += CONFIG.cloudDriftSpeed * 0.5 * delta;
+      }
+
+      starfield.rotation.y += 0.004 * delta;
+
+      controls.update();
+      composer.render();
+    }
+
+    function onResize() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(width, height);
+      composer.setSize(width, height);
+    }
+
+    function dispose() {
+      if (animFrameId !== null) cancelAnimationFrame(animFrameId);
+      if (resumeTimerId !== null) clearTimeout(resumeTimerId);
+
+      window.removeEventListener('resize', onResize);
+      controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('end', onControlEnd);
+
+      controls.dispose();
+      gui.destroy();
+
+      disposables.geometries.forEach((g) => g.dispose());
+      disposables.materials.forEach((m) => m.dispose());
+      composer.dispose();
+      renderer.dispose();
+    }
+
+    window.addEventListener('resize', onResize);
+    window.addEventListener('beforeunload', dispose);
+
+    animate();
+  </script>
+</body>
+</html>

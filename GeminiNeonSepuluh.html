@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iridescent Procedural Butterfly — Three.js</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050712;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(10, 14, 30, 0.55);
+      border: 1px solid rgba(130, 190, 255, 0.22);
+      color: rgba(220, 235, 255, 0.78);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+  </style>
+
+  <!-- Three.js r160 via jsDelivr CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hud">Move cursor to guide &bull; Drag to orbit &bull; Scroll to zoom</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // CONFIGURATION — Tweak colors, flight dynamics, and bloom here
+    // =========================================================================
+    const CONFIG = {
+      wings: {
+        colorPrimary:   0x00c2ff, // Electric blue
+        colorSecondary: 0x7a2eff, // Deep violet
+        colorAccent:    0xffcf56, // Iridescent gold
+        borderColor:    0x070914, // Dark velvet border
+        baseFlapSpeed:  10.5,     // Base wingbeats (rad/s)
+        climbFlapBoost: 6.5,      // Extra speed when climbing or hovering
+        glideFlapSpeed: 3.2,      // Slower cadence when descending/gliding
+        hindPhaseDelay: -0.42,    // Phase lag for hindwings (radians)
+        flapAmplitude:  1.05,     // Max stroke angle (radians)
+        tipFlexAmount:  0.42      // Aeroelastic bend toward wingtips
+      },
+      flight: {
+        pathScaleX: 3.6,
+        pathScaleY: 1.35,
+        pathScaleZ: 3.1,
+        baseHeight: 1.65,
+        hoverInterval: 9.0,       // Seconds between flower visits
+        hoverDuration: 3.8,       // Seconds spent hovering over a flower
+        pointerInfluence: 0.85,   // How strongly the butterfly tracks the pointer
+        pointerTimeout: 3.2       // Seconds before returning to autonomous flight
+      },
+      bloom: {
+        strength:  0.62,
+        radius:    0.55,
+        threshold: 0.36
+      },
+      particles: {
+        count: 260
+      }
+    };
+
+    // =========================================================================
+    // SCENE, CAMERA, RENDERER & POST-PROCESSING
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x060816, 0.042);
+
+    const camera = new THREE.PerspectiveCamera(
+      48,
+      window.innerWidth / window.innerHeight,
+      0.05,
+      100
+    );
+    camera.position.set(0.0, 2.8, 6.2);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 1.3, 0);
+    controls.minDistance = 1.8;
+    controls.maxDistance = 14.0;
+    controls.maxPolarAngle = Math.PI * 0.56;
+
+    // Bloom post-processing pipeline
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      CONFIG.bloom.strength,
+      CONFIG.bloom.radius,
+      CONFIG.bloom.threshold
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // =========================================================================
+    // LIGHTING
+    // =========================================================================
+    const ambientLight = new THREE.AmbientLight(0x3a4a7a, 0.85);
+    scene.add(ambientLight);
+
+    const moonLight = new THREE.DirectionalLight(0x8ec5ff, 1.6);
+    moonLight.position.set(5, 9, 4);
+    scene.add(moonLight);
+
+    const rimLight = new THREE.DirectionalLight(0xb56bff, 1.2);
+    rimLight.position.set(-6, 4, -5);
+    scene.add(rimLight);
+
+    // Soft local light attached to the butterfly so it subtly illuminates nearby flowers
+    const butterflyGlow = new THREE.PointLight(0x45caff, 1.4, 4.5, 2.0);
+    scene.add(butterflyGlow);
+
+    // =========================================================================
+    // DARK GRADIENT SKY DOME
+    // =========================================================================
+    function createSkyDome() {
+      const skyGeo = new THREE.SphereGeometry(45, 32, 24);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          uTopColor:     { value: new THREE.Color(0x030510) },
+          uHorizonColor: { value: new THREE.Color(0x111533) },
+          uBottomColor:  { value: new THREE.Color(0x050712) }
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldPos = worldPos.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uTopColor;
+          uniform vec3 uHorizonColor;
+          uniform vec3 uBottomColor;
+          varying vec3 vWorldPos;
+          void main() {
+            float h = normalize(vWorldPos).y;
+            vec3 col = mix(uHorizonColor, uTopColor, smoothstep(0.0, 0.55, max(h, 0.0)));
+            col = mix(col, uBottomColor, smoothstep(0.0, 0.35, max(-h, 0.0)));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyMat));
+    }
+    createSkyDome();
+
+    // Subtle dark reflective meadow floor
+    const groundGeo = new THREE.CircleGeometry(18, 64);
+    groundGeo.rotateX(-Math.PI / 2);
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: 0x070a18,
+      roughness: 0.85,
+      metalness: 0.15
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.position.y = -0.02;
+    scene.add(ground);
+
+    // =========================================================================
+    // WING SHADERS (VERTEX + FRAGMENT)
+    // =========================================================================
+    const wingVertexShader = /* glsl */ `
+      uniform float uTime;
+      uniform float uFlapPhase;
+      uniform float uPhaseOffset;
+      uniform float uFlapAmp;
+      uniform float uGlideBias;
+      uniform float uTipFlex;
+      uniform float uSide;        // +1.0 right wing, -1.0 left wing
+      uniform float uIsHindwing;  // 0.0 forewing, 1.0 hindwing
+
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vBendFactor;
+
+      void main() {
+        vUv = uv;
+
+        // Canonical wing space: x in [0, width] (root -> tip), z is chord (trailing -> leading)
+        vec3 pos = position;
+        float span = uv.x;   // 0 at thorax, 1 at wingtip
+        float chord = uv.y;  // 0 at trailing edge, 1 at leading edge
+
+        // Effective flap phase with fore/hindwing delay
+        float phase = uFlapPhase + uPhaseOffset;
+
+        // Subtle upward arch (camber) across the wing for natural fullness
+        pos.y += sin(span * 3.14159) * 0.035;
+
+        // Primary wingbeat angle around the thorax hinge
+        // Glide bias holds wings slightly elevated in a graceful shallow V
+        float baseAngle = sin(phase) * uFlapAmp + uGlideBias;
+
+        // Aeroelastic tip lag: proportional to angular velocity cos(phase)
+        // Increases nonlinearly toward the wingtip so tips flex smoothly
+        float flexWeight = pow(span, 1.85);
+        float tipLag = -cos(phase) * uTipFlex * flexWeight * (0.45 + 0.55 * uFlapAmp);
+
+        // Gentle chordwise twist (supination/pronation during stroke reversal)
+        float twist = -cos(phase) * 0.16 * span * (chord - 0.55);
+
+        // Fine organic flutter at high frequency
+        float microFlutter = sin(uTime * 11.0 + span * 5.0 + uPhaseOffset) * 0.012 * span;
+
+        float totalAngle = baseAngle + tipLag + microFlutter;
+
+        // Rotate canonical wing point around the Z-axis (hinge along body)
+        float c = cos(totalAngle);
+        float s = sin(totalAngle);
+        vec3 bentPos = vec3(
+          pos.x * c - pos.y * s,
+          pos.x * s + pos.y * c + twist,
+          pos.z
+        );
+
+        // Compute bent normal analytically from the local rotation angle
+        float normalAngle = totalAngle + tipLag * 0.65;
+        vec3 bentNormal = normalize(vec3(-sin(normalAngle), cos(normalAngle), -twist * 0.3));
+
+        // Mirror to left side when uSide = -1.0
+        bentPos.x *= uSide;
+        bentNormal.x *= uSide;
+
+        vBendFactor = flexWeight;
+
+        vec4 worldPos = modelMatrix * vec4(bentPos, 1.0);
+        vWorldPos = worldPos.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * bentNormal);
+
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    const wingFragmentShader = /* glsl */ `
+      uniform float uTime;
+      uniform float uIsHindwing;
+      uniform vec3 uColorPrimary;
+      uniform vec3 uColorSecondary;
+      uniform vec3 uColorAccent;
+      uniform vec3 uBorderColor;
+
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vBendFactor;
+
+      // Thin-film interference spectral shift based on view angle
+      vec3 thinFilmPalette(float t) {
+        vec3 a = vec3(0.50, 0.50, 0.55);
+        vec3 b = vec3(0.50, 0.45, 0.45);
+        vec3 c = vec3(1.00, 1.00, 1.00);
+        vec3 d = vec3(0.08, 0.34, 0.62); // Cyan -> Violet -> Gold spectrum
+        return a + b * cos(6.28318 * (c * t + d));
+      }
+
+      // Compute organic wing contour radius in polar space
+      void getWingSilhouette(vec2 uv, out float r, out float a, out float rMax) {
+        if (uIsHindwing < 0.5) {
+          // Forewing: swept apex, graceful outer margin
+          vec2 center = vec2(0.02, 0.30);
+          vec2 p = uv - center;
+          r = length(p);
+          a = atan(p.y, p.x);
+
+          float upperApex  = 0.84 * exp(-pow((a - 0.46) * 1.25, 2.0));
+          float lowerSweep = 0.44 * exp(-pow((a + 0.12) * 1.45, 2.0));
+          float scallop = 0.013 * sin(a * 19.0) * smoothstep(0.68, 0.32, a) * smoothstep(-0.75, -0.35, a);
+          rMax = upperApex + lowerSweep * 0.45 + scallop;
+          rMax = min(rMax, 0.94);
+        } else {
+          // Hindwing: broad scalloped fan with delicate lower tail curve
+          vec2 center = vec2(0.02, 0.72);
+          vec2 p = uv - center;
+          r = length(p);
+          a = atan(p.y, p.x);
+
+          float mainFan   = 0.75 * exp(-pow((a + 0.34) * 1.12, 2.0));
+          float tailLobe  = 0.34 * exp(-pow((a + 0.98) * 2.15, 2.0));
+          float scallop = 0.017 * sin(a * 17.0) * smoothstep(0.18, -0.08, a) * smoothstep(-1.22, -0.88, a);
+          rMax = mainFan + tailLobe * 0.52 + scallop;
+          rMax = min(rMax, 0.90);
+        }
+      }
+
+      void main() {
+        float r, a, rMax;
+        getWingSilhouette(vUv, r, a, rMax);
+
+        // Signed distance inside the wing (> 0 inside, < 0 outside)
+        float edgeDist = rMax - r;
+
+        // Soft clip near thorax root so attachment looks clean
+        float rootClip = smoothstep(0.0, 0.03, vUv.x);
+        float alphaMask = smoothstep(0.0, 0.028, edgeDist) * rootClip;
+        if (alphaMask < 0.015) discard;
+
+        float normR = clamp(r / max(rMax, 0.001), 0.0, 1.0);
+
+        // ---------------------------------------------------------------------
+        // 1. VIVID IRIDESCENT BASE GRADIENT (Electric Blue -> Violet -> Gold)
+        // ---------------------------------------------------------------------
+        vec3 baseCol = mix(uColorSecondary, uColorPrimary, smoothstep(0.10, 0.65, normR));
+
+        // Golden shimmer band radiating through the mid-wing and leading edge
+        float goldMask = smoothstep(0.45, 0.82, normR) * smoothstep(0.95, 0.68, normR);
+        float leadingGlow = smoothstep(0.15, 0.65, a) * (1.0 - uIsHindwing);
+        baseCol = mix(baseCol, uColorAccent, clamp(goldMask * 0.65 + leadingGlow * 0.28, 0.0, 0.85));
+
+        // Subtle wing-scale micro-shimmer texture
+        float scales = sin(vUv.x * 160.0) * sin(vUv.y * 120.0);
+        baseCol *= 0.94 + 0.06 * scales;
+
+        // ---------------------------------------------------------------------
+        // 2. THIN-FILM INTERFERENCE SHIMMER (View-angle dependent)
+        // ---------------------------------------------------------------------
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        vec3 normal = normalize(vWorldNormal);
+        float ndotv = abs(dot(normal, viewDir)); // Double-sided Fresnel
+        float fresnel = pow(1.0 - ndotv, 2.2);
+
+        float filmPhase = ndotv * 1.45 + normR * 0.55 + uTime * 0.06;
+        vec3 iridescence = thinFilmPalette(filmPhase);
+
+        // Blend thin-film sheen across the wing membrane
+        vec3 wingColor = mix(baseCol, iridescence * 1.35, 0.34 + fresnel * 0.52);
+        wingColor += uColorPrimary * fresnel * 0.35;
+
+        // ---------------------------------------------------------------------
+        // 3. ORGANIC VEIN LINES
+        // ---------------------------------------------------------------------
+        float veinFreq = uIsHindwing < 0.5 ? 11.5 : 10.0;
+        float branchWave = a * veinFreq + sin(normR * 5.2) * 0.55;
+        float radialVeins = 1.0 - smoothstep(0.0, 0.095, abs(sin(branchWave)) * (0.55 + normR * 0.55));
+
+        // Secondary forked veins toward the outer margin
+        float subVeins = 1.0 - smoothstep(0.0, 0.065, abs(sin(a * veinFreq * 2.0 + 0.4)));
+        subVeins *= smoothstep(0.42, 0.72, normR);
+
+        // Central discal cell loop
+        float cellLoop = 1.0 - smoothstep(0.0, 0.025, abs(normR - 0.38 - 0.05 * sin(a * 4.0)));
+        cellLoop *= smoothstep(-0.6, 0.5, a);
+
+        float veinMask = clamp(max(max(radialVeins * 0.85, subVeins * 0.5), cellLoop * 0.7), 0.0, 1.0);
+        veinMask *= smoothstep(0.06, 0.16, normR);
+
+        // Dark charcoal veins with a subtle gilded rim
+        vec3 veinCol = mix(uBorderColor, uColorAccent * 0.45, fresnel * 0.4);
+        wingColor = mix(wingColor, veinCol, veinMask * 0.78);
+
+        // ---------------------------------------------------------------------
+        // 4. DARK MARGINAL BORDER + WHITE DOTS
+        // ---------------------------------------------------------------------
+        float borderWidth = uIsHindwing < 0.5
+          ? mix(0.13, 0.085, smoothstep(0.55, -0.35, a))
+          : 0.115;
+
+        float borderMask = 1.0 - smoothstep(borderWidth * 0.55, borderWidth, edgeDist);
+        wingColor = mix(wingColor, uBorderColor, borderMask * 0.94);
+
+        // White marginal dots nestled inside the dark border
+        float dotSpacing = uIsHindwing < 0.5 ? 4.4 : 4.1;
+        float cellAngle = fract(a * dotSpacing) - 0.5;
+        float dotRadialOffset = (edgeDist - borderWidth * 0.46) / borderWidth;
+        float dotDist = length(vec2(cellAngle * 1.15, dotRadialOffset * 2.3));
+        float dotShape = 1.0 - smoothstep(0.14, 0.28, dotDist);
+
+        // Keep dots strictly along the outer margin (not on the inner body edge)
+        float dotZone = uIsHindwing < 0.5
+          ? smoothstep(0.75, 0.42, a) * smoothstep(-0.68, -0.32, a)
+          : smoothstep(0.15, -0.10, a) * smoothstep(-1.15, -0.82, a);
+
+        float whiteDots = dotShape * dotZone * borderMask;
+        wingColor = mix(wingColor, vec3(1.18, 1.24, 1.35), whiteDots * 0.95);
+
+        // Subtle emissive boost so iridescent highlights catch UnrealBloomPass
+        wingColor *= 1.05 + 0.35 * (1.0 - borderMask) * (0.4 + 0.6 * fresnel);
+
+        // Soft translucent outer edge & delicate membrane translucency
+        float edgeTranslucency = smoothstep(0.0, 0.065, edgeDist);
+        float finalAlpha = alphaMask * mix(0.68, 0.94, edgeTranslucency);
+
+        gl_FragColor = vec4(wingColor, finalAlpha);
+      }
+    `;
+
+    // =========================================================================
+    // PROCEDURAL BUTTERFLY MODEL
+    // =========================================================================
+    function createButterfly() {
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group(); // Used for banking & bobbing
+      root.add(bodyPivot);
+
+      // Dark iridescent velvet material for head, thorax, abdomen, antennae
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x121526,
+        roughness: 0.42,
+        metalness: 0.35,
+        emissive: 0x0b1633,
+        emissiveIntensity: 0.35
+      });
+
+      const eyeMat = new THREE.MeshStandardMaterial({
+        color: 0x1a0c24,
+        roughness: 0.12,
+        metalness: 0.6,
+        emissive: 0x3b1f6b,
+        emissiveIntensity: 0.4
+      });
+
+      // Head (+Z is forward)
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 16), bodyMat);
+      head.position.set(0, 0.02, 0.31);
+      head.scale.set(1.05, 0.92, 0.9);
+      bodyPivot.add(head);
+
+      // Compound eyes
+      [-1, 1].forEach((side) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), eyeMat);
+        eye.position.set(side * 0.048, 0.028, 0.33);
+        bodyPivot.add(eye);
+      });
+
+      // Thorax (capsule aligned along Z)
+      const thorax = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.22, 10, 16), bodyMat);
+      thorax.rotation.x = Math.PI / 2;
+      thorax.position.set(0, 0.01, 0.12);
+      thorax.scale.set(0.95, 1.0, 1.05);
+      bodyPivot.add(thorax);
+
+      // Segmented tapered abdomen curving gently downward
+      const abdomenSegments = 6;
+      for (let i = 0; i < abdomenSegments; i++) {
+        const t = i / (abdomenSegments - 1);
+        const radius = THREE.MathUtils.lerp(0.056, 0.024, t);
+        const seg = new THREE.Mesh(new THREE.CapsuleGeometry(radius, 0.065, 8, 12), bodyMat);
+        seg.rotation.x = Math.PI / 2 + t * 0.16;
+        seg.position.set(0, -0.015 - t * t * 0.06, -0.05 - i * 0.082);
+        bodyPivot.add(seg);
+      }
+
+      // Two curved antennae with delicate clubbed tips
+      [-1, 1].forEach((side) => {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.022, 0.05, 0.35),
+          new THREE.Vector3(side * 0.09,  0.15, 0.50),
+          new THREE.Vector3(side * 0.19,  0.22, 0.65),
+          new THREE.Vector3(side * 0.26,  0.20, 0.76)
+        ]);
+        const antennaGeo = new THREE.TubeGeometry(curve, 18, 0.006, 6, false);
+        const antenna = new THREE.Mesh(antennaGeo, bodyMat);
+        bodyPivot.add(antenna);
+
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), bodyMat);
+        tip.position.set(side * 0.26, 0.20, 0.76);
+        tip.scale.set(0.9, 0.9, 1.5);
+        bodyPivot.add(tip);
+      });
+
+      // Shared wing uniform values (easy to tweak at runtime)
+      const sharedUniforms = {
+        uTime:           { value: 0 },
+        uFlapPhase:      { value: 0 },
+        uFlapAmp:        { value: CONFIG.wings.flapAmplitude },
+        uGlideBias:      { value: 0.0 },
+        uTipFlex:        { value: CONFIG.wings.tipFlexAmount },
+        uColorPrimary:   { value: new THREE.Color(CONFIG.wings.colorPrimary) },
+        uColorSecondary: { value: new THREE.Color(CONFIG.wings.colorSecondary) },
+        uColorAccent:    { value: new THREE.Color(CONFIG.wings.colorAccent) },
+        uBorderColor:    { value: new THREE.Color(CONFIG.wings.borderColor) }
+      };
+
+      const wingMaterials = [];
+
+      function buildWing({ width, height, side, isHindwing, zOffset, yOffset }) {
+        // High-subdivision plane for silky aeroelastic bending
+        const geo = new THREE.PlaneGeometry(width, height, 44, 32);
+        geo.translate(width * 0.5, 0, 0); // Pivot right at thorax (x = 0)
+        geo.rotateX(Math.PI / 2);         // Map UV +Y (leading edge) to +Z (forward)
+
+        const mat = new THREE.ShaderMaterial({
+          vertexShader: wingVertexShader,
+          fragmentShader: wingFragmentShader,
+          side: THREE.DoubleSide,
+          transparent: true,
+          depthWrite: true,
+          uniforms: {
+            ...sharedUniforms,
+            uSide:        { value: side },
+            uIsHindwing:  { value: isHindwing ? 1.0 : 0.0 },
+            uPhaseOffset: { value: isHindwing ? CONFIG.wings.hindPhaseDelay : 0.0 }
+          }
+        });
+        wingMaterials.push(mat);
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(side * 0.045, yOffset, zOffset);
+        mesh.frustumCulled = false;
+        bodyPivot.add(mesh);
+      }
+
+      // Forewings (right & left)
+      buildWing({ width: 1.08, height: 0.95, side:  1, isHindwing: false, zOffset:  0.22, yOffset: 0.032 });
+      buildWing({ width: 1.08, height: 0.95, side: -1, isHindwing: false, zOffset:  0.22, yOffset: 0.032 });
+
+      // Hindwings (right & left, slightly lower & behind forewings)
+      buildWing({ width: 0.86, height: 0.86, side:  1, isHindwing: true,  zOffset: -0.10, yOffset: 0.012 });
+      buildWing({ width: 0.86, height: 0.86, side: -1, isHindwing: true,  zOffset: -0.10, yOffset: 0.012 });
+
+      scene.add(root);
+      return { root, bodyPivot, sharedUniforms, wingMaterials };
+    }
+
+    const butterfly = createButterfly();
+
+    // =========================================================================
+    // GLOWING PROCEDURAL FLOWERS
+    // =========================================================================
+    const flowerHoverTargets = [];
+
+    function createGlowingFlowers() {
+      const flowerSpecs = [
+        { x: -2.4, z:  1.6, h: 1.15, hue: 0x38d6ff },
+        { x:  2.3, z:  1.4, h: 1.35, hue: 0xc255ff },
+        { x: -1.6, z: -2.2, h: 1.25, hue: 0xffb84d },
+        { x:  2.1, z: -1.9, h: 1.05, hue: 0x55ffe0 },
+        { x:  0.1, z:  0.4, h: 0.95, hue: 0x8b6bff },
+        { x: -3.2, z: -0.6, h: 1.10, hue: 0xff6bd6 }
+      ];
+
+      const stemMat = new THREE.MeshStandardMaterial({
+        color: 0x102832,
+        roughness: 0.7,
+        emissive: 0x09242e,
+        emissiveIntensity: 0.5
+      });
+
+      const petalGeo = new THREE.SphereGeometry(0.18, 12, 10);
+      petalGeo.scale(0.55, 0.16, 1.35);
+      petalGeo.translate(0, 0, 0.16);
+
+      flowerSpecs.forEach((spec, idx) => {
+        const flowerGroup = new THREE.Group();
+
+        // Gently curved stem
+        const leanX = Math.sin(idx * 2.1) * 0.18;
+        const leanZ = Math.cos(idx * 1.7) * 0.18;
+        const stemCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(spec.x, 0, spec.z),
+          new THREE.Vector3(spec.x + leanX * 0.5, spec.h * 0.55, spec.z + leanZ * 0.5),
+          new THREE.Vector3(spec.x + leanX, spec.h, spec.z + leanZ)
+        ]);
+        const stem = new THREE.Mesh(
+          new THREE.TubeGeometry(stemCurve, 14, 0.022, 6, false),
+          stemMat
+        );
+        flowerGroup.add(stem);
+
+        // Blossom head
+        const blossom = new THREE.Group();
+        blossom.position.set(spec.x + leanX, spec.h, spec.z + leanZ);
+
+        const petalMat = new THREE.MeshStandardMaterial({
+          color: spec.hue,
+          emissive: spec.hue,
+          emissiveIntensity: 0.65,
+          roughness: 0.3,
+          transparent: true,
+          opacity: 0.86,
+          side: THREE.DoubleSide
+        });
+
+        const petalCount = 6;
+        for (let p = 0; p < petalCount; p++) {
+          const petal = new THREE.Mesh(petalGeo, petalMat);
+          petal.rotation.y = (p / petalCount) * Math.PI * 2;
+          petal.rotation.x = -0.32;
+          blossom.add(petal);
+        }
+
+        // Glowing stamen core (triggers subtle bloom)
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), coreMat);
+        core.position.y = 0.03;
+        blossom.add(core);
+
+        flowerGroup.add(blossom);
+        scene.add(flowerGroup);
+
+        // Store hover point slightly above each blossom
+        flowerHoverTargets.push({
+          position: new THREE.Vector3(spec.x + leanX, spec.h + 0.42, spec.z + leanZ),
+          blossom
+        });
+      });
+    }
+    createGlowingFlowers();
+
+    // =========================================================================
+    // FLOATING POLLEN & FIREFLY PARTICLES
+    // =========================================================================
+    function createFireflies() {
+      const count = CONFIG.particles.count;
+      const positions = new Float32Array(count * 3);
+      const phases = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      const colors = new Float32Array(count * 3);
+
+      const palette = [
+        new THREE.Color(0x52d6ff),
+        new THREE.Color(0xc57bff),
+        new THREE.Color(0xffda6b)
+      ];
+
+      for (let i = 0; i < count; i++) {
+        const radius = 1.2 + Math.random() * 8.5;
+        const theta = Math.random() * Math.PI * 2;
+        positions[i * 3]     = Math.cos(theta) * radius;
+        positions[i * 3 + 1] = 0.2 + Math.random() * 4.8;
+        positions[i * 3 + 2] = Math.sin(theta) * radius;
+
+        phases[i] = Math.random() * Math.PI * 2;
+        sizes[i]  = 16.0 + Math.random() * 28.0;
+
+        const c = palette[i % palette.length];
+        colors[i * 3]     = c.r;
+        colors[i * 3 + 1] = c.g;
+        colors[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aPhase',   new THREE.BufferAttribute(phases, 1));
+      geo.setAttribute('aSize',    new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aColor',   new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        },
+        vertexShader: /* glsl */ `
+          attribute float aPhase;
+          attribute float aSize;
+          attribute vec3 aColor;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vPulse;
+
+          void main() {
+            vColor = aColor;
+            vec3 pos = position;
+
+            // Gentle drifting curl-like motion
+            pos.x += sin(uTime * 0.45 + aPhase) * 0.35;
+            pos.y += cos(uTime * 0.35 + aPhase * 1.7) * 0.28;
+            pos.z += sin(uTime * 0.40 + aPhase * 2.3) * 0.35;
+
+            vPulse = 0.45 + 0.55 * sin(uTime * 1.8 + aPhase * 3.0);
+
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            gl_PointSize = aSize * uPixelRatio * (1.0 / -mvPosition.z) * (0.7 + 0.3 * vPulse);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vPulse;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float glow = pow(1.0 - d * 2.0, 2.4);
+            gl_FragColor = vec4(vColor * (1.1 + vPulse * 0.6), glow * 0.85 * vPulse);
+          }
+        `
+      });
+
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+      return mat;
+    }
+
+    const fireflyMat = createFireflies();
+
+    // =========================================================================
+    // POINTER INTERACTION (GENTLE FOLLOW WITHOUT FIGHTING ORBITCONTROLS)
+    // =========================================================================
+    const pointerNDC = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+    const pointerTarget = new THREE.Vector3(0, 1.8, 0);
+    const dragPlane = new THREE.Plane();
+    const planeNormal = new THREE.Vector3();
+    let isOrbitDragging = false;
+    let lastPointerMoveTime = -10;
+
+    function updatePointerTarget(clientX, clientY) {
+      pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+
+      // Intersect ray with a camera-facing plane passing through the scene center
+      camera.getWorldDirection(planeNormal);
+      dragPlane.setFromNormalAndCoplanarPoint(planeNormal, new THREE.Vector3(0, 1.6, 0));
+      raycaster.setFromCamera(pointerNDC, camera);
+
+      const hit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(dragPlane, hit)) {
+        hit.x = THREE.MathUtils.clamp(hit.x, -4.5, 4.5);
+        hit.y = THREE.MathUtils.clamp(hit.y, 0.65, 3.8);
+        hit.z = THREE.MathUtils.clamp(hit.z, -4.5, 4.5);
+        pointerTarget.copy(hit);
+        lastPointerMoveTime = clock.getElapsedTime();
+      }
+    }
+
+    window.addEventListener('pointerdown', () => { isOrbitDragging = true; });
+    window.addEventListener('pointerup',   () => { isOrbitDragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!isOrbitDragging) updatePointerTarget(e.clientX, e.clientY);
+    });
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        updatePointerTarget(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    // =========================================================================
+    // FLIGHT PATH, HOVERING STATE & ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    // Smooth 3D Lissajous + harmonic modulation flight path
+    function sampleLissajousPath(t, out) {
+      out.set(
+        Math.sin(t * 0.42) * CONFIG.flight.pathScaleX + Math.sin(t * 0.91) * 0.55,
+        CONFIG.flight.baseHeight + Math.sin(t * 0.68) * CONFIG.flight.pathScaleY + Math.cos(t * 0.31) * 0.35,
+        Math.cos(t * 0.34) * CONFIG.flight.pathScaleZ + Math.sin(t * 0.77) * 0.55
+      );
+      return out;
+    }
+
+    const currentPos = new THREE.Vector3(0, 2.0, 0);
+    const desiredPos = new THREE.Vector3();
+    const prevPos    = new THREE.Vector3(0, 2.0, 0);
+    const velocity   = new THREE.Vector3(0, 0, 1);
+    const prevVel    = new THREE.Vector3(0, 0, 1);
+    const accel      = new THREE.Vector3();
+    const forwardDir = new THREE.Vector3(0, 0, 1);
+    const lookMatrix = new THREE.Matrix4();
+    const targetQuat = new THREE.Quaternion();
+    const upVec      = new THREE.Vector3(0, 1, 0);
+
+    let flapPhase = 0;
+    let smoothBank = 0;
+    let smoothFlapSpeed = CONFIG.wings.baseFlapSpeed;
+    let smoothGlideBias = 0;
+
+    // Flower hovering state
+    let hoverTimer = 4.5;
+    let isHovering = false;
+    let hoverWeight = 0;
+    let activeFlowerIndex = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Autonomous Flower-Hovering Scheduler
+      hoverTimer -= dt;
+      if (hoverTimer <= 0) {
+        isHovering = !isHovering;
+        if (isHovering) {
+          activeFlowerIndex = (activeFlowerIndex + 1 + Math.floor(Math.random() * 2)) % flowerHoverTargets.length;
+          hoverTimer = CONFIG.flight.hoverDuration;
+        } else {
+          hoverTimer = CONFIG.flight.hoverInterval;
+        }
+      }
+
+      // Pointer attraction weight fades out gently after inactivity
+      const sincePointer = elapsed - lastPointerMoveTime;
+      const pointerActive = THREE.MathUtils.clamp(
+        1.0 - (sincePointer - (CONFIG.flight.pointerTimeout - 1.2)) / 1.2,
+        0.0,
+        1.0
+      );
+
+      // Pause flower hovering while user is actively guiding with the pointer
+      const targetHoverWeight = (isHovering && pointerActive < 0.25) ? 1.0 : 0.0;
+      hoverWeight = THREE.MathUtils.lerp(hoverWeight, targetHoverWeight, 1.0 - Math.exp(-2.2 * dt));
+
+      // 2. Compute Target 3D Position
+      sampleLissajousPath(elapsed, desiredPos);
+
+      if (hoverWeight > 0.001) {
+        const flowerPos = flowerHoverTargets[activeFlowerIndex].position;
+        const hoverOrbit = new THREE.Vector3(
+          Math.cos(elapsed * 2.1) * 0.16,
+          Math.sin(elapsed * 3.4) * 0.08,
+          Math.sin(elapsed * 2.1) * 0.16
+        );
+        desiredPos.lerp(flowerPos.clone().add(hoverOrbit), hoverWeight);
+      }
+
+      if (pointerActive > 0.001) {
+        desiredPos.lerp(pointerTarget, pointerActive * CONFIG.flight.pointerInfluence);
+      }
+
+      // Smooth spring-damped movement toward desired position
+      prevPos.copy(currentPos);
+      currentPos.lerp(desiredPos, 1.0 - Math.exp(-2.4 * dt));
+
+      // Velocity & lateral acceleration for banking and variable flap speed
+      prevVel.copy(velocity);
+      velocity.subVectors(currentPos, prevPos).divideScalar(Math.max(dt, 0.001));
+      accel.subVectors(velocity, prevVel).divideScalar(Math.max(dt, 0.001));
+
+      const speed = velocity.length();
+      const climbRate = velocity.y;
+
+      // 3. Variable Wing Flap Speed (fast when climbing/hovering, slow when gliding)
+      let targetFlapSpeed = CONFIG.wings.baseFlapSpeed;
+      let targetGlideBias = 0.0;
+      let targetFlapAmp   = CONFIG.wings.flapAmplitude;
+
+      if (hoverWeight > 0.35) {
+        // Quick, buoyant hover flutter
+        targetFlapSpeed = CONFIG.wings.baseFlapSpeed + CONFIG.wings.climbFlapBoost * 0.85;
+        targetFlapAmp   = CONFIG.wings.flapAmplitude * 0.92;
+      } else if (climbRate > 0.12) {
+        // Vigorous climbing wingbeats
+        const climbFactor = THREE.MathUtils.clamp(climbRate / 1.4, 0, 1);
+        targetFlapSpeed = CONFIG.wings.baseFlapSpeed + climbFactor * CONFIG.wings.climbFlapBoost;
+      } else if (climbRate < -0.18 && speed > 0.45) {
+        // Graceful downward glide
+        const glideFactor = THREE.MathUtils.clamp((-climbRate - 0.18) / 1.1, 0, 1);
+        targetFlapSpeed = THREE.MathUtils.lerp(CONFIG.wings.baseFlapSpeed, CONFIG.wings.glideFlapSpeed, glideFactor);
+        targetGlideBias = 0.32 * glideFactor;
+        targetFlapAmp   = THREE.MathUtils.lerp(CONFIG.wings.flapAmplitude, 0.36, glideFactor);
+      }
+
+      smoothFlapSpeed = THREE.MathUtils.lerp(smoothFlapSpeed, targetFlapSpeed, 1.0 - Math.exp(-4.5 * dt));
+      smoothGlideBias = THREE.MathUtils.lerp(smoothGlideBias, targetGlideBias, 1.0 - Math.exp(-3.5 * dt));
+      flapPhase += dt * smoothFlapSpeed;
+
+      // 4. Orientation: Pitch Follows Flight Direction + Banking Into Turns
+      if (speed > 0.08) {
+        forwardDir.copy(velocity).normalize();
+        // Keep pitch natural (gentle nose-up when hovering, follows climb/dive in flight)
+        forwardDir.y = THREE.MathUtils.clamp(forwardDir.y + hoverWeight * 0.35, -0.55, 0.65);
+        forwardDir.normalize();
+
+        // Matrix4.lookAt(eye, target, up) aligns +Z along (eye - target)
+        const lookAhead = currentPos.clone().add(forwardDir);
+        lookMatrix.lookAt(lookAhead, currentPos, upVec);
+        targetQuat.setFromRotationMatrix(lookMatrix);
+        butterfly.root.quaternion.slerp(targetQuat, 1.0 - Math.exp(-5.5 * dt));
+      }
+
+      // Compute banking (roll) from lateral turn acceleration
+      const turnCrossY = forwardDir.x * accel.z - forwardDir.z * accel.x;
+      const targetBank = THREE.MathUtils.clamp(turnCrossY * 0.22, -0.68, 0.68) * (1.0 - hoverWeight * 0.7);
+      smoothBank = THREE.MathUtils.lerp(smoothBank, targetBank, 1.0 - Math.exp(-4.5 * dt));
+
+      // Gentle body bobbing synchronized inversely with wing downstroke
+      const wingBob = -Math.sin(flapPhase) * 0.048 * (targetFlapAmp / CONFIG.wings.flapAmplitude);
+      butterfly.bodyPivot.position.y = wingBob;
+      butterfly.bodyPivot.rotation.z = smoothBank;
+
+      butterfly.root.position.copy(currentPos);
+      butterflyGlow.position.copy(currentPos);
+
+      // 5. Update Shader Uniforms
+      butterfly.sharedUniforms.uTime.value      = elapsed;
+      butterfly.sharedUniforms.uFlapPhase.value = flapPhase;
+      butterfly.sharedUniforms.uGlideBias.value = smoothGlideBias;
+      butterfly.sharedUniforms.uFlapAmp.value   = THREE.MathUtils.lerp(
+        butterfly.sharedUniforms.uFlapAmp.value,
+        targetFlapAmp,
+        1.0 - Math.exp(-4.0 * dt)
+      );
+
+      fireflyMat.uniforms.uTime.value = elapsed;
+
+      // Subtle breathing sway on flower blossoms
+      flowerHoverTargets.forEach((f, i) => {
+        f.blossom.rotation.z = Math.sin(elapsed * 1.1 + i) * 0.06;
+        f.blossom.rotation.x = Math.cos(elapsed * 0.9 + i * 1.5) * 0.05;
+      });
+
+      controls.update();
+      composer.render();
+    }
+
+    animate();
+
+    // =========================================================================
+    // RESPONSIVE RESIZE HANDLER
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      fireflyMat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio, 2);
+    });
+  </script>
+</body>
+</html>

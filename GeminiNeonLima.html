@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INDONESIA POPULATION EXPLORER 3D — Interactive Demographic Intelligence</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js 0.160.0 ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    /* =========================================================
+       THEME TOKENS (DARK & LIGHT MODE)
+    ========================================================== */
+    :root[data-theme="dark"] {
+      --bg-primary: #060b16;
+      --bg-secondary: #0a1120;
+      --bg-card: rgba(13, 21, 38, 0.78);
+      --bg-card-solid: #0d1526;
+      --bg-elevated: rgba(20, 31, 56, 0.85);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(0, 229, 255, 0.28);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #00e5ff;
+      --accent-blue: #3b82f6;
+      --accent-violet: #8b5cf6;
+      --accent-teal: #14b8a6;
+      --header-bg: rgba(6, 11, 22, 0.82);
+      --table-hover: rgba(0, 229, 255, 0.06);
+      --shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+    }
+
+    :root[data-theme="light"] {
+      --bg-primary: #f1f5f9;
+      --bg-secondary: #e2e8f0;
+      --bg-card: rgba(255, 255, 255, 0.86);
+      --bg-card-solid: #ffffff;
+      --bg-elevated: rgba(241, 245, 249, 0.92);
+      --border-subtle: rgba(15, 23, 42, 0.1);
+      --border-strong: rgba(2, 132, 199, 0.35);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-cyan: #0284c7;
+      --accent-blue: #2563eb;
+      --accent-violet: #7c3aed;
+      --accent-teal: #0d9488;
+      --header-bg: rgba(248, 250, 252, 0.86);
+      --table-hover: rgba(2, 132, 199, 0.06);
+      --shadow-card: 0 10px 28px -10px rgba(15, 23, 42, 0.12);
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.3s ease, color 0.3s ease;
+      overflow-x: hidden;
+    }
+
+    .bg-grid-pattern {
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(0, 229, 255, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 85% 18%, rgba(139, 92, 246, 0.09) 0%, transparent 42%),
+        linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.25s ease, transform 0.25s ease, background-color 0.3s ease;
+    }
+
+    .glass-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .sticky-header {
+      background: var(--header-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .text-sec { color: var(--text-secondary); }
+    .text-mut { color: var(--text-muted); }
+    .border-sub { border-color: var(--border-subtle); }
+
+    .btn-mode {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      transition: all 0.2s ease;
+    }
+    .btn-mode:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-mode.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.18), rgba(59, 130, 246, 0.24));
+      border-color: var(--accent-cyan);
+      color: var(--text-primary);
+      box-shadow: 0 0 18px -6px rgba(0, 229, 255, 0.45);
+    }
+
+    .input-field {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      transition: border-color 0.2s ease;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.55); }
+
+    /* Loading Overlay */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #060b16;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+    #loading-overlay.hidden-fade {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    @keyframes spinOrbit {
+      to { transform: rotate(360deg); }
+    }
+    .loader-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 2px solid rgba(0, 229, 255, 0.15);
+      border-top-color: #00e5ff;
+      border-right-color: #8b5cf6;
+      animation: spinOrbit 0.9s linear infinite;
+    }
+
+    /* 3D Canvas Container */
+    #three-wrapper {
+      position: relative;
+      width: 100%;
+      height: 580px;
+      overflow: hidden;
+      border-radius: 1rem;
+    }
+    #three-wrapper:fullscreen {
+      height: 100vh;
+      border-radius: 0;
+      background: var(--bg-primary);
+    }
+    @media (max-width: 768px) {
+      #three-wrapper { height: 430px; }
+    }
+
+    /* Floating 3D Tooltip */
+    #three-tooltip {
+      position: absolute;
+      pointer-events: none;
+      z-index: 30;
+      opacity: 0;
+      transform: translate(-50%, -115%);
+      transition: opacity 0.14s ease;
+      min-width: 210px;
+    }
+
+    /* Table Row Hover */
+    .province-row {
+      transition: background-color 0.15s ease;
+      cursor: pointer;
+    }
+    .province-row:hover {
+      background-color: var(--table-hover);
+    }
+    .province-row.selected-row {
+      background-color: rgba(0, 229, 255, 0.12);
+    }
+  </style>
+</head>
+<body class="bg-grid-pattern min-h-screen antialiased">
+
+  <!-- =========================================================
+       INITIAL LOADING OVERLAY
+  ========================================================== -->
+  <div id="loading-overlay" aria-live="polite">
+    <div class="loader-ring mb-5"></div>
+    <p class="font-mono text-xs tracking-[0.25em] uppercase text-cyan-400">Initializing 3D Demographic Engine</p>
+    <p class="text-xs text-slate-400 mt-1.5">Loading 38 Indonesian Provinces • BPS 2024 Dataset</p>
+  </div>
+
+  <!-- =========================================================
+       1. STICKY HEADER
+  ========================================================== -->
+  <header class="sticky top-0 z-40 sticky-header">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <a href="#top" class="flex items-center gap-3 group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400/20 to-violet-500/25 border border-cyan-400/40 flex items-center justify-center shadow-lg shadow-cyan-500/10">
+          <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="font-bold text-sm tracking-tight leading-none">INDONESIA POPULATION <span class="text-cyan-400">3D</span></div>
+          <div class="font-mono text-[10px] text-mut mt-0.5">Geospatial Demographic Intelligence</div>
+        </div>
+      </a>
+
+      <!-- Nav Links -->
+      <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-sec">
+        <a href="#overview" class="hover:text-cyan-400 transition">Overview</a>
+        <a href="#explorer-3d" class="hover:text-cyan-400 transition">3D Explorer</a>
+        <a href="#insights" class="hover:text-cyan-400 transition">Insights</a>
+        <a href="#data-table" class="hover:text-cyan-400 transition">Data Table</a>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2">
+        <span class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/25">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> BPS 2024
+        </span>
+
+        <button id="open-methodology-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium btn-mode flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+          <span class="hidden sm:inline">Methodology</span>
+        </button>
+
+        <button id="theme-toggle-btn" class="w-9 h-9 rounded-lg btn-mode flex items-center justify-center" title="Toggle Dark / Light Theme" aria-label="Toggle Dark / Light Theme">
+          <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>
+          <svg id="icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-14">
+
+    <!-- =========================================================
+         2. HERO SECTION
+    ========================================================== -->
+    <section class="relative pt-2 pb-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="lg:col-span-7 space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-card text-[11px] font-mono text-cyan-400">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            OFFICIAL BPS MID-YEAR 2024 PROJECTION • 38 PROVINCES
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.1]">
+            INDONESIA POPULATION <br class="hidden sm:block" />
+            <span class="bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500 bg-clip-text text-transparent">EXPLORER 3D</span>
+          </h1>
+          <p class="text-sm sm:text-base text-sec max-w-2xl leading-relaxed">
+            Exploring Indonesia's Demographic Landscape Through Interactive 3D Visualization. Analyze population distribution, density disparities, and regional concentration across all 38 provinces and 7 major island groups.
+          </p>
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href="#explorer-3d" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold shadow-lg shadow-cyan-500/25 transition flex items-center gap-2">
+              <span>Launch 3D Explorer</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5L12 21m0 0l-7.5-7.5M12 21V3"/></svg>
+            </a>
+            <a href="#data-table" class="px-5 py-2.5 rounded-xl btn-mode text-sm font-medium">
+              Browse 38 Provinces
+            </a>
+          </div>
+        </div>
+
+        <!-- Hero Live National Readout Card -->
+        <div class="lg:col-span-5">
+          <div class="glass-card rounded-2xl p-6 space-y-5 relative overflow-hidden">
+            <div class="absolute -top-12 -right-12 w-36 h-36 rounded-full bg-cyan-500/10 blur-2xl pointer-events-none"></div>
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[11px] uppercase tracking-widest text-mut">National Population (2024)</span>
+              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/25">SP2020 Projection</span>
+            </div>
+            <div>
+              <div id="hero-total-pop" class="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-cyan-400">0</div>
+              <p class="text-xs text-sec mt-1">Total projected residents across 38 provinces</p>
+            </div>
+            <div class="pt-3 border-t border-sub space-y-2">
+              <div class="flex items-center justify-between text-xs font-mono">
+                <span class="text-cyan-400">Western Indonesia: <strong id="hero-west-pct">--%</strong></span>
+                <span class="text-violet-400">Eastern Indonesia: <strong id="hero-east-pct">--%</strong></span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-800/80 overflow-hidden flex">
+                <div id="hero-west-bar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500" style="width: 80%"></div>
+                <div id="hero-east-bar" class="h-full bg-gradient-to-r from-violet-500 to-teal-400" style="width: 20%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. STATISTICAL OVERVIEW (6 DYNAMIC CARDS)
+    ========================================================== -->
+    <section id="overview" class="space-y-4">
+      <div class="flex items-end justify-between">
+        <div>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-cyan-400">National Metrics</span>
+          <h2 class="text-xl sm:text-2xl font-bold mt-0.5">Statistical Overview</h2>
+        </div>
+        <span class="font-mono text-[11px] text-mut hidden sm:inline">Dynamically computed from BPS 2024 dataset</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="glass-card rounded-2xl p-5">
+          <div class="font-mono text-[11px] uppercase text-mut">Total Population</div>
+          <div id="stat-total" class="font-mono text-2xl sm:text-3xl font-bold mt-1.5 text-cyan-400">0</div>
+          <div class="text-xs text-sec mt-1">Mid-Year 2024 Projection (BPS)</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="font-mono text-[11px] uppercase text-mut">Administrative Regions</div>
+          <div id="stat-provinces" class="font-mono text-2xl sm:text-3xl font-bold mt-1.5">38</div>
+          <div class="text-xs text-sec mt-1">Provinces across 7 major island groups</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="font-mono text-[11px] uppercase text-mut">Most Populous Province</div>
+          <div id="stat-most-name" class="text-xl sm:text-2xl font-bold mt-1.5 text-blue-400">--</div>
+          <div id="stat-most-sub" class="font-mono text-xs text-sec mt-1">--</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="font-mono text-[11px] uppercase text-mut">Least Populous Province</div>
+          <div id="stat-least-name" class="text-xl sm:text-2xl font-bold mt-1.5 text-teal-400">--</div>
+          <div id="stat-least-sub" class="font-mono text-xs text-sec mt-1">--</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="font-mono text-[11px] uppercase text-mut">Average per Province</div>
+          <div id="stat-avg" class="font-mono text-2xl sm:text-3xl font-bold mt-1.5 text-violet-400">0</div>
+          <div class="text-xs text-sec mt-1">Mean population across 38 provinces</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="font-mono text-[11px] uppercase text-mut">Highest Population Density</div>
+          <div id="stat-dense-name" class="text-xl sm:text-2xl font-bold mt-1.5 text-cyan-400">--</div>
+          <div id="stat-dense-sub" class="font-mono text-xs text-sec mt-1">--</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. MAIN INTERACTIVE 3D VISUALIZATION SECTION
+    ========================================================== -->
+    <section id="explorer-3d" class="space-y-4">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-cyan-400">Interactive Three.js Engine</span>
+          <h2 class="text-xl sm:text-2xl font-bold mt-0.5">3D Population Landscape &amp; Analytics</h2>
+        </div>
+
+        <!-- Visualization Mode Selector -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-mode="landscape" class="mode-btn btn-mode active px-3.5 py-2 rounded-xl text-xs font-medium">1. Island Landscape</button>
+          <button data-mode="bar" class="mode-btn btn-mode px-3.5 py-2 rounded-xl text-xs font-medium">2. 3D Bar Chart</button>
+          <button data-mode="donut" class="mode-btn btn-mode px-3.5 py-2 rounded-xl text-xs font-medium">3. Island Donut</button>
+          <button data-mode="density" class="mode-btn btn-mode px-3.5 py-2 rounded-xl text-xs font-medium">4. Population Density</button>
+        </div>
+      </div>
+
+      <!-- Toolbar: Search Province, Sort (for Bar mode), Camera/Export Actions -->
+      <div class="glass-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+          <select id="province-select" class="input-field rounded-xl px-3 py-2 text-xs font-medium min-w-[210px]">
+            <option value="">Select a Province to Focus...</option>
+          </select>
+
+          <!-- Bar Mode Sort Selector -->
+          <div id="bar-sort-controls" class="hidden items-center gap-1.5">
+            <span class="font-mono text-[10px] uppercase text-mut ml-1">Sort:</span>
+            <button data-sort="desc" class="sort-btn btn-mode active px-2.5 py-1.5 rounded-lg text-[11px]">Desc</button>
+            <button data-sort="asc" class="sort-btn btn-mode px-2.5 py-1.5 rounded-lg text-[11px]">Asc</button>
+            <button data-sort="region" class="sort-btn btn-mode px-2.5 py-1.5 rounded-lg text-[11px]">Region</button>
+          </div>
+
+          <!-- Compare Province Toggle (Bar & Landscape) -->
+          <div id="compare-controls" class="flex items-center gap-2">
+            <select id="compare-select" class="input-field rounded-xl px-3 py-2 text-xs min-w-[180px]">
+              <option value="">Compare with Province...</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-reset-cam" class="btn-mode px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5" title="Reset Camera">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+            <span>Reset</span>
+          </button>
+          <button id="btn-screenshot" class="btn-mode px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5" title="Export PNG Screenshot">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
+            <span class="hidden sm:inline">PNG</span>
+          </button>
+          <button id="btn-fullscreen" class="btn-mode px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5" title="Toggle Fullscreen">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3D Viewport + Side Detail Panel -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <!-- 3D Canvas Container -->
+        <div class="lg:col-span-8 glass-card rounded-2xl p-2 flex flex-col">
+          <div id="three-wrapper">
+            <!-- WebGL Canvas Injected Here -->
+            <div id="three-canvas-host" class="w-full h-full"></div>
+
+            <!-- Graceful WebGL Fallback -->
+            <div id="webgl-fallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/90">
+              <p class="font-mono text-sm text-cyan-400">WebGL Not Available</p>
+              <p class="text-xs text-slate-400 mt-2 max-w-md">Your browser or device does not support WebGL rendering. You can still explore all 38 provinces in the Demographic Insights and Interactive Data Table sections below.</p>
+            </div>
+
+            <!-- Floating Hover Tooltip -->
+            <div id="three-tooltip" class="glass-card rounded-xl px-3.5 py-2.5 shadow-2xl border border-cyan-400/40">
+              <div id="tt-region" class="font-mono text-[10px] uppercase tracking-wider text-cyan-400">Region</div>
+              <div id="tt-name" class="font-bold text-sm mt-0.5">Province Name</div>
+              <div class="grid grid-cols-2 gap-x-4 gap-y-1 mt-2 pt-2 border-t border-sub font-mono text-[11px]">
+                <div><span class="text-mut">Pop:</span> <span id="tt-pop" class="font-semibold">--</span></div>
+                <div><span class="text-mut">Share:</span> <span id="tt-share" class="text-cyan-400">--</span></div>
+                <div id="tt-extra-wrap" class="col-span-2"><span class="text-mut" id="tt-extra-label">Density:</span> <span id="tt-extra-val">--</span></div>
+              </div>
+            </div>
+
+            <!-- Bottom-left Mode Hint Overlay -->
+            <div id="mode-hint" class="absolute bottom-3 left-3 pointer-events-none px-3 py-1.5 rounded-lg bg-slate-950/70 backdrop-blur border border-white/10 font-mono text-[10px] text-slate-300">
+              Drag to orbit • Scroll to zoom • Click column for details
+            </div>
+
+            <!-- Density Scale Legend (visible only in density mode) -->
+            <div id="density-legend" class="hidden absolute top-3 right-3 pointer-events-none px-3 py-2 rounded-xl bg-slate-950/75 backdrop-blur border border-white/10 text-[10px] font-mono text-slate-200 space-y-1">
+              <div class="text-cyan-400 uppercase">Log10 Density Scale (people/km²)</div>
+              <div class="w-44 h-2 rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 via-violet-500 to-fuchsia-500"></div>
+              <div class="flex justify-between text-[9px] text-slate-400">
+                <span>5 (Papua Sel.)</span>
+                <span>500</span>
+                <span>16.165 (DKI)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Island Group Legend -->
+          <div id="region-legend" class="flex flex-wrap items-center gap-2 px-2 pt-3 pb-1">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Selected Province / Region Detail Panel -->
+        <aside class="lg:col-span-4 glass-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div id="detail-panel-body" class="space-y-4">
+            <!-- Populated dynamically when a province or island segment is selected -->
+          </div>
+
+          <!-- Comparison Box (Visible when a comparison province is chosen) -->
+          <div id="comparison-card" class="hidden p-3.5 rounded-xl bg-violet-500/10 border border-violet-500/30 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-violet-400">Province Comparison</span>
+              <button id="clear-compare-btn" class="text-[10px] font-mono text-mut hover:text-white">Clear ✕</button>
+            </div>
+            <div id="comparison-body" class="text-xs space-y-1.5"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         5. DEMOGRAPHIC INSIGHTS ("UNDERSTANDING INDONESIA'S POPULATION")
+    ========================================================== -->
+    <section id="insights" class="space-y-5">
+      <div>
+        <span class="font-mono text-[11px] uppercase tracking-widest text-cyan-400">Analytical Narrative</span>
+        <h2 class="text-xl sm:text-2xl font-bold mt-0.5">Understanding Indonesia's Population</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Island Group Distribution Breakdown -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base">Population Distribution by Island Group</h3>
+            <span class="font-mono text-[11px] text-mut">7 Regions • 100%</span>
+          </div>
+          <div id="insight-region-bars" class="space-y-3">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Java Concentration & Regional Inequality -->
+        <div class="glass-card rounded-2xl p-6 space-y-5">
+          <div>
+            <h3 class="font-bold text-base">Java Population Concentration</h3>
+            <p id="insight-java-text" class="text-xs sm:text-sm text-sec mt-2 leading-relaxed"></p>
+            <p class="text-[11px] text-mut mt-2 italic">
+              Contextual Note: Historical agricultural fertility, colonial-era infrastructure centralization, and modern industrial/service agglomeration in Greater Jakarta, Bandung, and Surabaya explain Java's sustained demographic concentration.
+            </p>
+          </div>
+
+          <div class="pt-4 border-t border-sub">
+            <h3 class="font-bold text-base">Western vs. Eastern Indonesia Disparity</h3>
+            <p id="insight-west-east-text" class="text-xs sm:text-sm text-sec mt-1.5 leading-relaxed"></p>
+            <div class="mt-3 space-y-1.5">
+              <div class="flex justify-between font-mono text-[11px]">
+                <span class="text-cyan-400">Western (Sumatra, Java, Kalimantan)</span>
+                <span id="insight-west-val" class="font-semibold">--</span>
+              </div>
+              <div class="flex justify-between font-mono text-[11px]">
+                <span class="text-violet-400">Eastern (Bali/NT, Sulawesi, Maluku, Papua)</span>
+                <span id="insight-east-val" class="font-semibold">--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Population Size vs Density -->
+        <div class="glass-card rounded-2xl p-6 space-y-3">
+          <h3 class="font-bold text-base">Population Size vs. Population Density</h3>
+          <p id="insight-density-text" class="text-xs sm:text-sm text-sec leading-relaxed"></p>
+          <div class="grid grid-cols-3 gap-2.5 pt-2 font-mono text-center">
+            <div class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
+              <div class="text-[10px] text-mut">DKI Jakarta</div>
+              <div class="text-sm font-bold text-cyan-400 mt-0.5">16.165/km²</div>
+              <div class="text-[10px] text-sec">10,68M pop</div>
+            </div>
+            <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20">
+              <div class="text-[10px] text-mut">Jawa Barat</div>
+              <div class="text-sm font-bold text-blue-400 mt-0.5">1.359/km²</div>
+              <div class="text-[10px] text-sec">50,35M pop</div>
+            </div>
+            <div class="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20">
+              <div class="text-[10px] text-mut">Papua Selatan</div>
+              <div class="text-sm font-bold text-teal-400 mt-0.5">5/km²</div>
+              <div class="text-[10px] text-sec">542K pop</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Key Demographic Indicators -->
+        <div class="glass-card rounded-2xl p-6 space-y-3">
+          <h3 class="font-bold text-base">Key Demographic Indicators (BPS 2024)</h3>
+          <div id="insight-indicators" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         6. INTERACTIVE PROVINCE DATA EXPLORER TABLE
+    ========================================================== -->
+    <section id="data-table" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-cyan-400">Complete Dataset</span>
+          <h2 class="text-xl sm:text-2xl font-bold mt-0.5">Province Data Explorer (38 Provinces)</h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="table-search" type="text" placeholder="Search province or capital..." class="input-field rounded-xl px-3.5 py-2 text-xs w-48 sm:w-56" />
+          <select id="table-region-filter" class="input-field rounded-xl px-3 py-2 text-xs">
+            <option value="ALL">All Island Groups</option>
+          </select>
+          <button id="btn-export-csv" class="btn-mode px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            <span>Download CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto max-h-[540px] overflow-y-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 z-10 text-[11px] font-mono uppercase text-mut" style="background: var(--bg-card-solid); border-bottom: 1px solid var(--border-subtle);">
+              <tr>
+                <th class="py-3.5 px-4">Rank</th>
+                <th class="py-3.5 px-4 cursor-pointer hover:text-cyan-400" data-th-sort="name">Province ↕</th>
+                <th class="py-3.5 px-4">Island Group</th>
+                <th class="py-3.5 px-4 text-right cursor-pointer hover:text-cyan-400" data-th-sort="population">Population ↕</th>
+                <th class="py-3.5 px-4 text-right cursor-pointer hover:text-cyan-400" data-th-sort="share">Share (%) ↕</th>
+                <th class="py-3.5 px-4 text-right cursor-pointer hover:text-cyan-400" data-th-sort="density">Density (/km²) ↕</th>
+                <th class="py-3.5 px-4 text-right cursor-pointer hover:text-cyan-400" data-th-sort="growthRate">Growth (%) ↕</th>
+                <th class="py-3.5 px-4 text-right">Sex Ratio</th>
+              </tr>
+            </thead>
+            <tbody id="province-table-body" class="divide-y text-xs" style="border-color: var(--border-subtle);">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================
+       7. FOOTER
+  ========================================================== -->
+  <footer class="border-t border-sub mt-16 py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-sec">
+      <div class="space-y-2">
+        <div class="font-bold text-sm" style="color: var(--text-primary)">INDONESIA POPULATION EXPLORER 3D</div>
+        <p class="leading-relaxed">An interactive 3D demographic intelligence platform visualizing official provincial population statistics across all 38 provinces of the Republic of Indonesia.</p>
+      </div>
+      <div class="space-y-2">
+        <div class="font-mono text-[11px] uppercase text-cyan-400">Official Data Sources</div>
+        <ul class="space-y-1">
+          <li>Primary: <a href="https://www.bps.go.id/" target="_blank" rel="noopener" class="underline hover:text-cyan-400">Badan Pusat Statistik (BPS)</a> — Proyeksi Penduduk 2020–2050 Hasil SP2020 (Mid-Year 2024).</li>
+          <li>Secondary Reference: <a href="https://dukcapil.kemendagri.go.id/" target="_blank" rel="noopener" class="underline hover:text-cyan-400">Ditjen Dukcapil Kemendagri</a> (Civil Registration Administration).</li>
+        </ul>
+      </div>
+      <div class="space-y-2">
+        <div class="font-mono text-[11px] uppercase text-cyan-400">Methodology &amp; Disclaimer</div>
+        <p class="leading-relaxed">Population figures depend on reference year and statistical methodology. BPS mid-year projections (cohort-component model) differ from Dukcapil administrative registry counts (DKB). Dataset verified &amp; embedded for offline-ready reliability.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       METHODOLOGY & DATA SOURCES MODAL
+  ========================================================== -->
+  <div id="methodology-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="glass-card rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-sub pb-3">
+        <div>
+          <span class="font-mono text-[10px] uppercase tracking-widest text-cyan-400">Data Integrity &amp; Documentation</span>
+          <h3 class="text-lg font-bold">Sources &amp; Statistical Methodology</h3>
+        </div>
+        <button id="close-methodology-btn" class="w-8 h-8 rounded-lg btn-mode flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-sec leading-relaxed">
+        <p><strong style="color:var(--text-primary)">Primary Dataset:</strong> Badan Pusat Statistik (BPS — Statistics Indonesia), <em>Proyeksi Penduduk Indonesia 2020–2050 Hasil Sensus Penduduk 2020</em>, Mid-Year 2024 provincial release covering all 38 provinces (including the 4 new Papuan autonomous provinces).</p>
+        <p><strong style="color:var(--text-primary)">BPS Projections vs. Dukcapil Civil Registration:</strong> BPS figures are demographic projections modeled from the 2020 Population Census (SP2020) accounting for fertility, mortality, and migration. By contrast, Ditjen Dukcapil Kemendagri publishes <em>Data Konsolidasi Bersih (DKB)</em> derived from administrative population registration (NIK/KTP-el). Because these methodologies differ, this dashboard strictly uses the unified BPS Mid-Year 2024 dataset without mixing sources.</p>
+        <p><strong style="color:var(--text-primary)">3D Density Scaling:</strong> Because DKI Jakarta (16.165/km²) is over 3.200× denser than Papua Selatan (5/km²), the 3D Population Density mode applies a logarithmic height transformation (<code>log10(density + 1)</code>) so that every province remains visually inspectable while preserving ordinal rank.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       APPLICATION JAVASCRIPT & THREE.JS ENGINE (ES MODULE)
+  ========================================================== -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* =========================================================
+       1. VERIFIED OFFICIAL DATASET (BPS MID-YEAR 2024 — 38 PROVINCES)
+    ========================================================== */
+    const REGION_COLORS = {
+      'Sumatra': '#00e5ff',
+      'Java': '#3b82f6',
+      'Kalimantan': '#14b8a6',
+      'Bali & Nusa Tenggara': '#f59e0b',
+      'Sulawesi': '#8b5cf6',
+      'Maluku': '#ec4899',
+      'Papua': '#10b981'
+    };
+
+    const RAW_PROVINCES = [
+      // Sumatra (Western Indonesia)
+      { id: 1, name: 'Aceh', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 5554800, density: 98, growthRate: 1.30, sexRatio: 101.0, capital: 'Banda Aceh', gridPos: [-14.0, -3.2] },
+      { id: 2, name: 'Sumatera Utara', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 15588500, density: 215, growthRate: 1.13, sexRatio: 100.7, capital: 'Medan', gridPos: [-12.6, -2.0] },
+      { id: 3, name: 'Sumatera Barat', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 5836200, density: 139, growthRate: 1.18, sexRatio: 101.1, capital: 'Padang', gridPos: [-12.0, -0.4] },
+      { id: 4, name: 'Riau', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 6728100, density: 75, growthRate: 1.37, sexRatio: 104.5, capital: 'Pekanbaru', gridPos: [-10.8, -1.2] },
+      { id: 5, name: 'Jambi', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 3724300, density: 76, growthRate: 1.25, sexRatio: 104.2, capital: 'Jambi', gridPos: [-10.4, 0.4] },
+      { id: 6, name: 'Sumatera Selatan', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 8837300, density: 102, growthRate: 1.15, sexRatio: 103.5, capital: 'Palembang', gridPos: [-9.8, 1.8] },
+      { id: 7, name: 'Bengkulu', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 2112200, density: 105, growthRate: 1.19, sexRatio: 103.9, capital: 'Bengkulu', gridPos: [-11.3, 1.6] },
+      { id: 8, name: 'Lampung', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 9419600, density: 280, growthRate: 1.07, sexRatio: 104.6, capital: 'Bandar Lampung', gridPos: [-9.5, 3.2] },
+      { id: 9, name: 'Kepulauan Bangka Belitung', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 1531500, density: 92, growthRate: 1.33, sexRatio: 104.8, capital: 'Pangkal Pinang', gridPos: [-8.2, 1.0] },
+      { id: 10, name: 'Kepulauan Riau', region: 'Sumatra', macroRegion: 'Western Indonesia', population: 2183300, density: 264, growthRate: 1.51, sexRatio: 103.7, capital: 'Tanjung Pinang', gridPos: [-9.1, -1.5] },
+
+      // Java (Western Indonesia)
+      { id: 11, name: 'DKI Jakarta', region: 'Java', macroRegion: 'Western Indonesia', population: 10684900, density: 16165, growthRate: 0.12, sexRatio: 101.6, capital: 'Jakarta', gridPos: [-6.4, 4.4] },
+      { id: 12, name: 'Jawa Barat', region: 'Java', macroRegion: 'Western Indonesia', population: 50345200, density: 1359, growthRate: 0.95, sexRatio: 102.9, capital: 'Bandung', gridPos: [-5.6, 5.4] },
+      { id: 13, name: 'Jawa Tengah', region: 'Java', macroRegion: 'Western Indonesia', population: 37892300, density: 1103, growthRate: 0.88, sexRatio: 101.2, capital: 'Semarang', gridPos: [-3.8, 5.1] },
+      { id: 14, name: 'DI Yogyakarta', region: 'Java', macroRegion: 'Western Indonesia', population: 3759500, density: 1186, growthRate: 0.62, sexRatio: 98.1, capital: 'Yogyakarta', gridPos: [-3.6, 6.4] },
+      { id: 15, name: 'Jawa Timur', region: 'Java', macroRegion: 'Western Indonesia', population: 41814500, density: 870, growthRate: 0.67, sexRatio: 99.8, capital: 'Surabaya', gridPos: [-1.8, 5.3] },
+      { id: 16, name: 'Banten', region: 'Java', macroRegion: 'Western Indonesia', population: 12431400, density: 1329, growthRate: 1.08, sexRatio: 103.4, capital: 'Serang', gridPos: [-7.7, 4.9] },
+
+      // Bali & Nusa Tenggara (Eastern Indonesia)
+      { id: 17, name: 'Bali', region: 'Bali & Nusa Tenggara', macroRegion: 'Eastern Indonesia', population: 4433300, density: 793, growthRate: 0.67, sexRatio: 100.7, capital: 'Denpasar', gridPos: [0.3, 5.8] },
+      { id: 18, name: 'Nusa Tenggara Barat', region: 'Bali & Nusa Tenggara', macroRegion: 'Eastern Indonesia', population: 5646000, density: 287, growthRate: 1.43, sexRatio: 100.1, capital: 'Mataram', gridPos: [2.0, 6.0] },
+      { id: 19, name: 'Nusa Tenggara Timur', region: 'Bali & Nusa Tenggara', macroRegion: 'Eastern Indonesia', population: 5656000, density: 122, growthRate: 1.47, sexRatio: 99.7, capital: 'Kupang', gridPos: [4.0, 6.3] },
+
+      // Kalimantan (Western Indonesia)
+      { id: 20, name: 'Kalimantan Barat', region: 'Kalimantan', macroRegion: 'Western Indonesia', population: 5695500, density: 39, growthRate: 1.19, sexRatio: 105.0, capital: 'Pontianak', gridPos: [-4.8, -0.6] },
+      { id: 21, name: 'Kalimantan Tengah', region: 'Kalimantan', macroRegion: 'Western Indonesia', population: 2809700, density: 18, growthRate: 1.30, sexRatio: 107.1, capital: 'Palangka Raya', gridPos: [-3.0, 0.5] },
+      { id: 22, name: 'Kalimantan Selatan', region: 'Kalimantan', macroRegion: 'Western Indonesia', population: 4273400, density: 115, growthRate: 1.20, sexRatio: 102.5, capital: 'Banjarbaru', gridPos: [-1.4, 1.4] },
+      { id: 23, name: 'Kalimantan Timur', region: 'Kalimantan', macroRegion: 'Western Indonesia', population: 4045900, density: 32, growthRate: 1.67, sexRatio: 107.9, capital: 'Samarinda', gridPos: [-1.1, -0.8] },
+      { id: 24, name: 'Kalimantan Utara', region: 'Kalimantan', macroRegion: 'Western Indonesia', population: 739800, density: 10, growthRate: 1.52, sexRatio: 110.6, capital: 'Tanjung Selor', gridPos: [-1.4, -2.5] },
+
+      // Sulawesi (Eastern Indonesia)
+      { id: 25, name: 'Sulawesi Utara', region: 'Sulawesi', macroRegion: 'Eastern Indonesia', population: 2701800, density: 186, growthRate: 0.77, sexRatio: 104.0, capital: 'Manado', gridPos: [5.0, -2.2] },
+      { id: 26, name: 'Sulawesi Tengah', region: 'Sulawesi', macroRegion: 'Eastern Indonesia', population: 3121800, density: 51, growthRate: 1.18, sexRatio: 105.1, capital: 'Palu', gridPos: [3.4, -0.4] },
+      { id: 27, name: 'Sulawesi Selatan', region: 'Sulawesi', macroRegion: 'Eastern Indonesia', population: 9463400, density: 209, growthRate: 0.95, sexRatio: 99.2, capital: 'Makassar', gridPos: [3.2, 2.3] },
+      { id: 28, name: 'Sulawesi Tenggara', region: 'Sulawesi', macroRegion: 'Eastern Indonesia', population: 2793100, density: 77, growthRate: 1.52, sexRatio: 102.8, capital: 'Kendari', gridPos: [4.8, 1.8] },
+      { id: 29, name: 'Gorontalo', region: 'Sulawesi', macroRegion: 'Eastern Indonesia', population: 1227800, density: 102, growthRate: 1.16, sexRatio: 101.8, capital: 'Gorontalo', gridPos: [3.6, -1.9] },
+      { id: 30, name: 'Sulawesi Barat', region: 'Sulawesi', macroRegion: 'Eastern Indonesia', population: 1503200, density: 91, growthRate: 1.41, sexRatio: 102.9, capital: 'Mamuju', gridPos: [2.0, 0.9] },
+
+      // Maluku (Eastern Indonesia)
+      { id: 31, name: 'Maluku', region: 'Maluku', macroRegion: 'Eastern Indonesia', population: 1945600, density: 42, growthRate: 1.29, sexRatio: 102.1, capital: 'Ambon', gridPos: [8.0, 1.5] },
+      { id: 32, name: 'Maluku Utara', region: 'Maluku', macroRegion: 'Eastern Indonesia', population: 1355600, density: 41, growthRate: 1.48, sexRatio: 104.8, capital: 'Sofifi', gridPos: [7.8, -1.1] },
+
+      // Papua (Eastern Indonesia)
+      { id: 33, name: 'Papua Barat', region: 'Papua', macroRegion: 'Eastern Indonesia', population: 578700, density: 10, growthRate: 1.12, sexRatio: 110.2, capital: 'Manokwari', gridPos: [10.8, -0.3] },
+      { id: 34, name: 'Papua Barat Daya', region: 'Papua', macroRegion: 'Eastern Indonesia', population: 627100, density: 16, growthRate: 1.15, sexRatio: 109.1, capital: 'Sorong', gridPos: [9.8, -1.4] },
+      { id: 35, name: 'Papua', region: 'Papua', macroRegion: 'Eastern Indonesia', population: 1060600, density: 13, growthRate: 1.24, sexRatio: 111.5, capital: 'Jayapura', gridPos: [13.5, -0.6] },
+      { id: 36, name: 'Papua Selatan', region: 'Papua', macroRegion: 'Eastern Indonesia', population: 542100, density: 5, growthRate: 1.32, sexRatio: 108.4, capital: 'Merauke', gridPos: [13.8, 2.4] },
+      { id: 37, name: 'Papua Tengah', region: 'Papua', macroRegion: 'Eastern Indonesia', population: 1472900, density: 24, growthRate: 1.18, sexRatio: 113.0, capital: 'Nabire', gridPos: [12.0, 0.7] },
+      { id: 38, name: 'Papua Pegunungan', region: 'Papua', macroRegion: 'Eastern Indonesia', population: 1467000, density: 29, growthRate: 1.14, sexRatio: 114.2, capital: 'Wamena', gridPos: [13.6, 0.9] }
+    ];
+
+    /* =========================================================
+       2. DYNAMIC STATISTICAL COMPUTATIONS
+    ========================================================== */
+    const TOTAL_POP = RAW_PROVINCES.reduce((acc, p) => acc + p.population, 0);
+    const AVG_POP = Math.round(TOTAL_POP / RAW_PROVINCES.length);
+
+    const PROVINCES = RAW_PROVINCES
+      .map(p => ({ ...p, share: (p.population / TOTAL_POP) * 100 }))
+      .sort((a, b) => b.population - a.population)
+      .map((p, idx) => ({ ...p, rank: idx + 1 }));
+
+    const MOST_POP = PROVINCES[0];
+    const LEAST_POP = PROVINCES[PROVINCES.length - 1];
+    const MOST_DENSE = [...PROVINCES].sort((a, b) => b.density - a.density)[0];
+    const LEAST_DENSE = [...PROVINCES].sort((a, b) => a.density - b.density)[0];
+    const HIGHEST_GROWTH = [...PROVINCES].sort((a, b) => b.growthRate - a.growthRate)[0];
+    const LOWEST_GROWTH = [...PROVINCES].sort((a, b) => a.growthRate - b.growthRate)[0];
+    const HIGHEST_SEX_RATIO = [...PROVINCES].sort((a, b) => b.sexRatio - a.sexRatio)[0];
+    const LOWEST_SEX_RATIO = [...PROVINCES].sort((a, b) => a.sexRatio - b.sexRatio)[0];
+
+    // Island Group Aggregates
+    const REGION_ORDER = ['Java', 'Sumatra', 'Sulawesi', 'Kalimantan', 'Bali & Nusa Tenggara', 'Papua', 'Maluku'];
+    const REGION_STATS = REGION_ORDER.map(region => {
+      const list = PROVINCES.filter(p => p.region === region);
+      const pop = list.reduce((s, p) => s + p.population, 0);
+      return {
+        region,
+        color: REGION_COLORS[region],
+        population: pop,
+        share: (pop / TOTAL_POP) * 100,
+        count: list.length
+      };
+    });
+
+    const WEST_POP = PROVINCES.filter(p => p.macroRegion === 'Western Indonesia').reduce((s, p) => s + p.population, 0);
+    const EAST_POP = PROVINCES.filter(p => p.macroRegion === 'Eastern Indonesia').reduce((s, p) => s + p.population, 0);
+    const WEST_PCT = (WEST_POP / TOTAL_POP) * 100;
+    const EAST_PCT = (EAST_POP / TOTAL_POP) * 100;
+
+    // Indonesian Number Formatting
+    const fmtNum = (n) => new Intl.NumberFormat('id-ID').format(Math.round(n));
+    const fmtPct = (n) => `${n.toFixed(2).replace('.', ',')}%`;
+
+    function animateCounter(el, target, duration = 1100) {
+      const start = performance.now();
+      const tick = (now) => {
+        const p = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = fmtNum(target * eased);
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
+    /* =========================================================
+       3. THREE.JS 3D POPULATION ENGINE
+    ========================================================== */
+    class Population3DEngine {
+      constructor(hostEl) {
+        this.host = hostEl;
+        this.mode = 'landscape';
+        this.barSort = 'desc';
+        this.activeRegionFilter = null;
+        this.selectedProvince = MOST_POP;
+        this.compareProvince = null;
+        this.hoveredObj = null;
+
+        this.interactables = [];
+        this.columnMap = new Map();
+        this.disposables = [];
+
+        this.camAnim = null;
+        this.isDark = true;
+
+        this.initScene();
+        this.buildVisualization();
+        this.bindEvents();
+        this.animate();
+      }
+
+      initScene() {
+        const w = this.host.clientWidth || 800;
+        const h = this.host.clientHeight || 560;
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x060b16);
+        this.scene.fog = new THREE.FogExp2(0x060b16, 0.014);
+
+        this.camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 180);
+        this.camera.position.set(0, 18, 25);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(w, h);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.host.appendChild(this.renderer.domElement);
+
+        this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.maxPolarAngle = Math.PI / 2 - 0.04;
+        this.controls.minDistance = 8;
+        this.controls.maxDistance = 58;
+
+        // Lighting
+        this.ambientLight = new THREE.AmbientLight(0xbcd4f5, 0.65);
+        this.scene.add(this.ambientLight);
+
+        this.hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x0f172a, 0.55);
+        this.scene.add(this.hemiLight);
+
+        this.dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+        this.dirLight.position.set(16, 28, 18);
+        this.dirLight.castShadow = true;
+        this.dirLight.shadow.mapSize.set(1024, 1024);
+        this.dirLight.shadow.camera.near = 2;
+        this.dirLight.shadow.camera.far = 75;
+        const d = 22;
+        this.dirLight.shadow.camera.left = -d;
+        this.dirLight.shadow.camera.right = d;
+        this.dirLight.shadow.camera.top = d;
+        this.dirLight.shadow.camera.bottom = -d;
+        this.scene.add(this.dirLight);
+
+        // Floor Platform & Coordinate Grid
+        const planeGeo = new THREE.PlaneGeometry(76, 46);
+        this.planeMat = new THREE.MeshStandardMaterial({ color: 0x091122, roughness: 0.85, metalness: 0.15 });
+        this.floor = new THREE.Mesh(planeGeo, this.planeMat);
+        this.floor.rotation.x = -Math.PI / 2;
+        this.floor.position.y = -0.02;
+        this.floor.receiveShadow = true;
+        this.scene.add(this.floor);
+
+        this.gridHelper = new THREE.GridHelper(56, 40, 0x1e3a5f, 0x0f1d36);
+        this.scene.add(this.gridHelper);
+
+        // Visualization Root Group
+        this.vizGroup = new THREE.Group();
+        this.scene.add(this.vizGroup);
+
+        // Animated Selection & Comparison Rings
+        const ringGeo = new THREE.RingGeometry(0.55, 0.72, 32);
+        this.selectRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+        this.selectRing.rotation.x = -Math.PI / 2;
+        this.selectRing.position.y = 0.04;
+        this.selectRing.visible = false;
+        this.scene.add(this.selectRing);
+
+        this.compareRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x8b5cf6, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+        this.compareRing.rotation.x = -Math.PI / 2;
+        this.compareRing.position.y = 0.04;
+        this.compareRing.visible = false;
+        this.scene.add(this.compareRing);
+
+        this.raycaster = new THREE.Raycaster();
+        this.pointer = new THREE.Vector2(-99, -99);
+        this.clock = new THREE.Clock();
+      }
+
+      setTheme(isDark) {
+        this.isDark = isDark;
+        const bgHex = isDark ? 0x060b16 : 0xe2e8f0;
+        this.scene.background.setHex(bgHex);
+        this.scene.fog.color.setHex(bgHex);
+        this.planeMat.color.setHex(isDark ? 0x091122 : 0xf1f5f9);
+        this.scene.remove(this.gridHelper);
+        this.gridHelper.geometry.dispose();
+        this.gridHelper = new THREE.GridHelper(56, 40, isDark ? 0x1e3a5f : 0x94a3b8, isDark ? 0x0f1d36 : 0xcbd5e1);
+        this.scene.add(this.gridHelper);
+      }
+
+      clearViz() {
+        while (this.vizGroup.children.length > 0) {
+          this.vizGroup.remove(this.vizGroup.children[0]);
+        }
+        this.disposables.forEach(d => d.dispose && d.dispose());
+        this.disposables = [];
+        this.interactables = [];
+        this.columnMap.clear();
+        this.selectRing.visible = false;
+        this.compareRing.visible = false;
+      }
+
+      createTextSprite(text, color = '#94a3b8') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 360;
+        canvas.height = 72;
+        const ctx = canvas.getContext('2d');
+        ctx.font = '600 26px "JetBrains Mono", monospace';
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text.toUpperCase(), 180, 36);
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(4.5, 0.9, 1);
+        this.disposables.push(tex, mat);
+        return sprite;
+      }
+
+      densityColor(density) {
+        // Thermal cyan -> blue -> violet -> magenta
+        const t = Math.min(Math.log10(density + 1) / Math.log10(16166), 1);
+        const c = new THREE.Color();
+        if (t < 0.35) c.lerpColors(new THREE.Color('#00e5ff'), new THREE.Color('#3b82f6'), t / 0.35);
+        else if (t < 0.7) c.lerpColors(new THREE.Color('#3b82f6'), new THREE.Color('#8b5cf6'), (t - 0.35) / 0.35);
+        else c.lerpColors(new THREE.Color('#8b5cf6'), new THREE.Color('#ec4899'), (t - 0.7) / 0.3);
+        return c;
+      }
+
+      buildVisualization() {
+        this.clearViz();
+        document.getElementById('density-legend').classList.toggle('hidden', this.mode !== 'density');
+        const barSortEl = document.getElementById('bar-sort-controls');
+        barSortEl.classList.toggle('hidden', this.mode !== 'bar');
+        barSortEl.classList.toggle('flex', this.mode === 'bar');
+
+        if (this.mode === 'donut') {
+          this.buildDonutChart();
+          this.animateCamera(new THREE.Vector3(0, 14, 15), new THREE.Vector3(0, 0, 0));
+        } else {
+          this.buildColumns();
+          if (this.mode === 'bar') {
+            this.animateCamera(new THREE.Vector3(0, 16, 26), new THREE.Vector3(0, 1.5, 0));
+          } else {
+            this.animateCamera(new THREE.Vector3(0, 17, 24), new THREE.Vector3(0, 1, 1.2));
+          }
+          this.updateHighlightRings();
+        }
+      }
+
+      buildColumns() {
+        let list = [...PROVINCES];
+        if (this.mode === 'bar') {
+          if (this.barSort === 'asc') list.sort((a, b) => a.population - b.population);
+          else if (this.barSort === 'desc') list.sort((a, b) => b.population - a.population);
+          else list.sort((a, b) => REGION_ORDER.indexOf(a.region) - REGION_ORDER.indexOf(b.region) || b.population - a.population);
+        }
+
+        const maxPop = MOST_POP.population;
+        const maxLogDensity = Math.log10(MOST_DENSE.density + 1);
+
+        list.forEach((prov, idx) => {
+          let height;
+          let color;
+
+          if (this.mode === 'density') {
+            height = Math.max(0.45, (Math.log10(prov.density + 1) / maxLogDensity) * 11.5);
+            color = this.densityColor(prov.density);
+          } else {
+            height = Math.max(0.35, (prov.population / maxPop) * 12.0);
+            color = new THREE.Color(REGION_COLORS[prov.region]);
+          }
+
+          let x, z;
+          if (this.mode === 'bar') {
+            const cols = 10;
+            const row = Math.floor(idx / cols);
+            const col = idx % cols;
+            const rowLen = row === 3 ? 8 : cols;
+            x = (col - (rowLen - 1) / 2) * 2.15;
+            z = (row - 1.5) * 3.1;
+          } else {
+            x = prov.gridPos[0];
+            z = prov.gridPos[1];
+          }
+
+          const radius = this.mode === 'bar' ? 0.52 : 0.42;
+          const geo = new THREE.CylinderGeometry(radius * 0.88, radius, height, 6);
+          const isDimmed = this.activeRegionFilter && prov.region !== this.activeRegionFilter;
+          const mat = new THREE.MeshStandardMaterial({
+            color,
+            roughness: 0.28,
+            metalness: 0.25,
+            emissive: color,
+            emissiveIntensity: isDimmed ? 0.04 : 0.22,
+            transparent: true,
+            opacity: isDimmed ? 0.22 : 0.94
+          });
+
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(x, height / 2, z);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData = { type: 'province', data: prov, baseColor: color.clone(), baseEmissive: isDimmed ? 0.04 : 0.22 };
+
+          // Glowing Cap Plate
+          const capGeo = new THREE.CylinderGeometry(radius * 0.9, radius * 0.9, 0.08, 6);
+          const capMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: isDimmed ? 0.15 : 0.75 });
+          const cap = new THREE.Mesh(capGeo, capMat);
+          cap.position.y = height / 2 + 0.04;
+          mesh.add(cap);
+
+          this.vizGroup.add(mesh);
+          this.interactables.push(mesh);
+          this.columnMap.set(prov.id, mesh);
+          this.disposables.push(geo, mat, capGeo, capMat);
+        });
+
+        // Floating Island Group Labels in Geographic Modes
+        if (this.mode === 'landscape' || this.mode === 'density') {
+          const labels = [
+            { text: 'Sumatra', pos: [-11.5, 0.2, 5.2], color: REGION_COLORS['Sumatra'] },
+            { text: 'Java', pos: [-4.5, 0.2, 8.1], color: REGION_COLORS['Java'] },
+            { text: 'Kalimantan', pos: [-2.6, 0.2, -4.4], color: REGION_COLORS['Kalimantan'] },
+            { text: 'Bali & NT', pos: [2.2, 0.2, 8.2], color: REGION_COLORS['Bali & Nusa Tenggara'] },
+            { text: 'Sulawesi', pos: [3.6, 0.2, -3.9], color: REGION_COLORS['Sulawesi'] },
+            { text: 'Maluku', pos: [7.9, 0.2, -3.2], color: REGION_COLORS['Maluku'] },
+            { text: 'Papua', pos: [12.3, 0.2, 4.4], color: REGION_COLORS['Papua'] }
+          ];
+          labels.forEach(l => {
+            const sp = this.createTextSprite(l.text, l.color);
+            sp.position.set(...l.pos);
+            this.vizGroup.add(sp);
+          });
+        }
+      }
+
+      buildDonutChart() {
+        const innerR = 3.2;
+        const outerR = 6.2;
+        const depth = 1.6;
+        let currentAngle = 0;
+
+        REGION_STATS.forEach(reg => {
+          const sweep = (reg.population / TOTAL_POP) * Math.PI * 2;
+          const gap = 0.03;
+          const startA = currentAngle + gap / 2;
+          const endA = currentAngle + sweep - gap / 2;
+          const midA = (startA + endA) / 2;
+
+          const shape = new THREE.Shape();
+          shape.absarc(0, 0, outerR, startA, endA, false);
+          shape.absarc(0, 0, innerR, endA, startA, true);
+          shape.closePath();
+
+          const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 3 });
+          const color = new THREE.Color(reg.color);
+          const mat = new THREE.MeshStandardMaterial({
+            color,
+            roughness: 0.25,
+            metalness: 0.3,
+            emissive: color,
+            emissiveIntensity: 0.22
+          });
+
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.rotation.x = -Math.PI / 2;
+          mesh.position.y = 0.4;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData = { type: 'region', data: reg, baseY: 0.4, midAngle: midA, baseEmissive: 0.22 };
+
+          this.vizGroup.add(mesh);
+          this.interactables.push(mesh);
+          this.disposables.push(geo, mat);
+
+          // Label outside segment
+          const labelR = outerR + 1.8;
+          const sp = this.createTextSprite(`${reg.region} (${reg.share.toFixed(1)}%)`, reg.color);
+          sp.position.set(Math.cos(midA) * labelR, 1.4, -Math.sin(midA) * labelR);
+          this.vizGroup.add(sp);
+
+          currentAngle += sweep;
+        });
+      }
+
+      animateCamera(targetPos, targetLookAt, duration = 750) {
+        this.camAnim = {
+          startTime: performance.now(),
+          duration,
+          fromPos: this.camera.position.clone(),
+          toPos: targetPos.clone(),
+          fromLook: this.controls.target.clone(),
+          toLook: targetLookAt.clone()
+        };
+      }
+
+      focusProvince(prov) {
+        this.selectedProvince = prov;
+        renderDetailPanel(prov);
+        highlightTableRow(prov.id);
+        document.getElementById('province-select').value = prov.id;
+
+        if (this.mode === 'donut') {
+          this.setMode('landscape');
+        }
+        const mesh = this.columnMap.get(prov.id);
+        if (mesh) {
+          this.updateHighlightRings();
+          const p = mesh.position;
+          this.animateCamera(new THREE.Vector3(p.x + 5.5, Math.max(6.5, p.y * 2 + 4.5), p.z + 9.5), new THREE.Vector3(p.x, p.y * 0.7, p.z));
+        }
+      }
+
+      setCompareProvince(prov) {
+        this.compareProvince = prov;
+        this.updateHighlightRings();
+        renderComparisonCard(this.selectedProvince, this.compareProvince);
+      }
+
+      updateHighlightRings() {
+        if (this.mode === 'donut') {
+          this.selectRing.visible = false;
+          this.compareRing.visible = false;
+          return;
+        }
+        const selMesh = this.selectedProvince && this.columnMap.get(this.selectedProvince.id);
+        if (selMesh) {
+          this.selectRing.visible = true;
+          this.selectRing.position.set(selMesh.position.x, 0.04, selMesh.position.z);
+        }
+        const cmpMesh = this.compareProvince && this.columnMap.get(this.compareProvince.id);
+        if (cmpMesh) {
+          this.compareRing.visible = true;
+          this.compareRing.position.set(cmpMesh.position.x, 0.04, cmpMesh.position.z);
+        } else {
+          this.compareRing.visible = false;
+        }
+      }
+
+      setMode(newMode) {
+        this.mode = newMode;
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === newMode));
+        this.buildVisualization();
+      }
+
+      setBarSort(sortType) {
+        this.barSort = sortType;
+        document.querySelectorAll('.sort-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === sortType));
+        if (this.mode === 'bar') this.buildVisualization();
+      }
+
+      toggleRegionFilter(region) {
+        this.activeRegionFilter = this.activeRegionFilter === region ? null : region;
+        document.querySelectorAll('.legend-chip').forEach(el => {
+          const active = !this.activeRegionFilter || el.dataset.region === this.activeRegionFilter;
+          el.style.opacity = active ? '1' : '0.35';
+        });
+        if (this.mode !== 'donut') this.buildVisualization();
+      }
+
+      resetCamera() {
+        if (this.mode === 'donut') this.animateCamera(new THREE.Vector3(0, 14, 15), new THREE.Vector3(0, 0, 0));
+        else if (this.mode === 'bar') this.animateCamera(new THREE.Vector3(0, 16, 26), new THREE.Vector3(0, 1.5, 0));
+        else this.animateCamera(new THREE.Vector3(0, 17, 24), new THREE.Vector3(0, 1, 1.2));
+      }
+
+      exportPNG() {
+        this.renderer.render(this.scene, this.camera);
+        const link = document.createElement('a');
+        link.download = `indonesia-population-3d-${this.mode}.png`;
+        link.href = this.renderer.domElement.toDataURL('image/png');
+        link.click();
+      }
+
+      bindEvents() {
+        const dom = this.renderer.domElement;
+        const tooltip = document.getElementById('three-tooltip');
+        let downPos = { x: 0, y: 0 };
+
+        dom.addEventListener('pointerdown', (e) => {
+          downPos = { x: e.clientX, y: e.clientY };
+          this.camAnim = null; // Allow user drag to take over immediately
+        });
+
+        dom.addEventListener('pointermove', (e) => {
+          const rect = dom.getBoundingClientRect();
+          this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+          this.raycaster.setFromCamera(this.pointer, this.camera);
+          const hits = this.raycaster.intersectObjects(this.interactables, false);
+
+          if (this.hoveredObj && (!hits.length || hits[0].object !== this.hoveredObj)) {
+            this.hoveredObj.material.emissiveIntensity = this.hoveredObj.userData.baseEmissive;
+            if (this.hoveredObj.userData.type === 'region') {
+              this.hoveredObj.position.y = this.hoveredObj.userData.baseY;
+            }
+            this.hoveredObj = null;
+          }
+
+          if (hits.length > 0) {
+            const obj = hits[0].object;
+            this.hoveredObj = obj;
+            obj.material.emissiveIntensity = 0.65;
+            if (obj.userData.type === 'region') {
+              obj.position.y = obj.userData.baseY + 0.55;
+            }
+            dom.style.cursor = 'pointer';
+
+            // Update Tooltip
+            const d = obj.userData.data;
+            if (obj.userData.type === 'province') {
+              document.getElementById('tt-region').textContent = d.region;
+              document.getElementById('tt-name').textContent = d.name;
+              document.getElementById('tt-pop').textContent = fmtNum(d.population);
+              document.getElementById('tt-share').textContent = fmtPct(d.share);
+              document.getElementById('tt-extra-label').textContent = 'Density:';
+              document.getElementById('tt-extra-val').textContent = `${fmtNum(d.density)} / km²`;
+            } else {
+              document.getElementById('tt-region').textContent = 'Island Group';
+              document.getElementById('tt-name').textContent = d.region;
+              document.getElementById('tt-pop').textContent = fmtNum(d.population);
+              document.getElementById('tt-share').textContent = fmtPct(d.share);
+              document.getElementById('tt-extra-label').textContent = 'Provinces:';
+              document.getElementById('tt-extra-val').textContent = `${d.count} provinces`;
+            }
+            tooltip.style.left = `${e.clientX - rect.left}px`;
+            tooltip.style.top = `${e.clientY - rect.top}px`;
+            tooltip.style.opacity = '1';
+          } else {
+            dom.style.cursor = 'grab';
+            tooltip.style.opacity = '0';
+          }
+        });
+
+        dom.addEventListener('pointerleave', () => {
+          tooltip.style.opacity = '0';
+        });
+
+        dom.addEventListener('pointerup', (e) => {
+          const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+          if (dist < 6 && this.hoveredObj) {
+            const ud = this.hoveredObj.userData;
+            if (ud.type === 'province') {
+              this.focusProvince(ud.data);
+            } else if (ud.type === 'region') {
+              renderRegionDetailPanel(ud.data);
+            }
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          const w = this.host.clientWidth;
+          const h = this.host.clientHeight;
+          if (!w || !h) return;
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h);
+        });
+      }
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        const t = this.clock.getElapsedTime();
+
+        if (this.camAnim) {
+          const p = Math.min((performance.now() - this.camAnim.startTime) / this.camAnim.duration, 1);
+          const ease = 1 - Math.pow(1 - p, 3);
+          this.camera.position.lerpVectors(this.camAnim.fromPos, this.camAnim.toPos, ease);
+          this.controls.target.lerpVectors(this.camAnim.fromLook, this.camAnim.toLook, ease);
+          if (p >= 1) this.camAnim = null;
+        }
+
+        if (this.selectRing.visible) {
+          const s = 1 + Math.sin(t * 4) * 0.14;
+          this.selectRing.scale.set(s, s, 1);
+        }
+        if (this.compareRing.visible) {
+          const s = 1 + Math.cos(t * 4) * 0.14;
+          this.compareRing.scale.set(s, s, 1);
+        }
+
+        this.controls.update();
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    /* =========================================================
+       4. UI RENDERING FUNCTIONS
+    ========================================================== */
+    function renderDetailPanel(p) {
+      const vsAvg = ((p.population / AVG_POP) * 100).toFixed(0);
+      const ratioWidth = Math.min((p.population / MOST_POP.population) * 100, 100);
+      document.getElementById('detail-panel-body').innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md" style="background:${REGION_COLORS[p.region]}22; color:${REGION_COLORS[p.region]}; border:1px solid ${REGION_COLORS[p.region]}44;">
+              ${p.region}
+            </span>
+            <h3 class="text-xl font-bold mt-2">${p.name}</h3>
+            <p class="text-xs text-sec">Capital: <strong style="color:var(--text-primary)">${p.capital}</strong> • ${p.macroRegion}</p>
+          </div>
+          <div class="text-right">
+            <span class="font-mono text-[10px] text-mut uppercase">Rank</span>
+            <div class="font-mono text-2xl font-bold text-cyan-400">#${p.rank}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <div class="p-3 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+            <div class="font-mono text-[10px] text-mut uppercase">Population</div>
+            <div class="font-mono text-base font-bold mt-0.5 text-cyan-400">${fmtNum(p.population)}</div>
+          </div>
+          <div class="p-3 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+            <div class="font-mono text-[10px] text-mut uppercase">National Share</div>
+            <div class="font-mono text-base font-bold mt-0.5">${fmtPct(p.share)}</div>
+          </div>
+          <div class="p-3 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+            <div class="font-mono text-[10px] text-mut uppercase">Density</div>
+            <div class="font-mono text-base font-bold mt-0.5">${fmtNum(p.density)} <span class="text-[10px] font-normal text-mut">/km²</span></div>
+          </div>
+          <div class="p-3 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+            <div class="font-mono text-[10px] text-mut uppercase">Annual Growth</div>
+            <div class="font-mono text-base font-bold mt-0.5 text-teal-400">+${p.growthRate.toFixed(2)}%</div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl border border-sub space-y-2" style="background:var(--bg-elevated)">
+          <div class="flex justify-between text-xs font-mono">
+            <span class="text-mut">Sex Ratio (M per 100 F)</span>
+            <span class="font-semibold">${p.sexRatio.toFixed(1)}</span>
+          </div>
+          <div class="flex justify-between text-xs font-mono">
+            <span class="text-mut">vs. National Avg (${fmtNum(AVG_POP)})</span>
+            <span class="font-semibold text-blue-400">${vsAvg}%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800/70 overflow-hidden mt-1">
+            <div class="h-full rounded-full" style="width:${ratioWidth}%; background:${REGION_COLORS[p.region]}"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRegionDetailPanel(reg) {
+      document.getElementById('detail-panel-body').innerHTML = `
+        <div>
+          <span class="font-mono text-[10px] uppercase tracking-widest text-cyan-400">Island Group Summary</span>
+          <h3 class="text-2xl font-bold mt-1" style="color:${reg.color}">${reg.region}</h3>
+          <p class="text-xs text-sec mt-1">Aggregated from ${reg.count} constituent provinces</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <div class="p-3.5 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+            <div class="font-mono text-[10px] text-mut uppercase">Total Population</div>
+            <div class="font-mono text-lg font-bold mt-0.5">${fmtNum(reg.population)}</div>
+          </div>
+          <div class="p-3.5 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+            <div class="font-mono text-[10px] text-mut uppercase">National Share</div>
+            <div class="font-mono text-lg font-bold mt-0.5 text-cyan-400">${fmtPct(reg.share)}</div>
+          </div>
+        </div>
+        <p class="text-xs text-sec leading-relaxed pt-2">Switch back to <strong>Island Landscape</strong> or <strong>3D Bar Chart</strong> to inspect individual provinces within ${reg.region}.</p>
+      `;
+    }
+
+    function renderComparisonCard(p1, p2) {
+      const card = document.getElementById('comparison-card');
+      if (!p1 || !p2) { card.classList.add('hidden'); return; }
+      card.classList.remove('hidden');
+      const ratio = (p1.population / p2.population).toFixed(2);
+      document.getElementById('comparison-body').innerHTML = `
+        <div class="flex justify-between font-mono">
+          <span class="text-cyan-400 truncate max-w-[46%]">${p1.name}</span>
+          <span class="text-mut">vs</span>
+          <span class="text-violet-400 truncate max-w-[46%] text-right">${p2.name}</span>
+        </div>
+        <div class="flex justify-between font-mono text-[11px]">
+          <span>${fmtNum(p1.population)}</span>
+          <span class="text-mut">Pop</span>
+          <span>${fmtNum(p2.population)}</span>
+        </div>
+        <div class="flex justify-between font-mono text-[11px]">
+          <span>${fmtNum(p1.density)}/km²</span>
+          <span class="text-mut">Density</span>
+          <span>${fmtNum(p2.density)}/km²</span>
+        </div>
+        <div class="text-[11px] text-sec pt-1 border-t border-violet-500/20">
+          ${p1.name} has <strong>${ratio}×</strong> the population of ${p2.name}.
+        </div>
+      `;
+    }
+
+    function populateDashboardAndInsights() {
+      // Hero & Overview Cards
+      animateCounter(document.getElementById('hero-total-pop'), TOTAL_POP);
+      animateCounter(document.getElementById('stat-total'), TOTAL_POP);
+      animateCounter(document.getElementById('stat-avg'), AVG_POP);
+
+      document.getElementById('hero-west-pct').textContent = fmtPct(WEST_PCT);
+      document.getElementById('hero-east-pct').textContent = fmtPct(EAST_PCT);
+      document.getElementById('hero-west-bar').style.width = `${WEST_PCT}%`;
+      document.getElementById('hero-east-bar').style.width = `${EAST_PCT}%`;
+
+      document.getElementById('stat-most-name').textContent = MOST_POP.name;
+      document.getElementById('stat-most-sub').textContent = `${fmtNum(MOST_POP.population)} (${fmtPct(MOST_POP.share)})`;
+      document.getElementById('stat-least-name').textContent = LEAST_POP.name;
+      document.getElementById('stat-least-sub').textContent = `${fmtNum(LEAST_POP.population)} (${fmtPct(LEAST_POP.share)})`;
+      document.getElementById('stat-dense-name').textContent = MOST_DENSE.name;
+      document.getElementById('stat-dense-sub').textContent = `${fmtNum(MOST_DENSE.density)} people / km²`;
+
+      // Island Group Bars
+      document.getElementById('insight-region-bars').innerHTML = REGION_STATS.map(r => `
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs font-mono">
+            <span class="font-medium">${r.region} <span class="text-mut">(${r.count})</span></span>
+            <span>${fmtNum(r.population)} <span style="color:${r.color}">(${fmtPct(r.share)})</span></span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800/70 overflow-hidden">
+            <div class="h-full rounded-full" style="width:${r.share}%; background:${r.color}"></div>
+          </div>
+        </div>
+      `).join('');
+
+      const javaStat = REGION_STATS.find(r => r.region === 'Java');
+      document.getElementById('insight-java-text').innerHTML =
+        `Java's 6 provinces account for <strong class="text-cyan-400">${fmtNum(javaStat.population)}</strong> residents — <strong class="text-cyan-400">${fmtPct(javaStat.share)}</strong> of Indonesia's entire population — despite representing less than 7% of the archipelago's total land area.`;
+
+      document.getElementById('insight-west-east-text').innerHTML =
+        `Western Indonesia concentrates <strong>${fmtPct(WEST_PCT)}</strong> of the national population (${fmtNum(WEST_POP)}), while Eastern Indonesia accounts for <strong>${fmtPct(EAST_PCT)}</strong> (${fmtNum(EAST_POP)}) across 17 provinces.`;
+      document.getElementById('insight-west-val').textContent = `${fmtNum(WEST_POP)} (${fmtPct(WEST_PCT)})`;
+      document.getElementById('insight-east-val').textContent = `${fmtNum(EAST_POP)} (${fmtPct(EAST_PCT)})`;
+
+      document.getElementById('insight-density-text').innerHTML =
+        `Total population and population density reveal very different realities. <strong>${MOST_POP.name}</strong> has the largest population (${fmtNum(MOST_POP.population)}), yet <strong>${MOST_DENSE.name}</strong> is nearly 12× denser at ${fmtNum(MOST_DENSE.density)} people/km². Conversely, <strong>${LEAST_DENSE.name}</strong> averages just ${LEAST_DENSE.density} people/km².`;
+
+      document.getElementById('insight-indicators').innerHTML = `
+        <div class="p-3.5 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+          <div class="font-mono text-[10px] text-mut uppercase">Highest Growth Rate</div>
+          <div class="font-bold text-sm mt-1 text-teal-400">${HIGHEST_GROWTH.name}</div>
+          <div class="font-mono text-xs text-sec">+${HIGHEST_GROWTH.growthRate.toFixed(2)}% / year</div>
+        </div>
+        <div class="p-3.5 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+          <div class="font-mono text-[10px] text-mut uppercase">Lowest Growth Rate</div>
+          <div class="font-bold text-sm mt-1 text-blue-400">${LOWEST_GROWTH.name}</div>
+          <div class="font-mono text-xs text-sec">+${LOWEST_GROWTH.growthRate.toFixed(2)}% / year</div>
+        </div>
+        <div class="p-3.5 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+          <div class="font-mono text-[10px] text-mut uppercase">Highest Sex Ratio</div>
+          <div class="font-bold text-sm mt-1 text-violet-400">${HIGHEST_SEX_RATIO.name}</div>
+          <div class="font-mono text-xs text-sec">${HIGHEST_SEX_RATIO.sexRatio.toFixed(1)} M / 100 F</div>
+        </div>
+        <div class="p-3.5 rounded-xl border border-sub" style="background:var(--bg-elevated)">
+          <div class="font-mono text-[10px] text-mut uppercase">Lowest Sex Ratio</div>
+          <div class="font-bold text-sm mt-1 text-cyan-400">${LOWEST_SEX_RATIO.name}</div>
+          <div class="font-mono text-xs text-sec">${LOWEST_SEX_RATIO.sexRatio.toFixed(1)} M / 100 F</div>
+        </div>
+      `;
+
+      // Populate Dropdowns & Legend
+      const provSelect = document.getElementById('province-select');
+      const cmpSelect = document.getElementById('compare-select');
+      const regionFilter = document.getElementById('table-region-filter');
+      const legendEl = document.getElementById('region-legend');
+
+      [...PROVINCES].sort((a, b) => a.name.localeCompare(b.name)).forEach(p => {
+        provSelect.add(new Option(`${p.name} (${fmtNum(p.population)})`, p.id));
+        cmpSelect.add(new Option(p.name, p.id));
+      });
+
+      REGION_ORDER.forEach(reg => {
+        regionFilter.add(new Option(reg, reg));
+        const btn = document.createElement('button');
+        btn.className = 'legend-chip px-2.5 py-1 rounded-lg text-[11px] font-mono flex items-center gap-1.5 border border-sub transition';
+        btn.dataset.region = reg;
+        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full" style="background:${REGION_COLORS[reg]}"></span><span>${reg}</span>`;
+        btn.addEventListener('click', () => engine && engine.toggleRegionFilter(reg));
+        legendEl.appendChild(btn);
+      });
+    }
+
+    /* =========================================================
+       5. INTERACTIVE DATA TABLE & CSV EXPORT
+    ========================================================== */
+    let tableSort = { key: 'population', dir: 'desc' };
+
+    function renderTable() {
+      const q = document.getElementById('table-search').value.trim().toLowerCase();
+      const reg = document.getElementById('table-region-filter').value;
+
+      let rows = PROVINCES.filter(p => {
+        const matchText = p.name.toLowerCase().includes(q) || p.capital.toLowerCase().includes(q);
+        const matchReg = reg === 'ALL' || p.region === reg;
+        return matchText && matchReg;
+      });
+
+      rows.sort((a, b) => {
+        const vA = a[tableSort.key], vB = b[tableSort.key];
+        if (typeof vA === 'string') return tableSort.dir === 'asc' ? vA.localeCompare(vB) : vB.localeCompare(vA);
+        return tableSort.dir === 'asc' ? vA - vB : vB - vA;
+      });
+
+      const tbody = document.getElementById('province-table-body');
+      tbody.innerHTML = rows.map(p => {
+        const badges = [];
+        if (p.id === MOST_POP.id) badges.push('<span class="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-mono bg-cyan-500/20 text-cyan-400">MAX POP</span>');
+        if (p.id === LEAST_POP.id) badges.push('<span class="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-mono bg-teal-500/20 text-teal-400">MIN POP</span>');
+        if (p.id === MOST_DENSE.id) badges.push('<span class="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-mono bg-fuchsia-500/20 text-fuchsia-400">MAX DENSITY</span>');
+
+        return `
+          <tr class="province-row" data-prov-id="${p.id}">
+            <td class="py-3 px-4 font-mono text-mut">#${p.rank}</td>
+            <td class="py-3 px-4 font-semibold">${p.name}${badges.join('')}</td>
+            <td class="py-3 px-4">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-mono">
+                <span class="w-2 h-2 rounded-full" style="background:${REGION_COLORS[p.region]}"></span>${p.region}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-right font-mono font-medium">${fmtNum(p.population)}</td>
+            <td class="py-3 px-4 text-right font-mono text-cyan-400">${fmtPct(p.share)}</td>
+            <td class="py-3 px-4 text-right font-mono">${fmtNum(p.density)}</td>
+            <td class="py-3 px-4 text-right font-mono text-teal-400">+${p.growthRate.toFixed(2)}%</td>
+            <td class="py-3 px-4 text-right font-mono text-sec">${p.sexRatio.toFixed(1)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.province-row').forEach(tr => {
+        tr.addEventListener('click', () => {
+          const prov = PROVINCES.find(p => p.id === Number(tr.dataset.provId));
+          if (prov && engine) {
+            engine.focusProvince(prov);
+            document.getElementById('explorer-3d').scrollIntoView({ behavior: 'smooth' });
+          }
+        });
+      });
+    }
+
+    function highlightTableRow(id) {
+      document.querySelectorAll('.province-row').forEach(r => r.classList.toggle('selected-row', Number(r.dataset.provId) === id));
+    }
+
+    function exportCSV() {
+      const headers = ['Rank', 'Province', 'Capital', 'Island_Group', 'Macro_Region', 'Population_2024', 'National_Share_Pct', 'Density_per_km2', 'Growth_Rate_Pct', 'Sex_Ratio'];
+      const lines = [headers.join(',')];
+      PROVINCES.forEach(p => {
+        lines.push([p.rank, `"${p.name}"`, `"${p.capital}"`, `"${p.region}"`, `"${p.macroRegion}"`, p.population, p.share.toFixed(4), p.density, p.growthRate, p.sexRatio].join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'indonesia-population-bps-2024-38-provinces.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    /* =========================================================
+       6. BOOTSTRAP & EVENT WIRING
+    ========================================================== */
+    let engine = null;
+
+    function isWebGLAvailable() {
+      try {
+        const c = document.createElement('canvas');
+        return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
+      } catch (e) { return false; }
+    }
+
+    window.addEventListener('load', () => {
+      populateDashboardAndInsights();
+      renderDetailPanel(MOST_POP);
+      renderTable();
+
+      if (isWebGLAvailable()) {
+        engine = new Population3DEngine(document.getElementById('three-canvas-host'));
+      } else {
+        document.getElementById('webgl-fallback').classList.remove('hidden');
+      }
+
+      // Fade out loading screen
+      setTimeout(() => {
+        document.getElementById('loading-overlay').classList.add('hidden-fade');
+      }, 450);
+
+      // Mode & Sort Buttons
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => engine && engine.setMode(btn.dataset.mode));
+      });
+      document.querySelectorAll('.sort-btn').forEach(btn => {
+        btn.addEventListener('click', () => engine && engine.setBarSort(btn.dataset.sort));
+      });
+
+      // Dropdowns & Controls
+      document.getElementById('province-select').addEventListener('change', (e) => {
+        const prov = PROVINCES.find(p => p.id === Number(e.target.value));
+        if (prov && engine) engine.focusProvince(prov);
+      });
+      document.getElementById('compare-select').addEventListener('change', (e) => {
+        const prov = PROVINCES.find(p => p.id === Number(e.target.value)) || null;
+        if (engine) engine.setCompareProvince(prov);
+      });
+      document.getElementById('clear-compare-btn').addEventListener('click', () => {
+        document.getElementById('compare-select').value = '';
+        if (engine) engine.setCompareProvince(null);
+      });
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => engine && engine.resetCamera());
+      document.getElementById('btn-screenshot').addEventListener('click', () => engine && engine.exportPNG());
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        const wrap = document.getElementById('three-wrapper');
+        if (!document.fullscreenElement) wrap.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+
+      // Table Controls
+      document.getElementById('table-search').addEventListener('input', renderTable);
+      document.getElementById('table-region-filter').addEventListener('change', renderTable);
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+      document.querySelectorAll('[data-th-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+          const k = th.dataset.thSort;
+          tableSort.dir = (tableSort.key === k && tableSort.dir === 'desc') ? 'asc' : 'desc';
+          tableSort.key = k;
+          renderTable();
+        });
+      });
+
+      // Theme Toggle
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        const html = document.documentElement;
+        const nextDark = html.getAttribute('data-theme') !== 'dark';
+        html.setAttribute('data-theme', nextDark ? 'dark' : 'light');
+        document.getElementById('icon-moon').classList.toggle('hidden', !nextDark);
+        document.getElementById('icon-sun').classList.toggle('hidden', nextDark);
+        if (engine) engine.setTheme(nextDark);
+      });
+
+      // Methodology Modal
+      const modal = document.getElementById('methodology-modal');
+      document.getElementById('open-methodology-btn').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('close-methodology-btn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

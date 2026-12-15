@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>北海道の海 — Moonlit Sea of Hokkaido</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&family=Noto+Serif+JP:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-navy: #040914;
+      --glass-bg: rgba(8, 16, 32, 0.46);
+      --glass-border: rgba(226, 240, 255, 0.15);
+      --glass-border-active: rgba(132, 224, 248, 0.55);
+      --cream: #f0f6fc;
+      --cream-muted: rgba(224, 238, 252, 0.68);
+      --ice: #84e0f8;
+      --aurora: #63f0c4;
+      --amber: #ffae5c;
+      --shadow-soft: 0 12px 36px rgba(2, 6, 16, 0.55);
+      --radius-pill: 999px;
+      --radius-card: 16px;
+      --transition: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-navy);
+      color: var(--cream);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 46%, transparent 56%, rgba(2, 6, 16, 0.62) 100%);
+    }
+
+    /* UI Layer */
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 26px 32px 28px;
+      transition: opacity 0.6s ease;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    body.cinematic-active .top-bar {
+      opacity: 0.2;
+      transform: translateY(-6px);
+    }
+
+    body.cinematic-active .top-bar:hover {
+      opacity: 0.95;
+      transform: translateY(0);
+    }
+
+    .glass-panel {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-soft);
+      transition: background var(--transition), border-color var(--transition), transform var(--transition);
+    }
+
+    /* Title Panel */
+    .title-panel {
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .jp-seal {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(132, 224, 248, 0.36);
+      background: linear-gradient(145deg, rgba(99, 240, 196, 0.16), rgba(132, 224, 248, 0.08));
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: var(--ice);
+    }
+
+    .title-text h1 {
+      font-family: 'Noto Serif JP', serif;
+      font-weight: 400;
+      font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+      letter-spacing: 0.16em;
+      line-height: 1.2;
+      color: var(--cream);
+      text-shadow: 0 2px 16px rgba(132, 224, 248, 0.28);
+    }
+
+    .title-text .subtitle {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 0.96rem;
+      letter-spacing: 0.04em;
+      color: var(--ice);
+      margin-top: 2px;
+    }
+
+    .location-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 7px;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cream-muted);
+    }
+
+    .location-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--aurora);
+      box-shadow: 0 0 10px var(--aurora);
+    }
+
+    /* Clock & Weather Panel */
+    .atmosphere-panel {
+      padding: 14px 20px;
+      text-align: right;
+      min-width: 230px;
+    }
+
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    #live-clock {
+      font-family: 'Inter', sans-serif;
+      font-weight: 300;
+      font-size: 1.45rem;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+      color: var(--cream);
+    }
+
+    .clock-zone {
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      color: var(--ice);
+      text-transform: uppercase;
+    }
+
+    .weather-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--cream-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .weather-divider {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(224, 238, 252, 0.35);
+    }
+
+    /* Poetic Toast */
+    .poetic-toast {
+      position: fixed;
+      bottom: 102px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 12;
+      pointer-events: none;
+      padding: 10px 22px;
+      border-radius: var(--radius-pill);
+      background: rgba(8, 16, 32, 0.74);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(132, 224, 248, 0.34);
+      color: var(--cream);
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .poetic-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom Dock */
+    .bottom-dock-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hint-text {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(224, 238, 252, 0.46);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.6s ease;
+    }
+
+    body.cinematic-active .hint-text {
+      opacity: 0;
+    }
+
+    .control-dock {
+      padding: 8px 10px;
+      border-radius: var(--radius-pill);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--cream-muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      padding: 9px 15px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition);
+      white-space: nowrap;
+    }
+
+    .ctrl-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn:hover {
+      color: var(--cream);
+      background: rgba(224, 238, 252, 0.08);
+    }
+
+    .ctrl-btn.active {
+      color: var(--cream);
+      background: rgba(132, 224, 248, 0.16);
+      border-color: var(--glass-border-active);
+      box-shadow: 0 0 18px rgba(132, 224, 248, 0.18);
+    }
+
+    .ctrl-btn.active svg {
+      color: var(--ice);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(224, 238, 252, 0.12);
+      margin: 0 2px;
+    }
+
+    /* Loading & Error Overlays */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 42%, #0c1f3a 0%, #030711 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-emblem {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1px solid rgba(132, 224, 248, 0.4);
+      display: grid;
+      place-items: center;
+      color: var(--ice);
+      box-shadow: 0 0 32px rgba(99, 240, 196, 0.2);
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 22px rgba(132, 224, 248, 0.16); }
+      50% { transform: scale(1.05); box-shadow: 0 0 38px rgba(99, 240, 196, 0.34); }
+    }
+
+    .loader-title {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 1.5rem;
+      letter-spacing: 0.25em;
+      color: var(--cream);
+    }
+
+    .loader-sub {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 1rem;
+      color: var(--cream-muted);
+    }
+
+    .loader-bar-track {
+      width: 180px;
+      height: 2px;
+      background: rgba(224, 238, 252, 0.12);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .loader-bar-fill {
+      width: 30%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--ice), var(--aurora));
+      border-radius: 2px;
+      transition: width 0.35s ease;
+    }
+
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(4, 9, 20, 0.94);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      gap: 14px;
+    }
+
+    #error-overlay.visible {
+      display: flex;
+    }
+
+    #error-overlay h2 {
+      font-family: 'Noto Serif JP', serif;
+      color: var(--ice);
+      font-weight: 400;
+    }
+
+    #error-overlay p {
+      max-width: 440px;
+      color: var(--cream-muted);
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 768px) {
+      .ui-layer { padding: 16px 16px 18px; }
+      .top-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+      .atmosphere-panel {
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 16px;
+        min-width: 0;
+      }
+      .clock-row, .weather-row { justify-content: flex-start; margin-top: 0; }
+      .ctrl-btn { padding: 8px 11px; font-size: 0.72rem; }
+      .ctrl-btn span { display: none; }
+      .dock-sep { display: none; }
+      .poetic-toast { font-size: 0.88rem; white-space: normal; text-align: center; max-width: 86vw; }
+    }
+  </style>
+
+  <!-- Three.js & OrbitControls via CDN Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loader-emblem">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M2 14c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0M2 18.5c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0M12 4a4 4 0 0 0 4 4" />
+      </svg>
+    </div>
+    <div class="loader-title">北海道の海</div>
+    <div class="loader-sub">Charting the quiet northern waters...</div>
+    <div class="loader-bar-track">
+      <div class="loader-bar-fill" id="loader-progress"></div>
+    </div>
+  </div>
+
+  <!-- Error Fallback -->
+  <div id="error-overlay">
+    <h2>Unable to Initialize 3D Scene</h2>
+    <p id="error-message">Your browser may not support WebGL or the 3D graphics library could not be loaded.</p>
+  </div>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+  <div class="poetic-toast" id="poetic-toast"></div>
+
+  <!-- Minimalist Hokkaido Sea UI -->
+  <div class="ui-layer">
+    <header class="top-bar">
+      <div class="glass-panel title-panel">
+        <div class="jp-seal" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M2 15c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0M2 19c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0M12 4l2.5 5.5h-5L12 4z" />
+          </svg>
+        </div>
+        <div class="title-text">
+          <h1>北海道の海</h1>
+          <div class="subtitle">Vast Horizon of the Northern Sea</div>
+          <div class="location-badge">
+            <span class="location-dot"></span>
+            <span>Sea of Okhotsk · Hokkaido, Japan</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-panel atmosphere-panel">
+        <div class="clock-row">
+          <span id="live-clock">23:15:00</span>
+          <span class="clock-zone">JST</span>
+        </div>
+        <div class="weather-row" id="weather-info">
+          <span id="weather-temp">-4°C</span>
+          <span class="weather-divider"></span>
+          <span id="weather-cond">Drift Ice · Open Swell</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="bottom-dock-wrap">
+      <div class="hint-text">Drag to orbit · Scroll to zoom · Click sea torii, lighthouse, drift ice, or fishing boat</div>
+      <nav class="glass-panel control-dock" aria-label="Environment Controls">
+        <button class="ctrl-btn" id="btn-atmosphere" title="Toggle Night / Winter Dawn">
+          <svg id="icon-atmosphere" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <span id="label-atmosphere">Night</span>
+        </button>
+
+        <button class="ctrl-btn active" id="btn-snow" title="Toggle Northern Snowfall">
+          <svg viewBox="0 0 24 24">
+            <line x1="12" y1="2" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+            <line x1="19.07" y1="4.93" x2="4.93" y2="19.07" />
+          </svg>
+          <span>Snowfall</span>
+        </button>
+
+        <button class="ctrl-btn" id="btn-audio" title="Toggle Northern Ocean Soundscape">
+          <svg id="icon-audio" viewBox="0 0 24 24">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <span id="label-audio">Sound Off</span>
+        </button>
+
+        <div class="dock-sep"></div>
+
+        <button class="ctrl-btn" id="btn-cinematic" title="Toggle Cinematic Sea Drift">
+          <svg viewBox="0 0 24 24">
+            <rect x="2" y="6" width="15" height="12" rx="2" />
+            <polygon points="17 10 22 7 22 17 17 14 17 10" />
+          </svg>
+          <span>Cinematic</span>
+        </button>
+
+        <button class="ctrl-btn" id="btn-reset" title="Reset Camera Position">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <polyline points="3 3 3 8 8 8" />
+          </svg>
+          <span>Reset</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. ERROR HANDLING & LOADING UTILITIES
+    // =========================================================================
+    const loadingScreen = document.getElementById('loading-screen');
+    const loaderProgress = document.getElementById('loader-progress');
+    const errorOverlay = document.getElementById('error-overlay');
+    const errorMessage = document.getElementById('error-message');
+
+    function showError(msg) {
+      errorMessage.textContent = msg;
+      errorOverlay.classList.add('visible');
+      loadingScreen.classList.add('hidden');
+    }
+    function setProgress(pct) { loaderProgress.style.width = `${pct}%`; }
+
+    try {
+      const testCanvas = document.createElement('canvas');
+      if (!(testCanvas.getContext('webgl2') || testCanvas.getContext('webgl'))) {
+        throw new Error('WebGL is not supported by your browser or graphics driver.');
+      }
+    } catch (err) {
+      showError(err.message);
+      throw err;
+    }
+
+    // =========================================================================
+    // 2. LIVE HOKKAIDO CLOCK & POETIC TOAST
+    // =========================================================================
+    const clockEl = document.getElementById('live-clock');
+    function updateClock() {
+      const now = new Date();
+      try {
+        clockEl.textContent = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Tokyo',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).format(now);
+      } catch {
+        clockEl.textContent = now.toTimeString().slice(0, 8);
+      }
+    }
+    updateClock();
+    const clockInterval = setInterval(updateClock, 1000);
+
+    const toastEl = document.getElementById('poetic-toast');
+    let toastTimer = null;
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 3600);
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL TEXTURES
+    // =========================================================================
+    const disposables = { geometries: [], materials: [], textures: [] };
+    const trackTex = (t) => { disposables.textures.push(t); return t; };
+    const trackGeo = (g) => { disposables.geometries.push(g); return g; };
+    const trackMat = (m) => { disposables.materials.push(m); return m; };
+
+    function createFrostedWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#221d1a';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 512; y += 32) {
+        const v = 34 + Math.floor(Math.sin(y * 0.21) * 9);
+        ctx.fillStyle = `rgb(${v + 8}, ${v + 4}, ${v})`;
+        ctx.fillRect(0, y + 2, 512, 28);
+        ctx.fillStyle = 'rgba(215, 236, 255, 0.16)';
+        ctx.fillRect(0, y + 2, 512, 6);
+      }
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 4);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createRadialGlowTexture(inner, mid, outer = 'rgba(0,0,0,0)') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+      g.addColorStop(0, inner);
+      g.addColorStop(0.35, mid);
+      g.addColorStop(1, outer);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createMoonTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(110, 106, 10, 128, 128, 128);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.75, '#e8f3ff');
+      g.addColorStop(1, '#bdd2eb');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 22; i++) {
+        const x = 40 + Math.random() * 176, y = 40 + Math.random() * 176, r = 10 + Math.random() * 32;
+        const cg = ctx.createRadialGradient(x, y, 2, x, y, r);
+        cg.addColorStop(0, 'rgba(115, 140, 170, 0.2)');
+        cg.addColorStop(1, 'rgba(115, 140, 170, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      const tex = trackTex(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    setProgress(22);
+
+    // =========================================================================
+    // 4. CORE THREE.JS SETUP (Open-Sea Perspective)
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const nightFogColor = new THREE.Color('#061022');
+    const dawnFogColor = new THREE.Color('#7f93ad');
+    scene.fog = new THREE.FogExp2(nightFogColor.getHex(), 0.0068);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 420);
+    camera.position.set(6.5, 11.5, 36);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.14;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.58;
+    controls.zoomSpeed = 0.85;
+    controls.minDistance = 8;
+    controls.maxDistance = 64;
+    controls.minPolarAngle = 0.22;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.target.set(0, 2.5, -18);
+
+    const defaultCamPos = new THREE.Vector3(2.2, 4.8, 22.5);
+    const defaultTarget = new THREE.Vector3(0.0, 2.8, -24.0);
+
+    let introActive = true, introProgress = 0, resetActive = false, cinematicMode = false, cinematicTime = 0;
+
+    controls.addEventListener('start', () => {
+      introActive = false;
+      resetActive = false;
+      if (cinematicMode) {
+        cinematicMode = false;
+        document.getElementById('btn-cinematic').classList.remove('active');
+        document.body.classList.remove('cinematic-active');
+      }
+    });
+
+    // =========================================================================
+    // 5. VAST NIGHT SKY, AURORA CURTAIN, MOON & WINTER STARS
+    // =========================================================================
+    const skyUniforms = {
+      uTopColor: { value: new THREE.Color('#020510') },
+      uMidColor: { value: new THREE.Color('#091834') },
+      uBottomColor: { value: new THREE.Color('#142c4a') }
+    };
+    const skyMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uBottomColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          vec3 col = mix(uBottomColor, uMidColor, smoothstep(-0.04, 0.22, h));
+          col = mix(col, uTopColor, smoothstep(0.20, 0.84, h));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    }));
+    scene.add(new THREE.Mesh(trackGeo(new THREE.SphereGeometry(280, 32, 20)), skyMat));
+
+    // Northern Aurora Curtain shimmering over the open sea
+    const auroraUniforms = { uTime: { value: 0 }, uOpacity: { value: 0.45 } };
+    const auroraMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: auroraUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 pos = position;
+          pos.z += sin(pos.x * 0.04 + uTime * 0.32) * 10.0;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          float w1 = sin(vUv.x * 13.0 + uTime * 0.4) * 0.5 + 0.5;
+          float w2 = cos(vUv.x * 21.0 - uTime * 0.28) * 0.5 + 0.5;
+          float vert = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+          float horiz = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+          vec3 col = mix(vec3(0.16, 0.94, 0.72), vec3(0.32, 0.64, 1.0), vUv.y);
+          gl_FragColor = vec4(col, vert * horiz * (0.3 + 0.7 * w1 * w2) * uOpacity);
+        }
+      `
+    }));
+    const auroraMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(230, 48, 52, 8)), auroraMat);
+    auroraMesh.position.set(0, 52, -165);
+    scene.add(auroraMesh);
+
+    // Full Winter Moon centered over the open sea horizon
+    const moonGroup = new THREE.Group();
+    moonGroup.add(new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(9.2, 32, 32)),
+      trackMat(new THREE.MeshBasicMaterial({ map: createMoonTexture(), fog: false }))
+    ));
+    const moonHaloMat = trackMat(new THREE.SpriteMaterial({
+      map: createRadialGlowTexture('rgba(235, 246, 255, 0.75)', 'rgba(130, 195, 255, 0.22)'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    }));
+    const moonHalo = new THREE.Sprite(moonHaloMat);
+    moonHalo.scale.set(58, 58, 1);
+    moonGroup.add(moonHalo);
+    moonGroup.position.set(0, 32, -175);
+    scene.add(moonGroup);
+
+    // Starfield
+    const starCount = 520;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(0.14 + Math.random() * 0.86);
+      const r = 225;
+      starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+      starPos[i * 3 + 1] = r * Math.cos(ph);
+      starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+    }
+    const starGeo = trackGeo(new THREE.BufferGeometry());
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = trackMat(new THREE.PointsMaterial({ color: '#eef7ff', size: 0.9, transparent: true, opacity: 0.9, fog: false }));
+    scene.add(new THREE.Points(starGeo, starMat));
+
+    // =========================================================================
+    // 6. EXPANSIVE HOKKAIDO OPEN SEA (Custom GLSL Ocean Shader)
+    // =========================================================================
+    const oceanUniforms = {
+      uTime: { value: 0 },
+      uDawnFactor: { value: 0.0 },
+      uMoonDir: { value: new THREE.Vector3(0, 0.19, -0.98).normalize() }
+    };
+
+    const oceanMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: oceanUniforms,
+      vertexShader: `
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        varying float vWaveH;
+        void main() {
+          vec3 pos = position;
+          float w1 = sin(pos.x * 0.12 + uTime * 1.05) * cos(pos.y * 0.10 + uTime * 0.8) * 0.42;
+          float w2 = sin(pos.x * 0.34 - uTime * 1.55 + pos.y * 0.24) * 0.16;
+          float w3 = cos(pos.y * 0.52 + uTime * 1.95) * 0.08;
+          pos.z += w1 + w2 + w3;
+          vWaveH = w1 + w2 + w3;
+          vec4 wp = modelMatrix * vec4(pos, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uDawnFactor;
+        uniform vec3 uMoonDir;
+        varying vec3 vWorldPos;
+        varying float vWaveH;
+
+        void main() {
+          float nx = cos(vWorldPos.x * 0.22 + uTime * 1.15) * 0.17 + sin(vWorldPos.z * 0.40 - uTime * 1.6) * 0.09;
+          float nz = sin(vWorldPos.z * 0.26 + uTime * 1.3) * 0.19 + cos(vWorldPos.x * 0.32 + uTime * 1.45) * 0.08;
+          vec3 N = normalize(vec3(nx, 1.0, nz));
+          vec3 V = normalize(cameraPosition - vWorldPos);
+
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.1);
+
+          // Deep Sea of Okhotsk tones
+          vec3 deepNight = vec3(0.012, 0.042, 0.102);
+          vec3 crestNight = vec3(0.042, 0.125, 0.225);
+          vec3 deepDawn = vec3(0.10, 0.18, 0.32);
+          vec3 crestDawn = vec3(0.36, 0.48, 0.64);
+
+          float hMix = clamp(vWaveH * 0.75 + 0.45, 0.0, 1.0);
+          vec3 waterCol = mix(mix(deepNight, crestNight, hMix), mix(deepDawn, crestDawn, hMix), uDawnFactor);
+
+          // Subtle aurora & sky Fresnel reflection
+          vec3 skyRefl = mix(vec3(0.07, 0.26, 0.38), vec3(0.72, 0.75, 0.86), uDawnFactor);
+          vec3 col = mix(waterCol, skyRefl, fresnel * 0.64);
+
+          // Luminous Moon Path stretching to the horizon
+          vec3 H = normalize(uMoonDir + V);
+          float spec = pow(max(dot(N, H), 0.0), 72.0);
+          float moonPath = exp(-abs(vWorldPos.x) * 0.038) * smoothstep(22.0, -130.0, vWorldPos.z);
+          vec3 moonCol = mix(vec3(0.86, 0.95, 1.0), vec3(1.0, 0.85, 0.72), uDawnFactor);
+          col += moonCol * (spec * 1.65 + moonPath * (0.10 + spec * 0.95));
+
+          // Warm amber glow around pier & sea torii
+          float pierGlow = exp(-length(vWorldPos.xz - vec2(0.0, 13.0)) * 0.11) * (1.0 - uDawnFactor * 0.78);
+          float toriiGlow = exp(-length(vWorldPos.xz - vec2(15.5, -14.0)) * 0.14) * (1.0 - uDawnFactor * 0.78);
+          col += vec3(1.0, 0.60, 0.25) * (pierGlow * 0.32 + toriiGlow * 0.25) * (0.35 + fresnel * 0.5);
+
+          // Seamless horizon fog blend
+          float dist = length(cameraPosition - vWorldPos);
+          float fogAmt = 1.0 - exp(-pow(dist * 0.0066, 2.0));
+          vec3 fogCol = mix(vec3(0.024, 0.062, 0.135), vec3(0.50, 0.58, 0.68), uDawnFactor);
+          col = mix(col, fogCol, clamp(fogAmt, 0.0, 1.0));
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    }));
+
+    const oceanMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(440, 440, 124, 124)), oceanMat);
+    oceanMesh.rotation.x = -Math.PI / 2;
+    oceanMesh.position.set(0, 0, -55);
+    scene.add(oceanMesh);
+
+    setProgress(45);
+
+    // =========================================================================
+    // 7. LIGHTING & SHARED MATERIALS
+    // =========================================================================
+    const ambientLight = new THREE.AmbientLight('#1f3556', 0.72);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight('#6ea6de', '#091426', 0.78);
+    scene.add(hemiLight);
+
+    const moonLight = new THREE.DirectionalLight('#b8d9ff', 1.5);
+    moonLight.position.set(0, 38, -70);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.set(1024, 1024);
+    moonLight.shadow.camera.left = -40;
+    moonLight.shadow.camera.right = 40;
+    moonLight.shadow.camera.top = 40;
+    moonLight.shadow.camera.bottom = -40;
+    scene.add(moonLight);
+
+    const pierLight = new THREE.PointLight('#ff9e4a', 18, 22, 1.5);
+    pierLight.position.set(0, 3.6, 12.0);
+    scene.add(pierLight);
+
+    const interactiveObjects = [];
+    function registerInteractive(obj, type, message) {
+      obj.userData.interactive = true;
+      obj.userData.type = type;
+      obj.userData.message = message;
+      interactiveObjects.push(obj);
+    }
+
+    const rockMat = trackMat(new THREE.MeshStandardMaterial({ color: '#202836', roughness: 0.92 }));
+    const snowMat = trackMat(new THREE.MeshStandardMaterial({ color: '#e2eef8', roughness: 0.75, metalness: 0.06 }));
+    const woodMat = trackMat(new THREE.MeshStandardMaterial({ map: createFrostedWoodTexture(), roughness: 0.82 }));
+    const darkWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1b1715', roughness: 0.88 }));
+    const vermilionMat = trackMat(new THREE.MeshStandardMaterial({ color: '#b53126', roughness: 0.58 }));
+
+    // =========================================================================
+    // 8. FOREGROUND WOODEN SEA JETTY (Minimal framing into open water)
+    // =========================================================================
+    const lanternPositions = [];
+    function buildSeaPier() {
+      const g = new THREE.Group();
+      const deck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.4, 0.26, 18)), woodMat);
+      deck.position.set(0, 1.25, 16.5);
+      deck.receiveShadow = true;
+      g.add(deck);
+
+      const pilingGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.18, 3.2, 8));
+      const postGeo = trackGeo(new THREE.CylinderGeometry(0.075, 0.085, 1.55, 8));
+
+      for (let z = 8.5; z <= 24.5; z += 4.0) {
+        [-1.95, 1.95].forEach((x) => {
+          const piling = new THREE.Mesh(pilingGeo, darkWoodMat);
+          piling.position.set(x, 0.0, z);
+          g.add(piling);
+
+          const post = new THREE.Mesh(postGeo, darkWoodMat);
+          post.position.set(x, 2.05, z);
+          g.add(post);
+
+          if (z === 8.5 || z === 16.5) lanternPositions.push(new THREE.Vector3(x, 3.0, z));
+        });
+      }
+
+      registerInteractive(g, 'pier', 'Northern Sea Pier — where quiet timber meets the open Hokkaido tide.');
+      scene.add(g);
+    }
+    buildSeaPier();
+
+    // Instanced Pier Lanterns
+    const lGeo = trackGeo(new THREE.CylinderGeometry(0.17, 0.14, 0.36, 8));
+    const lMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#ffd294',
+      emissive: new THREE.Color('#ff9436'),
+      emissiveIntensity: 2.2
+    }));
+    const lInst = new THREE.InstancedMesh(lGeo, lMat, lanternPositions.length);
+    const dummy = new THREE.Object3D();
+    const glowMat = trackMat(new THREE.SpriteMaterial({
+      map: createRadialGlowTexture('rgba(255, 185, 95, 0.72)', 'rgba(255, 130, 55, 0.22)'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    lanternPositions.forEach((p, idx) => {
+      dummy.position.copy(p);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      lInst.setMatrixAt(idx, dummy.matrix);
+      const sp = new THREE.Sprite(glowMat);
+      sp.position.copy(p);
+      sp.scale.set(2.4, 2.4, 1);
+      scene.add(sp);
+    });
+    lInst.instanceMatrix.needsUpdate = true;
+    scene.add(lInst);
+
+    // =========================================================================
+    // 9. DRIFTING OKHOTSK SEA ICE FLOES (Ryuhyo — InstancedMesh)
+    // =========================================================================
+    const iceCount = 68;
+    const iceGeo = trackGeo(new THREE.CylinderGeometry(1.0, 1.18, 0.24, 7));
+    const iceMat = trackMat(new THREE.MeshStandardMaterial({
+      color: '#cde2f2',
+      roughness: 0.42,
+      metalness: 0.12
+    }));
+    const iceInst = new THREE.InstancedMesh(iceGeo, iceMat, iceCount);
+    const iceFloes = [];
+
+    for (let i = 0; i < iceCount; i++) {
+      // Spread across the open sea while keeping a clear channel near the pier
+      let x = (Math.random() - 0.5) * 110;
+      let z = -85 + Math.random() * 98;
+      if (Math.abs(x) < 4.5 && z > 4) x += (x >= 0 ? 6 : -6);
+
+      iceFloes.push({
+        x, z,
+        sx: 1.1 + Math.random() * 2.8,
+        sz: 1.0 + Math.random() * 2.6,
+        rotY: Math.random() * Math.PI * 2,
+        phase: Math.random() * Math.PI * 2,
+        drift: 0.12 + Math.random() * 0.22
+      });
+    }
+    registerInteractive(iceInst, 'ice', 'Okhotsk Drift Ice (Ryuhyo) — silent winter floes gliding across the sea.');
+    scene.add(iceInst);
+
+    // =========================================================================
+    // 10. COASTAL SEA TORII GATE (Standing in the waves)
+    // =========================================================================
+    function buildSeaTorii(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = -0.52;
+
+      [-2.1, 2.1].forEach((px) => {
+        const pillar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.28, 5.8, 12)), vermilionMat);
+        pillar.position.set(px, 2.4, 0);
+        g.add(pillar);
+      });
+      const nuki = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.8, 0.3, 0.26)), vermilionMat);
+      nuki.position.y = 4.25;
+      g.add(nuki);
+
+      const kasagi = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.8, 0.36, 0.48)), darkWoodMat);
+      kasagi.position.y = 5.25;
+      g.add(kasagi);
+
+      const snowTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.6, 0.14, 0.44)), snowMat);
+      snowTop.position.y = 5.48;
+      g.add(snowTop);
+
+      const toriiLight = new THREE.PointLight('#ff9848', 12, 16, 1.5);
+      toriiLight.position.set(0, 3.8, 0.8);
+      g.add(toriiLight);
+
+      registerInteractive(g, 'torii', 'Sea Torii Gate — welcoming the northern tide under starlight.');
+      scene.add(g);
+    }
+    buildSeaTorii(15.5, -14.0);
+
+    // =========================================================================
+    // 11. FAR CAPE LIGHTHOUSE & MOUNT RISHIRI VOLCANIC ISLAND SILHOUETTE
+    // =========================================================================
+    let lighthouseBeamPivot = null;
+    let lighthouseLight = null;
+    let beamBoost = 0;
+
+    function buildCapeLighthouse(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+
+      const rock = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(11, 9, 9)), rockMat);
+      rock.position.y = 1.8;
+      rock.scale.set(1.2, 0.72, 1.0);
+      g.add(rock);
+
+      const snowCap = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(5.2, 7.6, 1.3, 9)), snowMat);
+      snowCap.position.y = 4.9;
+      g.add(snowCap);
+
+      const whiteMat = trackMat(new THREE.MeshStandardMaterial({ color: '#e6eef5', roughness: 0.55 }));
+      const redMat = trackMat(new THREE.MeshStandardMaterial({ color: '#b5312c', roughness: 0.55 }));
+
+      const base = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.4, 2.0, 7.5, 16)), whiteMat);
+      base.position.y = 8.9;
+      g.add(base);
+
+      const band = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.26, 1.44, 2.4, 16)), redMat);
+      band.position.y = 13.7;
+      g.add(band);
+
+      const top = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.15, 1.26, 2.0, 16)), whiteMat);
+      top.position.y = 15.8;
+      g.add(top);
+
+      const lantern = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(1.05, 1.05, 1.7, 12)),
+        trackMat(new THREE.MeshBasicMaterial({ color: '#fff3cf' }))
+      );
+      lantern.position.y = 17.6;
+      g.add(lantern);
+
+      const dome = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(1.12, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2)), redMat);
+      dome.position.y = 18.45;
+      g.add(dome);
+
+      lighthouseBeamPivot = new THREE.Group();
+      lighthouseBeamPivot.position.y = 17.6;
+      g.add(lighthouseBeamPivot);
+
+      const beamGeo = trackGeo(new THREE.ConeGeometry(6.2, 62, 24, 1, true));
+      beamGeo.translate(0, -31, 0);
+      beamGeo.rotateX(Math.PI / 2);
+
+      const beamMat = trackMat(new THREE.MeshBasicMaterial({
+        color: '#ffe6a8',
+        transparent: true,
+        opacity: 0.13,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      }));
+      const b1 = new THREE.Mesh(beamGeo, beamMat);
+      const b2 = new THREE.Mesh(beamGeo, beamMat);
+      b2.rotation.y = Math.PI;
+      lighthouseBeamPivot.add(b1, b2);
+
+      lighthouseLight = new THREE.PointLight('#ffe09e', 24, 36, 1.4);
+      lighthouseLight.position.y = 17.6;
+      g.add(lighthouseLight);
+
+      registerInteractive(g, 'lighthouse', 'Hokkaido Cape Lighthouse — sweeping its steady beam over the winter sea.');
+      scene.add(g);
+    }
+    buildCapeLighthouse(-34, -44);
+
+    // Iconic Mount Rishiri rising directly out of the distant northern sea
+    const rishiriGroup = new THREE.Group();
+    rishiriGroup.position.set(42, -1, -135);
+    const rishiriBase = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(42, 34, 14)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#142238', roughness: 0.92 }))
+    );
+    rishiriBase.position.y = 16;
+    rishiriGroup.add(rishiriBase);
+
+    const rishiriPeak = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(16, 13.5, 14)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#c4d8ed', roughness: 0.85 }))
+    );
+    rishiriPeak.position.y = 26.8;
+    rishiriGroup.add(rishiriPeak);
+    scene.add(rishiriGroup);
+
+    // =========================================================================
+    // 12. DRIFTING HOKKAIDO FISHING BOAT
+    // =========================================================================
+    const boatGroup = new THREE.Group();
+    const boatHull = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(2.3, 0.85, 6.2)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#d8e2ec', roughness: 0.6 }))
+    );
+    boatHull.position.y = 0.22;
+    boatGroup.add(boatHull);
+
+    const boatCabin = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(1.65, 1.25, 2.3)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#24354e', roughness: 0.65 }))
+    );
+    boatCabin.position.set(0, 1.2, -0.5);
+    boatGroup.add(boatCabin);
+
+    const boatWin = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(1.35, 0.5)),
+      trackMat(new THREE.MeshBasicMaterial({ color: '#ffe5a8' }))
+    );
+    boatWin.position.set(0, 1.35, 0.67);
+    boatGroup.add(boatWin);
+
+    const boatLight = new THREE.PointLight('#ffd084', 14, 18, 1.5);
+    boatLight.position.set(0, 2.3, 0.5);
+    boatGroup.add(boatLight);
+
+    boatGroup.position.set(-10.5, 0.0, -18.0);
+    boatGroup.rotation.y = 0.42;
+    registerInteractive(boatGroup, 'boat', 'Northern Fishing Boat — warm cabin glow riding the dark swell.');
+    scene.add(boatGroup);
+
+    setProgress(75);
+
+    // =========================================================================
+    // 13. FALLING WINTER SNOWFLAKES (InstancedMesh)
+    // =========================================================================
+    const snowCount = 520;
+    const snowGeo = trackGeo(new THREE.OctahedronGeometry(0.075, 0));
+    const snowMatInst = trackMat(new THREE.MeshBasicMaterial({
+      color: '#eaf4ff',
+      transparent: true,
+      opacity: 0.85
+    }));
+    const snowInst = new THREE.InstancedMesh(snowGeo, snowMatInst, snowCount);
+    const flakes = [];
+    let snowEnabled = true;
+
+    for (let i = 0; i < snowCount; i++) {
+      flakes.push({
+        x: (Math.random() - 0.5) * 60,
+        y: Math.random() * 24,
+        z: -42 + Math.random() * 74,
+        vy: -(0.72 + Math.random() * 0.88),
+        vx: 0.24 + Math.random() * 0.34,
+        phase: Math.random() * Math.PI * 2,
+        scale: 0.55 + Math.random() * 0.95
+      });
+    }
+    scene.add(snowInst);
+
+    // =========================================================================
+    // 14. PROCEDURAL NORTHERN OCEAN & WINTER CHIME AUDIO (Web Audio API)
+    // =========================================================================
+    let audioCtx = null, masterGain = null, audioPlaying = false, chimeTimer = null;
+    const hokkaidoNotes = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+
+    function initAudio() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.0001;
+      masterGain.connect(audioCtx.destination);
+
+      // Deep rolling ocean waves
+      const bufSize = audioCtx.sampleRate * 4;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.996 * b0 + w * 0.03;
+        b1 = 0.98 * b1 + w * 0.04;
+        b2 = 0.94 * b2 + w * 0.05;
+        data[i] = (b0 + b1 + b2) * 0.24;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+
+      const waveFilter = audioCtx.createBiquadFilter();
+      waveFilter.type = 'lowpass';
+      waveFilter.frequency.value = 320;
+
+      const lfo = audioCtx.createOscillator();
+      lfo.frequency.value = 0.11;
+      const lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = 175;
+      lfo.connect(lfoGain).connect(waveFilter.frequency);
+      lfo.start();
+
+      const waveGain = audioCtx.createGain();
+      waveGain.gain.value = 0.4;
+      src.connect(waveFilter).connect(waveGain).connect(masterGain);
+      src.start();
+    }
+
+    function playIceChime(freqOverride = null) {
+      if (!audioCtx || !audioPlaying) return;
+      const now = audioCtx.currentTime;
+      const freq = freqOverride || hokkaidoNotes[Math.floor(Math.random() * hokkaidoNotes.length)];
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.075, now + 0.05);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
+      osc.connect(env).connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 3.9);
+    }
+
+    function scheduleChime() {
+      if (!audioPlaying) return;
+      playIceChime();
+      chimeTimer = setTimeout(scheduleChime, 2400 + Math.random() * 3400);
+    }
+
+    function toggleAudio() {
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      audioPlaying = !audioPlaying;
+      const btn = document.getElementById('btn-audio');
+      const label = document.getElementById('label-audio');
+      const icon = document.getElementById('icon-audio');
+
+      if (audioPlaying) {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setTargetAtTime(0.7, audioCtx.currentTime, 0.6);
+        btn.classList.add('active');
+        label.textContent = 'Sound On';
+        icon.innerHTML = '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+        scheduleChime();
+      } else {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.35);
+        clearTimeout(chimeTimer);
+        btn.classList.remove('active');
+        label.textContent = 'Sound Off';
+        icon.innerHTML = '<path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+      }
+    }
+
+    // =========================================================================
+    // 15. RAYCASTING INTERACTION
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      renderer.domElement.style.cursor = raycaster.intersectObjects(interactiveObjects, true).length > 0 ? 'pointer' : 'grab';
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, true);
+      if (!hits.length) return;
+
+      let obj = hits[0].object;
+      while (obj && !obj.userData.interactive && obj.parent) obj = obj.parent;
+      if (!obj || !obj.userData.interactive) return;
+
+      showToast(obj.userData.message);
+      if (audioPlaying) playIceChime(hokkaidoNotes[Math.floor(Math.random() * hokkaidoNotes.length)]);
+      if (obj.userData.type === 'lighthouse') beamBoost = 1.0;
+    });
+
+    // =========================================================================
+    // 16. NIGHT / WINTER DAWN & UI CONTROLS
+    // =========================================================================
+    let isDawnMode = false, dawnFactor = 0;
+    const pal = {
+      nightTop: new THREE.Color('#020510'), dawnTop: new THREE.Color('#3b5d85'),
+      nightMid: new THREE.Color('#091834'), dawnMid: new THREE.Color('#8ba2bc'),
+      nightBot: new THREE.Color('#142c4a'), dawnBot: new THREE.Color('#f2c8b6')
+    };
+
+    document.getElementById('btn-atmosphere').addEventListener('click', () => {
+      isDawnMode = !isDawnMode;
+      const btn = document.getElementById('btn-atmosphere');
+      const label = document.getElementById('label-atmosphere');
+      const icon = document.getElementById('icon-atmosphere');
+      btn.classList.toggle('active', isDawnMode);
+      if (isDawnMode) {
+        label.textContent = 'Dawn';
+        icon.innerHTML = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>';
+        document.getElementById('weather-temp').textContent = '-2°C';
+        document.getElementById('weather-cond').textContent = 'Winter Dawn · Open Swell';
+        showToast('Pale winter dawn illuminates the Sea of Okhotsk.');
+      } else {
+        label.textContent = 'Night';
+        icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+        document.getElementById('weather-temp').textContent = '-4°C';
+        document.getElementById('weather-cond').textContent = 'Drift Ice · Open Swell';
+        showToast('Starlight and aurora return across the Hokkaido horizon.');
+      }
+    });
+
+    document.getElementById('btn-snow').addEventListener('click', (e) => {
+      snowEnabled = !snowEnabled;
+      snowInst.visible = snowEnabled;
+      e.currentTarget.classList.toggle('active', snowEnabled);
+    });
+
+    document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+
+    document.getElementById('btn-cinematic').addEventListener('click', (e) => {
+      cinematicMode = !cinematicMode;
+      introActive = false;
+      resetActive = false;
+      e.currentTarget.classList.toggle('active', cinematicMode);
+      document.body.classList.toggle('cinematic-active', cinematicMode);
+      if (cinematicMode) showToast('Cinematic sea drift engaged — gliding over the moonlit waters.');
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      cinematicMode = false;
+      introActive = false;
+      resetActive = true;
+      document.getElementById('btn-cinematic').classList.remove('active');
+      document.body.classList.remove('cinematic-active');
+    });
+
+    // =========================================================================
+    // 17. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const camGoalPos = new THREE.Vector3();
+    const camGoalTarget = new THREE.Vector3();
+    let animFrameId = null;
+
+    function animate() {
+      animFrameId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Night / Dawn Interpolation
+      const targetDawn = isDawnMode ? 1 : 0;
+      if (Math.abs(dawnFactor - targetDawn) > 0.001) {
+        dawnFactor += (targetDawn - dawnFactor) * Math.min(1, dt * 2.0);
+        skyUniforms.uTopColor.value.copy(pal.nightTop).lerp(pal.dawnTop, dawnFactor);
+        skyUniforms.uMidColor.value.copy(pal.nightMid).lerp(pal.dawnMid, dawnFactor);
+        skyUniforms.uBottomColor.value.copy(pal.nightBot).lerp(pal.dawnBot, dawnFactor);
+        scene.fog.color.copy(nightFogColor).lerp(dawnFogColor, dawnFactor);
+        starMat.opacity = 0.9 * (1 - dawnFactor * 0.95);
+        auroraUniforms.uOpacity.value = 0.45 * (1 - dawnFactor);
+        ambientLight.intensity = 0.72 + dawnFactor * 0.65;
+        oceanUniforms.uDawnFactor.value = dawnFactor;
+      }
+
+      // 2. Ocean, Aurora & Lighthouse Beam
+      oceanUniforms.uTime.value = elapsed;
+      auroraUniforms.uTime.value = elapsed;
+      if (lighthouseBeamPivot) lighthouseBeamPivot.rotation.y += dt * (0.38 + beamBoost * 0.85);
+      if (beamBoost > 0) beamBoost = Math.max(0, beamBoost - dt * 0.85);
+      if (lighthouseLight) lighthouseLight.intensity = (24 + beamBoost * 18) * (1 - dawnFactor * 0.55);
+
+      // 3. Drifting Sea Ice Floes (Ryuhyo)
+      for (let i = 0; i < iceCount; i++) {
+        const f = iceFloes[i];
+        f.x += f.drift * dt;
+        if (f.x > 60) f.x = -60;
+        const bobY = Math.sin(elapsed * 1.1 + f.phase) * 0.14 - 0.02;
+        dummy.position.set(f.x, bobY, f.z);
+        dummy.rotation.set(
+          Math.sin(elapsed * 0.8 + f.phase) * 0.04,
+          f.rotY + elapsed * 0.03,
+          Math.cos(elapsed * 0.7 + f.phase) * 0.04
+        );
+        dummy.scale.set(f.sx, 1, f.sz);
+        dummy.updateMatrix();
+        iceInst.setMatrixAt(i, dummy.matrix);
+      }
+      iceInst.instanceMatrix.needsUpdate = true;
+
+      // 4. Gentle Boat Bobbing
+      boatGroup.position.y = Math.sin(elapsed * 1.25) * 0.2;
+      boatGroup.rotation.z = Math.sin(elapsed * 1.05) * 0.05;
+      boatGroup.rotation.x = Math.cos(elapsed * 0.85) * 0.03;
+
+      // 5. Snowfall
+      if (snowEnabled) {
+        for (let i = 0; i < snowCount; i++) {
+          const s = flakes[i];
+          s.y += s.vy * dt;
+          s.x += (s.vx + Math.sin(elapsed * 0.9 + s.phase) * 0.32) * dt;
+          if (s.y < 0.05 || s.x > 30) {
+            s.y = 20 + Math.random() * 5;
+            s.x = -30 + Math.random() * 56;
+            s.z = -42 + Math.random() * 74;
+          }
+          dummy.position.set(s.x, s.y, s.z);
+          dummy.rotation.set(elapsed + s.phase, elapsed * 0.7, 0);
+          dummy.scale.setScalar(s.scale);
+          dummy.updateMatrix();
+          snowInst.setMatrixAt(i, dummy.matrix);
+        }
+        snowInst.instanceMatrix.needsUpdate = true;
+      }
+
+      // 6. Camera Choreography
+      if (introActive) {
+        introProgress = Math.min(1, introProgress + dt * 0.28);
+        const ease = 1 - Math.pow(1 - introProgress, 3);
+        camera.position.lerpVectors(new THREE.Vector3(6.5, 11.5, 36), defaultCamPos, ease);
+        controls.target.lerpVectors(new THREE.Vector3(0, 4.0, -24), defaultTarget, ease);
+        if (introProgress >= 1) introActive = false;
+      } else if (resetActive) {
+        camera.position.lerp(defaultCamPos, Math.min(1, dt * 3.5));
+        controls.target.lerp(defaultTarget, Math.min(1, dt * 3.5));
+        if (camera.position.distanceTo(defaultCamPos) < 0.08) resetActive = false;
+      } else if (cinematicMode) {
+        cinematicTime += dt * 0.13;
+        camGoalPos.set(
+          Math.sin(cinematicTime) * 16.0,
+          4.6 + Math.sin(cinematicTime * 1.3) * 1.6,
+          17.5 + Math.cos(cinematicTime * 0.7) * 11.0
+        );
+        camGoalTarget.set(Math.sin(cinematicTime * 0.4) * 7.0, 3.2, -24.0);
+        camera.position.lerp(camGoalPos, Math.min(1, dt * 1.3));
+        controls.target.lerp(camGoalTarget, Math.min(1, dt * 1.3));
+      }
+
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -18, 18);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, 1.0, 14);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -40, 20);
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 18. RESIZE, STARTUP & CLEANUP
+    // =========================================================================
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    }
+    window.addEventListener('resize', onResize);
+
+    window.addEventListener('beforeunload', () => {
+      cancelAnimationFrame(animFrameId);
+      clearInterval(clockInterval);
+      clearTimeout(chimeTimer);
+      window.removeEventListener('resize', onResize);
+      controls.dispose();
+      disposables.geometries.forEach((g) => g.dispose());
+      disposables.materials.forEach((m) => m.dispose());
+      disposables.textures.forEach((t) => t.dispose());
+      renderer.dispose();
+      if (audioCtx) audioCtx.close();
+    });
+
+    setProgress(100);
+    animate();
+    requestAnimationFrame(() => {
+      setTimeout(() => loadingScreen.classList.add('hidden'), 450);
+    });
+  </script>
+</body>
+</html>
