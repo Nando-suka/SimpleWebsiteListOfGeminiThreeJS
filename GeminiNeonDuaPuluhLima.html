@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bogor to Jakarta — Real-Time 3D Flood Simulation</title>
+
+  <!-- Fonts: Inter for UI, JetBrains Mono for hydrological telemetry -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            hydro: {
+              950: '#040914',
+              900: '#0a1222',
+              800: '#132038',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #040914;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    /* Scientific Observatory Glass Panels */
+    .glass-panel {
+      background: rgba(7, 14, 28, 0.80);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .glass-btn {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      transition: all 0.2s ease;
+    }
+    .glass-btn:hover {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #ffffff;
+    }
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(2, 132, 199, 0.28));
+      border-color: rgba(56, 189, 248, 0.92);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(14, 165, 233, 0.28);
+    }
+    .glass-btn.amber-active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.28));
+      border-color: rgba(251, 191, 36, 0.92);
+      color: #fffbeb;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(4, 9, 20, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.65); }
+
+    /* Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(51, 65, 85, 0.7);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #f0f9ff;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+    }
+
+    /* Panel Transitions */
+    .side-panel {
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    .side-panel.hidden-left {
+      transform: translateX(-115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .side-panel.hidden-right {
+      transform: translateX(115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Floating 3D-Projected Labels */
+    .geo-label {
+      position: fixed;
+      z-index: 10;
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      background: rgba(6, 12, 24, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #e0f2fe;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      transition: opacity 0.2s ease;
+    }
+    .geo-label::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 5px solid rgba(56, 189, 248, 0.55);
+    }
+
+    .seq-step {
+      transition: all 0.25s ease;
+    }
+    .seq-step.active-step {
+      background: rgba(14, 165, 233, 0.25);
+      border-color: rgba(56, 189, 248, 0.85);
+      color: #ffffff;
+    }
+    .seq-step.warn-step {
+      background: rgba(245, 158, 11, 0.26);
+      border-color: rgba(251, 191, 36, 0.9);
+      color: #fef3c7;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Floating 3D-Projected Geographical Labels Container -->
+  <div id="geo-labels-layer"></div>
+
+  <!-- WebGL Error Fallback -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-hydro-950/95">
+    <div class="glass-panel rounded-2xl max-w-md p-6 text-center">
+      <h2 class="text-lg font-bold text-sky-400 mb-2">WebGL Unavailable</h2>
+      <p class="text-sm text-slate-300">Unable to initialize 3D WebGL rendering. Please use a modern desktop browser with hardware acceleration enabled.</p>
+    </div>
+  </div>
+
+  <!-- Top Observatory Header -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-3 pointer-events-auto">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+          <h1 class="text-xs sm:text-sm font-bold tracking-wider text-white uppercase">Bogor to Jakarta — 3D Flood Simulation</h1>
+        </div>
+        <p class="text-[10px] font-mono text-sky-300/85">ILLUSTRATIVE / SIMPLIFIED TERRAIN MODEL • CILIWUNG WATERSHED</p>
+      </div>
+      <div class="h-5 w-px bg-white/10 hidden md:block"></div>
+      <div class="hidden md:flex items-center gap-2 text-[11px] font-mono">
+        <span class="text-slate-400">SIM TIME:</span>
+        <span id="hdr-sim-time" class="text-sky-300 font-semibold">00.0 h</span>
+        <span class="text-slate-600">|</span>
+        <span id="hdr-fps" class="text-emerald-400">60 FPS</span>
+      </div>
+    </div>
+
+    <!-- Top Right Toggles -->
+    <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button id="btn-toggle-labels" class="glass-btn active rounded-lg px-2.5 py-1 text-[11px] font-medium">Labels</button>
+      <button id="btn-toggle-panels" class="glass-btn active rounded-lg px-2.5 py-1 text-[11px] font-medium">Panels</button>
+      <button id="btn-fullscreen" class="glass-btn rounded-lg px-2 py-1 text-xs" title="Toggle Fullscreen">⛶</button>
+    </div>
+  </header>
+
+  <!-- Left Panel: Hydrological Controls & Layer Toggles -->
+  <aside id="left-panel" class="side-panel fixed top-20 left-3 bottom-24 w-72 sm:w-80 max-w-[85vw] z-20 flex flex-col gap-2.5 overflow-y-auto pr-1">
+    <!-- Playback & Rainfall Presets -->
+    <section class="glass-panel rounded-xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <span class="text-[10px] font-mono uppercase tracking-widest text-sky-300">Simulation Controls</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-play-pause" class="glass-btn active rounded-lg px-2.5 py-1 text-xs font-semibold">⏸ Pause</button>
+          <button id="btn-reset" class="glass-btn rounded-lg px-2.5 py-1 text-xs">↺ Reset</button>
+        </div>
+      </div>
+
+      <!-- Upstream Bogor Rainfall Intensity -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-slate-300 font-medium">Upstream Rain (Bogor/Puncak)</span>
+          <span id="val-rain-intensity" class="font-mono text-sky-300">90 mm/h</span>
+        </div>
+        <input id="slider-rain-intensity" type="range" min="0" max="180" step="5" value="90" class="w-full" />
+        <div class="grid grid-cols-4 gap-1 mt-1.5">
+          <button data-rain="15" class="rain-preset glass-btn rounded-md py-1 text-[10px] font-mono">Light</button>
+          <button data-rain="45" class="rain-preset glass-btn rounded-md py-1 text-[10px] font-mono">Mod</button>
+          <button data-rain="90" class="rain-preset glass-btn active rounded-md py-1 text-[10px] font-mono">Heavy</button>
+          <button data-rain="160" class="rain-preset glass-btn rounded-md py-1 text-[10px] font-mono">Extreme</button>
+        </div>
+      </div>
+
+      <!-- Rain Duration -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-slate-300">Rain Duration Limit</span>
+          <span id="val-rain-duration" class="font-mono text-sky-300">12 h</span>
+        </div>
+        <input id="slider-rain-duration" type="range" min="2" max="24" step="1" value="12" class="w-full" />
+      </div>
+
+      <!-- Water Flow Speed -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-slate-300">Water Flow / Sim Speed</span>
+          <span id="val-flow-speed" class="font-mono text-sky-300">1.0x</span>
+        </div>
+        <input id="slider-flow-speed" type="range" min="0.25" max="3.0" step="0.25" value="1.0" class="w-full" />
+      </div>
+
+      <!-- Soil Saturation -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-slate-300">Soil Saturation</span>
+          <span id="val-soil-sat" class="font-mono text-amber-300">55%</span>
+        </div>
+        <input id="slider-soil-sat" type="range" min="10" max="100" step="1" value="55" class="w-full" />
+      </div>
+    </section>
+
+    <!-- Multi-Causal Jakarta Factors -->
+    <section class="glass-panel rounded-xl p-3.5 space-y-2.5">
+      <div class="text-[10px] font-mono uppercase tracking-widest text-amber-300 border-b border-white/10 pb-1.5">
+        Local Jakarta &amp; Coastal Factors
+      </div>
+
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-slate-300">Local Jakarta Rainfall</span>
+          <span id="val-local-rain" class="font-mono text-sky-300">20 mm/h</span>
+        </div>
+        <input id="slider-local-rain" type="range" min="0" max="120" step="5" value="20" class="w-full" />
+      </div>
+
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-slate-300">Urban Drainage Capacity</span>
+          <span id="val-drainage" class="font-mono text-emerald-300">50%</span>
+        </div>
+        <input id="slider-drainage" type="range" min="10" max="100" step="5" value="50" class="w-full" />
+      </div>
+
+      <div class="flex items-center justify-between pt-1">
+        <span class="text-xs text-slate-300">Jakarta Bay Tide (Rob)</span>
+        <button id="btn-tide-toggle" class="glass-btn rounded-lg px-2.5 py-1 text-[11px] font-mono">Normal Tide</button>
+      </div>
+    </section>
+
+    <!-- Visual Layer Toggles -->
+    <section class="glass-panel rounded-xl p-3.5">
+      <div class="text-[10px] font-mono uppercase tracking-widest text-sky-300 border-b border-white/10 pb-1.5 mb-2">
+        Map &amp; Layer Overlays
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+        <button id="toggle-river" class="glass-btn active rounded-lg py-1.5 px-2 font-medium">River Network</button>
+        <button id="toggle-elevation" class="glass-btn rounded-lg py-1.5 px-2 font-medium">Elevation Map</button>
+        <button id="toggle-flood" class="glass-btn active rounded-lg py-1.5 px-2 font-medium">Flood Extent</button>
+        <button id="toggle-debris" class="glass-btn active rounded-lg py-1.5 px-2 font-medium">Floating Debris</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Right Panel: Live Simulated Telemetry & Hydrological Sequence -->
+  <aside id="right-panel" class="side-panel fixed top-20 right-3 bottom-24 w-72 sm:w-80 max-w-[85vw] z-20 flex flex-col gap-2.5 overflow-y-auto pl-1">
+    <!-- Live Simulated Hydrology Readouts -->
+    <section class="glass-panel rounded-xl p-3.5">
+      <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2.5">
+        <span class="text-[10px] font-mono uppercase tracking-widest text-sky-300">Simulated Telemetry</span>
+        <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">SIMULATED</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-[11px] font-mono mb-2.5">
+        <div class="bg-hydro-900/75 rounded-lg p-2 border border-white/5">
+          <div class="text-[9px] text-slate-400">ACCUM. RAIN</div>
+          <div id="tel-accum-rain" class="text-sky-300 font-semibold mt-0.5">0.0 mm</div>
+        </div>
+        <div class="bg-hydro-900/75 rounded-lg p-2 border border-white/5">
+          <div class="text-[9px] text-slate-400">FLOODED AREA</div>
+          <div id="tel-flood-area" class="text-amber-300 font-semibold mt-0.5">0.00 km²</div>
+        </div>
+        <div class="bg-hydro-900/75 rounded-lg p-2 border border-white/5">
+          <div class="text-[9px] text-slate-400">BOGOR DISCHARGE</div>
+          <div id="tel-q-bogor" class="text-white mt-0.5">28 m³/s</div>
+        </div>
+        <div class="bg-hydro-900/75 rounded-lg p-2 border border-white/5">
+          <div class="text-[9px] text-slate-400">JAKARTA DISCHARGE</div>
+          <div id="tel-q-jakarta" class="text-white mt-0.5">32 m³/s</div>
+        </div>
+      </div>
+
+      <!-- Water Level Monitoring Stations -->
+      <div class="space-y-1.5 text-[11px] font-mono">
+        <div class="flex items-center justify-between bg-hydro-900/70 rounded-lg px-2.5 py-1.5 border border-white/5">
+          <div>
+            <div class="text-[9px] text-slate-400">KATULAMPA (BOGOR)</div>
+            <div id="tel-lvl-bogor" class="text-white">0.65 m</div>
+          </div>
+          <span id="badge-bogor" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">NORMAL</span>
+        </div>
+        <div class="flex items-center justify-between bg-hydro-900/70 rounded-lg px-2.5 py-1.5 border border-white/5">
+          <div>
+            <div class="text-[9px] text-slate-400">DEPOK STATION</div>
+            <div id="tel-lvl-depok" class="text-white">0.80 m</div>
+          </div>
+          <span id="badge-depok" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">NORMAL</span>
+        </div>
+        <div class="flex items-center justify-between bg-hydro-900/70 rounded-lg px-2.5 py-1.5 border border-white/5">
+          <div>
+            <div class="text-[9px] text-slate-400">MANGGARAI (JAKARTA)</div>
+            <div id="tel-lvl-jakarta" class="text-white">1.10 m</div>
+          </div>
+          <span id="badge-jakarta" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">NORMAL</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8-Step Hydrological Sequence Indicator -->
+    <section class="glass-panel rounded-xl p-3.5">
+      <div class="text-[10px] font-mono uppercase tracking-widest text-sky-300 border-b border-white/10 pb-1.5 mb-2">
+        Watershed Flood Sequence
+      </div>
+      <div id="sequence-list" class="grid grid-cols-2 gap-1 text-[10px] font-mono text-slate-400">
+        <div data-step="1" class="seq-step border border-white/10 rounded px-2 py-1">1. Upstream Rain</div>
+        <div data-step="2" class="seq-step border border-white/10 rounded px-2 py-1">2. Surface Runoff</div>
+        <div data-step="3" class="seq-step border border-white/10 rounded px-2 py-1">3. Ciliwung Rise</div>
+        <div data-step="4" class="seq-step border border-white/10 rounded px-2 py-1">4. Depok Flow</div>
+        <div data-step="5" class="seq-step border border-white/10 rounded px-2 py-1">5. Downstream Rise</div>
+        <div data-step="6" class="seq-step border border-white/10 rounded px-2 py-1">6. Bank Overflow</div>
+        <div data-step="7" class="seq-step border border-white/10 rounded px-2 py-1">7. Urban Spread</div>
+        <div data-step="8" class="seq-step border border-white/10 rounded px-2 py-1">8. Jakarta Flood</div>
+      </div>
+      <p class="text-[10px] text-slate-400 leading-relaxed mt-2.5 pt-2 border-t border-white/10">
+        <strong class="text-slate-300">Scientific Note:</strong> All figures are simplified educational simulations—not validated hydrological forecasts or real-time sensor readings.
+      </p>
+    </section>
+  </aside>
+
+  <!-- Bottom Camera Mode Bar -->
+  <footer class="fixed bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+    <div class="glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-1.5 pointer-events-auto">
+      <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400 px-2 hidden sm:inline">Camera Views:</span>
+      <button data-cam="FULL_WATERSHED" class="cam-btn glass-btn active rounded-lg px-2.5 py-1.5 text-xs font-medium">Full Watershed</button>
+      <button data-cam="BOGOR_OVERVIEW" class="cam-btn glass-btn rounded-lg px-2.5 py-1.5 text-xs font-medium">Bogor Overview</button>
+      <button data-cam="RIVER_FLOW" class="cam-btn glass-btn rounded-lg px-2.5 py-1.5 text-xs font-medium">River Flow</button>
+      <button data-cam="DEPOK_VIEW" class="cam-btn glass-btn rounded-lg px-2.5 py-1.5 text-xs font-medium">Depok View</button>
+      <button data-cam="JAKARTA_VIEW" class="cam-btn glass-btn rounded-lg px-2.5 py-1.5 text-xs font-medium">Jakarta View</button>
+    </div>
+  </footer>
+
+  <!-- Main Three.js Application -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    // =========================================================================
+    // 1. TERRAIN MANAGER (Puncak -> Bogor -> Depok -> Jakarta -> Jakarta Bay)
+    // =========================================================================
+    class TerrainManager {
+      constructor(scene) {
+        this.scene = scene;
+        this.group = new THREE.Group();
+        this.scene.add(this.group);
+
+        this.width = 140;  // X: -70..+70
+        this.length = 200; // Z: -100 (North/Bay) .. +100 (South/Puncak)
+        this.elevationMode = false;
+
+        this.realisticColors = null;
+        this.hypsometricColors = null;
+        this.terrainMesh = null;
+
+        this.buildTerrain();
+        this.buildInfrastructureAndVegetation();
+      }
+
+      // Meandering Ciliwung River centerline X as a function of Z
+      getRiverCenterX(z) {
+        return (
+          Math.sin(z * 0.042 + 0.5) * 9.5 +
+          Math.cos(z * 0.095) * 3.8 +
+          Math.sin(z * 0.018) * 5.0
+        );
+      }
+
+      // River half-width widens slightly toward Jakarta
+      getRiverHalfWidth(z) {
+        const northFactor = smoothstep(85, -75, z);
+        return lerp(2.2, 4.2, northFactor);
+      }
+
+      // 3 upstream mountain tributaries & 2 Jakarta drainage canals
+      getTributaryDistance(x, z) {
+        let minD = 999;
+        // West Puncak tributary (z: 50..90)
+        if (z > 46 && z < 92) {
+          const tx = this.getRiverCenterX(48) - (z - 48) * 0.72 + Math.sin(z * 0.2) * 2.0;
+          minD = Math.min(minD, Math.abs(x - tx));
+        }
+        // East Puncak tributary (z: 56..94)
+        if (z > 54 && z < 95) {
+          const tx = this.getRiverCenterX(56) + (z - 56) * 0.68 + Math.cos(z * 0.18) * 2.2;
+          minD = Math.min(minD, Math.abs(x - tx));
+        }
+        // Bogor East tributary (z: 30..64)
+        if (z > 28 && z < 66) {
+          const tx = this.getRiverCenterX(30) + (z - 30) * 0.62;
+          minD = Math.min(minD, Math.abs(x - tx));
+        }
+        // Jakarta West Flood Canal (z: -42..-76)
+        if (z < -38 && z > -78) {
+          const cx = this.getRiverCenterX(-40) - (-38 - z) * 0.65;
+          minD = Math.min(minD, Math.abs(x - cx));
+        }
+        return minD;
+      }
+
+      // Geographically informed simplified terrain elevation
+      getHeight(x, z) {
+        // Jakarta Bay seabed (North, z < -74)
+        if (z < -74) {
+          return -1.8 - smoothstep(-74, -95, z) * 2.5;
+        }
+
+        // Base South-to-North elevation gradient (Puncak -> Bogor -> Depok -> Jakarta)
+        const southT = clamp((z + 74) / 174, 0, 1);
+        let h = Math.pow(southT, 2.15) * 22.0 + southT * 2.2;
+
+        // Volcanic highland peaks in Puncak & South Bogor (Mount Gede-Pangrango & Salak inspired)
+        const westPeak = Math.exp(-((x + 36) ** 2 + (z - 76) ** 2) / 580) * 19.5;
+        const eastPeak = Math.exp(-((x - 34) ** 2 + (z - 84) ** 2) / 640) * 23.0;
+        const farSouthRidge = smoothstep(60, 98, z) * (6.0 + Math.sin(x * 0.08) * 3.5);
+
+        // Rolling hills in Bogor/Depok
+        const hills =
+          (Math.sin(x * 0.075) * Math.cos(z * 0.065) * 2.1 +
+           Math.sin(x * 0.14 + z * 0.11) * 0.85) *
+          smoothstep(-30, 55, z);
+
+        // Low-lying flood-prone basins in North/Central Jakarta (z: -72..-20)
+        const jakartaPlain = smoothstep(-15, -45, z);
+        const basin1 = Math.exp(-((x - 14) ** 2 + (z + 52) ** 2) / 260) * 0.75 * jakartaPlain;
+        const basin2 = Math.exp(-((x + 18) ** 2 + (z + 46) ** 2) / 310) * 0.70 * jakartaPlain;
+
+        h = h + westPeak + eastPeak + farSouthRidge + hills - basin1 - basin2;
+
+        // Flatten coastal Jakarta near sea level
+        if (z < -20) {
+          const coastFactor = smoothstep(-20, -72, z);
+          h = lerp(h, Math.max(0.28, h * 0.32), coastFactor);
+        }
+
+        // Carve continuous Ciliwung River channel
+        const rx = this.getRiverCenterX(z);
+        const distRiver = Math.abs(x - rx);
+        const rw = this.getRiverHalfWidth(z);
+        if (distRiver < rw * 2.6) {
+          const valleyCut = 1.0 - smoothstep(rw * 0.55, rw * 2.6, distRiver);
+          const depth = lerp(1.35, 3.6, smoothstep(-65, 65, z));
+          h -= valleyCut * depth;
+        }
+
+        // Carve tributaries & drainage canal
+        const distTrib = this.getTributaryDistance(x, z);
+        if (distTrib < 4.0) {
+          const tCut = 1.0 - smoothstep(0.8, 4.0, distTrib);
+          h -= tCut * 1.4;
+        }
+
+        // Smooth shoreline transition into Jakarta Bay
+        if (z < -68) {
+          const shore = smoothstep(-68, -74, z);
+          h = lerp(h, -1.8, shore);
+        }
+
+        return h;
+      }
+
+      getSlope(x, z) {
+        const eps = 1.0;
+        const dx = (this.getHeight(x + eps, z) - this.getHeight(x - eps, z)) / (2 * eps);
+        const dz = (this.getHeight(x, z + eps) - this.getHeight(x, z - eps)) / (2 * eps);
+        return Math.hypot(dx, dz);
+      }
+
+      buildTerrain() {
+        const segX = 128;
+        const segZ = 180;
+        const geo = new THREE.PlaneGeometry(this.width, this.length, segX, segZ);
+        geo.rotateX(-Math.PI / 2);
+
+        const pos = geo.attributes.position;
+        this.realisticColors = new Float32Array(pos.count * 3);
+        this.hypsometricColors = new Float32Array(pos.count * 3);
+
+        const cUrban = new THREE.Color('#5a5f66');
+        const cDepok = new THREE.Color('#566654');
+        const cGrass = new THREE.Color('#3b6e38');
+        const cForest = new THREE.Color('#1d4726');
+        const cPeak = new THREE.Color('#2d4a36');
+        const cRiverBed = new THREE.Color('#3d352c');
+        const tmp = new THREE.Color();
+
+        // Hypsometric ramp colors
+        const hLow = new THREE.Color('#0284c7');
+        const hPlain = new THREE.Color('#22c55e');
+        const hMid = new THREE.Color('#eab308');
+        const hHigh = new THREE.Color('#ea580c');
+        const hPeak = new THREE.Color('#f8fafc');
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const y = this.getHeight(x, z);
+          pos.setY(i, y);
+
+          // Realistic Indonesian tropical landscape coloring
+          const distRiver = Math.abs(x - this.getRiverCenterX(z));
+          if (y < -0.2) {
+            tmp.set('#1e3a4c');
+          } else if (distRiver < this.getRiverHalfWidth(z) * 1.15) {
+            tmp.copy(cRiverBed);
+          } else if (z < -18 && y < 3.2) {
+            tmp.copy(cUrban);
+          } else if (z < 22 && y < 7.5) {
+            tmp.lerpColors(cDepok, cGrass, smoothstep(2.0, 7.5, y));
+          } else if (y > 22) {
+            tmp.lerpColors(cForest, cPeak, clamp((y - 22) / 14, 0, 1));
+          } else {
+            tmp.lerpColors(cGrass, cForest, clamp((y - 5) / 16, 0, 1));
+          }
+          this.realisticColors[i * 3] = tmp.r;
+          this.realisticColors[i * 3 + 1] = tmp.g;
+          this.realisticColors[i * 3 + 2] = tmp.b;
+
+          // Hypsometric Elevation Map + Contour Lines
+          const normH = clamp(y / 32, 0, 1);
+          if (y < 0) tmp.copy(hLow);
+          else if (normH < 0.15) tmp.lerpColors(hPlain, hMid, normH / 0.15);
+          else if (normH < 0.5) tmp.lerpColors(hMid, hHigh, (normH - 0.15) / 0.35);
+          else tmp.lerpColors(hHigh, hPeak, (normH - 0.5) / 0.5);
+
+          // Subtle dark contour bands every 2.5 units
+          const contour = Math.abs(((y % 2.5) + 2.5) % 2.5 - 1.25);
+          if (y > 0.1 && contour < 0.08) tmp.multiplyScalar(0.65);
+
+          this.hypsometricColors[i * 3] = tmp.r;
+          this.hypsometricColors[i * 3 + 1] = tmp.g;
+          this.hypsometricColors[i * 3 + 2] = tmp.b;
+        }
+
+        geo.setAttribute('color', new THREE.BufferAttribute(this.realisticColors.slice(), 3));
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.9,
+          metalness: 0.04
+        });
+        this.terrainMesh = new THREE.Mesh(geo, mat);
+        this.terrainMesh.receiveShadow = true;
+        this.group.add(this.terrainMesh);
+      }
+
+      setElevationMapMode(enabled) {
+        this.elevationMode = enabled;
+        const colAttr = this.terrainMesh.geometry.attributes.color;
+        colAttr.array.set(enabled ? this.hypsometricColors : this.realisticColors);
+        colAttr.needsUpdate = true;
+      }
+
+      buildInfrastructureAndVegetation() {
+        const dummy = new THREE.Object3D();
+        const tmpColor = new THREE.Color();
+
+        // Deterministic PRNG
+        let seed = 20261223;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          return seed / 4294967296;
+        };
+
+        // 1. Tropical Highland Trees (InstancedMesh)
+        const treePositions = [];
+        for (let i = 0; i < 1800; i++) {
+          const x = (rand() - 0.5) * 132;
+          const z = -10 + rand() * 105; // Depok hills to Puncak peaks
+          const distR = Math.abs(x - this.getRiverCenterX(z));
+          if (distR < this.getRiverHalfWidth(z) + 2.5) continue;
+          const y = this.getHeight(x, z);
+          if (y < 2.2) continue;
+          treePositions.push({ x, y, z, s: 0.7 + rand() * 1.1 });
+        }
+        const treeGeo = new THREE.ConeGeometry(1.1, 2.8, 6);
+        const treeMat = new THREE.MeshStandardMaterial({ color: 0x1e5229, roughness: 0.9 });
+        const trees = new THREE.InstancedMesh(treeGeo, treeMat, treePositions.length);
+        treePositions.forEach((t, idx) => {
+          dummy.position.set(t.x, t.y + 1.2 * t.s, t.z);
+          dummy.rotation.set(0, rand() * Math.PI, 0);
+          dummy.scale.setScalar(t.s);
+          dummy.updateMatrix();
+          trees.setMatrixAt(idx, dummy.matrix);
+          tmpColor.setHSL(0.34 + (rand() - 0.5) * 0.05, 0.45, 0.18 + rand() * 0.1);
+          trees.setColorAt(idx, tmpColor);
+        });
+        trees.instanceMatrix.needsUpdate = true;
+        if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
+        this.group.add(trees);
+
+        // 2. Residential Buildings (Terracotta roofs in Bogor, Depok, Jakarta kampungs)
+        const houses = [];
+        for (let i = 0; i < 1500; i++) {
+          const x = (rand() - 0.5) * 116;
+          const z = -70 + rand() * 124; // Jakarta (-70) to Bogor (+54)
+          const distR = Math.abs(x - this.getRiverCenterX(z));
+          if (distR < this.getRiverHalfWidth(z) + 2.2) continue;
+          if (this.getTributaryDistance(x, z) < 2.8) continue;
+          const y = this.getHeight(x, z);
+          if (y < 0.25 || y > 13.5) continue;
+          if (this.getSlope(x, z) > 0.35) continue;
+          houses.push({ x, y, z, w: 1.2 + rand() * 1.3, h: 0.9 + rand() * 1.0, d: 1.2 + rand() * 1.3 });
+        }
+        const houseGeo = new THREE.BoxGeometry(1, 1, 1);
+        const houseMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+        const houseMesh = new THREE.InstancedMesh(houseGeo, houseMat, houses.length);
+        houses.forEach((b, idx) => {
+          dummy.position.set(b.x, b.y + b.h * 0.5, b.z);
+          dummy.rotation.set(0, (Math.floor(rand() * 4) * Math.PI) / 2, 0);
+          dummy.scale.set(b.w, b.h, b.d);
+          dummy.updateMatrix();
+          houseMesh.setMatrixAt(idx, dummy.matrix);
+          // Indonesian terracotta / warm plaster tones
+          tmpColor.setHSL(0.04 + rand() * 0.04, 0.48, 0.42 + rand() * 0.16);
+          houseMesh.setColorAt(idx, tmpColor);
+        });
+        houseMesh.instanceMatrix.needsUpdate = true;
+        if (houseMesh.instanceColor) houseMesh.instanceColor.needsUpdate = true;
+        this.group.add(houseMesh);
+
+        // 3. Central Jakarta Urban Towers (InstancedMesh)
+        const towers = [];
+        for (let i = 0; i < 85; i++) {
+          const x = (rand() - 0.5) * 62;
+          const z = -64 + rand() * 34;
+          const distR = Math.abs(x - this.getRiverCenterX(z));
+          if (distR < 7.5) continue;
+          const y = this.getHeight(x, z);
+          if (y < 0.3) continue;
+          towers.push({ x, y, z, w: 1.8 + rand() * 2.2, h: 3.5 + rand() * 8.5, d: 1.8 + rand() * 2.2 });
+        }
+        const towerGeo = new THREE.BoxGeometry(1, 1, 1);
+        const towerMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45, metalness: 0.35 });
+        const towerMesh = new THREE.InstancedMesh(towerGeo, towerMat, towers.length);
+        towers.forEach((t, idx) => {
+          dummy.position.set(t.x, t.y + t.h * 0.5, t.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(t.w, t.h, t.d);
+          dummy.updateMatrix();
+          towerMesh.setMatrixAt(idx, dummy.matrix);
+        });
+        towerMesh.instanceMatrix.needsUpdate = true;
+        this.group.add(towerMesh);
+
+        // 4. Key Bridges & Weirs across the Ciliwung (Katulampa, Depok, Manggarai)
+        const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7, metalness: 0.2 });
+        [
+          { z: 44, w: 12 },   // Katulampa Weir / Bridge
+          { z: 2, w: 14 },    // Depok Bridge
+          { z: -40, w: 16 }   // Manggarai Floodgate / Bridge
+        ].forEach(br => {
+          const rx = this.getRiverCenterX(br.z);
+          const bankY = Math.max(this.getHeight(rx - br.w * 0.5, br.z), this.getHeight(rx + br.w * 0.5, br.z));
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(br.w, 0.55, 2.4), bridgeMat);
+          deck.position.set(rx, bankY + 0.5, br.z);
+          this.group.add(deck);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 2. HYDROLOGY ENGINE (Simplified Rainfall-Runoff + Multi-Causal Jakarta)
+    // =========================================================================
+    class HydrologyEngine {
+      constructor() {
+        this.rainfallIntensity = 90;     // mm/h (Upstream Bogor/Puncak)
+        this.rainDuration = 12;          // hours
+        this.soilSaturation = 55;        // % (0-100)
+        this.localJakartaRain = 20;      // mm/h
+        this.urbanDrainageCapacity = 50; // % (10-100)
+        this.highTide = false;           // Jakarta Bay Rob tide
+
+        this.accumulatedRainfall = 0;    // mm
+        this.infiltrationRate = 0;       // mm/h
+        this.surfaceRunoff = 0;          // mm/h
+        this.isRaining = true;
+      }
+
+      reset() {
+        this.accumulatedRainfall = 0;
+        this.soilSaturation = 55;
+        this.surfaceRunoff = 0;
+        this.isRaining = true;
+      }
+
+      update(dtHours, elapsedHours) {
+        this.isRaining = elapsedHours < this.rainDuration && this.rainfallIntensity > 0;
+        const activeRain = this.isRaining ? this.rainfallIntensity : 0;
+
+        this.accumulatedRainfall += activeRain * dtHours;
+
+        // Soil saturation rises with rainfall and slowly drains when dry
+        if (activeRain > 0) {
+          const satGain = (activeRain / 120) * 14.0 * dtHours;
+          this.soilSaturation = clamp(this.soilSaturation + satGain, 10, 100);
+        } else {
+          this.soilSaturation = clamp(this.soilSaturation - 2.5 * dtHours, 10, 100);
+        }
+
+        // Infiltration drops as soil approaches 100% saturation
+        const maxInfiltration = 35.0; // mm/h
+        this.infiltrationRate = maxInfiltration * (1.0 - (this.soilSaturation / 100) * 0.88);
+
+        // Surface runoff (mm/h) = excess rainfall above infiltration capacity
+        this.surfaceRunoff = Math.max(0, activeRain - this.infiltrationRate);
+      }
+    }
+
+    // =========================================================================
+    // 3. RIVER FLOW SYSTEM (64-Node Kinematic-Wave Routing along Ciliwung)
+    // =========================================================================
+    class RiverFlowSystem {
+      constructor(terrain) {
+        this.terrain = terrain;
+        this.numNodes = 64;
+        this.zStart = 86;   // Puncak upstream
+        this.zEnd = -74;    // Jakarta Bay mouth
+
+        this.nodeZ = new Float32Array(this.numNodes);
+        this.nodeX = new Float32Array(this.numNodes);
+        this.bedY = new Float32Array(this.numNodes);
+        this.discharge = new Float32Array(this.numNodes);
+        this.waterLevel = new Float32Array(this.numNodes);
+        this.bankfull = new Float32Array(this.numNodes);
+        this.overflow = new Float32Array(this.numNodes);
+
+        for (let i = 0; i < this.numNodes; i++) {
+          const t = i / (this.numNodes - 1);
+          const z = lerp(this.zStart, this.zEnd, t);
+          const x = this.terrain.getRiverCenterX(z);
+          this.nodeZ[i] = z;
+          this.nodeX[i] = x;
+          this.bedY[i] = this.terrain.getHeight(x, z);
+          // Channel capacity narrows/flattens in low-lying Jakarta
+          this.bankfull[i] = lerp(240, 135, smoothstep(0.45, 0.92, t));
+        }
+        this.reset();
+      }
+
+      reset() {
+        for (let i = 0; i < this.numNodes; i++) {
+          this.discharge[i] = 24 + i * 0.15;
+          this.waterLevel[i] = 0.55;
+          this.overflow[i] = 0;
+        }
+      }
+
+      update(dtSim, hydrology) {
+        // Lateral inflow from upstream surface runoff into Puncak/Bogor nodes (0..22)
+        const runoffFactor = hydrology.surfaceRunoff * 1.85;
+        const baseFlow = 22.0;
+
+        // Kinematic wave propagation from upstream (0) to downstream (numNodes-1)
+        const nextQ = new Float32Array(this.numNodes);
+        nextQ[0] = lerp(this.discharge[0], baseFlow + runoffFactor * 0.45, clamp(dtSim * 0.9, 0, 1));
+
+        for (let i = 1; i < this.numNodes; i++) {
+          const t = i / (this.numNodes - 1);
+          // Add tributary/watershed runoff in upper catchment (Bogor/Puncak)
+          let lateral = 0;
+          if (i < 24) lateral = runoffFactor * 0.14;
+          else if (i < 42) lateral = runoffFactor * 0.04;
+          else lateral = hydrology.localJakartaRain * 0.12;
+
+          // Coastal backwater slows outflow near Jakarta Bay during High Tide
+          const tideSlowdown = (hydrology.highTide && i > 48) ? 0.55 : 1.0;
+          const waveSpeed = lerp(2.2, 0.95, t) * tideSlowdown;
+          const alpha = clamp(waveSpeed * dtSim, 0.02, 0.85);
+
+          nextQ[i] = this.discharge[i] + alpha * (this.discharge[i - 1] - this.discharge[i]) + lateral * dtSim;
+          // Natural drainage attenuation when rain stops
+          if (!hydrology.isRaining && hydrology.localJakartaRain < 5) {
+            nextQ[i] = Math.max(baseFlow, nextQ[i] - 12.0 * dtSim);
+          }
+        }
+
+        for (let i = 0; i < this.numNodes; i++) {
+          this.discharge[i] = clamp(nextQ[i], 15, 650);
+          // Simplified rating curve: depth scales with Q^0.55
+          const ratio = this.discharge[i] / this.bankfull[i];
+          this.waterLevel[i] = 0.45 + Math.pow(this.discharge[i] / 40, 0.58) * 0.55;
+          if (hydrology.highTide && i > 50) {
+            this.waterLevel[i] += 0.45 * smoothstep(50, 63, i);
+          }
+          this.overflow[i] = Math.max(0, this.discharge[i] - this.bankfull[i]);
+        }
+      }
+
+      getStationStats() {
+        // Node indices: Katulampa (~z=44 -> idx 17), Depok (~z=2 -> idx 33), Manggarai (~z=-40 -> idx 50)
+        const bogorIdx = 17;
+        const depokIdx = 33;
+        const jakartaIdx = 50;
+        return {
+          bogorQ: this.discharge[bogorIdx],
+          bogorLvl: this.waterLevel[bogorIdx],
+          depokQ: this.discharge[depokIdx],
+          depokLvl: this.waterLevel[depokIdx],
+          jakartaQ: this.discharge[jakartaIdx],
+          jakartaLvl: this.waterLevel[jakartaIdx],
+          maxOverflow: Math.max(...this.overflow)
+        };
+      }
+    }
+
+    // =========================================================================
+    // 4. FLOOD PROPAGATION SYSTEM (2D Shallow-Water-Inspired Cellular Grid)
+    // =========================================================================
+    class FloodPropagationSystem {
+      constructor(terrain, riverFlow) {
+        this.terrain = terrain;
+        this.riverFlow = riverFlow;
+
+        // Grid covers Depok & Jakarta lowlands (x: -64..+64, z: -73..+55)
+        this.nx = 64;
+        this.nz = 88;
+        this.xMin = -64;
+        this.xMax = 64;
+        this.zMin = -73;
+        this.zMax = 55;
+
+        const total = this.nx * this.nz;
+        this.terrainH = new Float32Array(total);
+        this.depth = new Float32Array(total);
+        this.nextDepth = new Float32Array(total);
+        this.floodedAreaKm2 = 0;
+
+        for (let iz = 0; iz < this.nz; iz++) {
+          const z = lerp(this.zMin, this.zMax, iz / (this.nz - 1));
+          for (let ix = 0; ix < this.nx; ix++) {
+            const x = lerp(this.xMin, this.xMax, ix / (this.nx - 1));
+            this.terrainH[iz * this.nx + ix] = this.terrain.getHeight(x, z);
+          }
+        }
+      }
+
+      reset() {
+        this.depth.fill(0);
+        this.nextDepth.fill(0);
+        this.floodedAreaKm2 = 0;
+      }
+
+      update(dtSim, hydrology) {
+        const nx = this.nx;
+        const nz = this.nz;
+
+        // 1. Inject overbank spill from overflowing Ciliwung River nodes
+        for (let i = 0; i < this.riverFlow.numNodes; i++) {
+          const ov = this.riverFlow.overflow[i];
+          if (ov <= 0) continue;
+          const rx = this.riverFlow.nodeX[i];
+          const rz = this.riverFlow.nodeZ[i];
+          if (rz < this.zMin || rz > this.zMax) continue;
+
+          const ix = Math.round(((rx - this.xMin) / (this.xMax - this.xMin)) * (nx - 1));
+          const iz = Math.round(((rz - this.zMin) / (this.zMax - this.zMin)) * (nz - 1));
+          const spill = (ov / 180) * 0.42 * dtSim;
+
+          for (let dz = -1; dz <= 1; dz++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              const cx = ix + dx;
+              const cz = iz + dz;
+              if (cx > 1 && cx < nx - 2 && cz > 1 && cz < nz - 2) {
+                const idx = cz * nx + cx;
+                // Only spill into lowland areas (not steep hills)
+                if (this.terrainH[idx] < 5.5) {
+                  this.depth[idx] = Math.min(2.6, this.depth[idx] + spill * 0.25);
+                }
+              }
+            }
+          }
+        }
+
+        // 2. Local Jakarta rainfall & urban drainage removal + High Tide coastal backwater
+        const localRainAdd = (hydrology.localJakartaRain / 100) * 0.055 * dtSim;
+        const drainageLoss = (hydrology.urbanDrainageCapacity / 100) * 0.045 * dtSim;
+
+        for (let iz = 1; iz < nz - 1; iz++) {
+          const z = lerp(this.zMin, this.zMax, iz / (nz - 1));
+          const isJakarta = z < -18;
+          const isCoast = z < -62;
+
+          for (let ix = 1; ix < nx - 1; ix++) {
+            const idx = iz * nx + ix;
+            let d = this.depth[idx];
+
+            if (isJakarta && this.terrainH[idx] < 2.2) {
+              d += localRainAdd;
+            }
+            if (isCoast && hydrology.highTide && this.terrainH[idx] < 1.1) {
+              d += 0.05 * dtSim;
+            }
+            if (d > 0) {
+              d = Math.max(0, d - drainageLoss);
+            }
+            this.depth[idx] = d;
+          }
+        }
+
+        // 3. Downhill cellular water spreading (strictly respects terrain elevation)
+        this.nextDepth.set(this.depth);
+        const spreadRate = clamp(0.22 * dtSim * 4.0, 0.05, 0.24);
+
+        for (let iz = 1; iz < nz - 1; iz++) {
+          for (let ix = 1; ix < nx - 1; ix++) {
+            const idx = iz * nx + ix;
+            const d = this.depth[idx];
+            if (d < 0.015) continue;
+
+            const hTotal = this.terrainH[idx] + d;
+            const neighbors = [idx - 1, idx + 1, idx - nx, idx + nx];
+            for (let k = 0; k < 4; k++) {
+              const nIdx = neighbors[k];
+              const nTotal = this.terrainH[nIdx] + this.depth[nIdx];
+              const diff = hTotal - nTotal;
+              if (diff > 0.01) {
+                const flow = Math.min(d * 0.22, diff * spreadRate);
+                this.nextDepth[idx] -= flow;
+                this.nextDepth[nIdx] += flow;
+              }
+            }
+          }
+        }
+
+        this.depth.set(this.nextDepth);
+
+        // 4. Compute simulated flooded surface area (km²)
+        let floodedCells = 0;
+        for (let i = 0; i < this.depth.length; i++) {
+          if (this.depth[i] > 0.08) floodedCells++;
+        }
+        this.floodedAreaKm2 = floodedCells * 0.028; // Illustrative scaling
+      }
+    }
+
+    // =========================================================================
+    // 5. RAINFALL SYSTEM (Storm Clouds, Rain Streaks, Mountain Runoff)
+    // =========================================================================
+    class RainfallSystem {
+      constructor(scene, terrain) {
+        this.scene = scene;
+        this.terrain = terrain;
+        this.group = new THREE.Group();
+        this.scene.add(this.group);
+
+        this.maxRain = 6000;
+        this.maxRunoff = 2200;
+
+        this.buildStormClouds();
+        this.buildRainParticles();
+        this.buildRunoffStreaks();
+
+        // Subtle distant lightning light for extreme rainfall
+        this.lightningLight = new THREE.PointLight(0xdbeafe, 0, 180);
+        this.lightningLight.position.set(0, 48, 65);
+        this.group.add(this.lightningLight);
+        this.lightningTimer = 0;
+      }
+
+      buildStormClouds() {
+        const geo = new THREE.IcosahedronGeometry(1, 2);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          roughness: 0.95,
+          transparent: true,
+          opacity: 0.85
+        });
+
+        this.bogorClouds = new THREE.Group();
+        for (let i = 0; i < 26; i++) {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(
+            (Math.random() - 0.5) * 95,
+            34 + Math.random() * 8,
+            36 + Math.random() * 58
+          );
+          m.scale.set(9 + Math.random() * 10, 3.2 + Math.random() * 2.5, 8 + Math.random() * 9);
+          this.bogorClouds.add(m);
+        }
+        this.group.add(this.bogorClouds);
+
+        this.jakartaClouds = new THREE.Group();
+        for (let i = 0; i < 16; i++) {
+          const m = new THREE.Mesh(geo, mat.clone());
+          m.position.set(
+            (Math.random() - 0.5) * 85,
+            24 + Math.random() * 5,
+            -68 + Math.random() * 48
+          );
+          m.scale.set(8 + Math.random() * 8, 2.5 + Math.random() * 2, 7 + Math.random() * 7);
+          this.jakartaClouds.add(m);
+        }
+        this.group.add(this.jakartaClouds);
+      }
+
+      buildRainParticles() {
+        const count = this.maxRain;
+        const positions = new Float32Array(count * 3);
+        const seeds = new Float32Array(count * 3);
+
+        for (let i = 0; i < count; i++) {
+          // 75% over Bogor/Puncak, 25% over Jakarta (shown when local rain > 0)
+          const isJakarta = i >= count * 0.75;
+          positions[i * 3] = (Math.random() - 0.5) * 115;
+          positions[i * 3 + 1] = Math.random() * 42;
+          positions[i * 3 + 2] = isJakarta ? (-72 + Math.random() * 62) : (18 + Math.random() * 80);
+          seeds[i * 3] = Math.random();
+          seeds[i * 3 + 1] = isJakarta ? 1.0 : 0.0;
+          seeds[i * 3 + 2] = 0.8 + Math.random() * 0.5;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
+
+        this.rainUniforms = {
+          uTime: { value: 0 },
+          uBogorIntensity: { value: 0.5 },
+          uJakartaIntensity: { value: 0.2 },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        };
+
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: this.rainUniforms,
+          vertexShader: `
+            attribute vec3 aSeed;
+            uniform float uTime;
+            uniform float uBogorIntensity;
+            uniform float uJakartaIntensity;
+            uniform float uPixelRatio;
+            varying float vAlpha;
+
+            void main() {
+              float inten = aSeed.y > 0.5 ? uJakartaIntensity : uBogorIntensity;
+              vAlpha = inten > 0.02 ? clamp(inten * 0.85, 0.0, 0.78) : 0.0;
+
+              vec3 pos = position;
+              float speed = 26.0 + inten * 24.0;
+              pos.y = mod(pos.y - uTime * speed * aSeed.z, 42.0);
+              pos.x += sin(uTime * 0.5) * 1.2;
+
+              vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+              gl_PointSize = (6.0 + inten * 5.0) * uPixelRatio * (90.0 / max(-mvPos.z, 4.0));
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            varying float vAlpha;
+            void main() {
+              if (vAlpha <= 0.01) discard;
+              // Vertical rain streak shape
+              vec2 uv = gl_PointCoord - vec2(0.5);
+              float streak = smoothstep(0.14, 0.02, abs(uv.x)) * smoothstep(0.5, 0.1, abs(uv.y));
+              gl_FragColor = vec4(0.75, 0.88, 0.98, streak * vAlpha);
+            }
+          `
+        });
+
+        this.rainPoints = new THREE.Points(geo, mat);
+        this.group.add(this.rainPoints);
+      }
+
+      buildRunoffStreaks() {
+        const count = this.maxRunoff;
+        const positions = new Float32Array(count * 3);
+        const seeds = new Float32Array(count * 3);
+
+        for (let i = 0; i < count; i++) {
+          const z = 30 + Math.random() * 64;
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const x = this.terrain.getRiverCenterX(z) + side * (6 + Math.random() * 44);
+          positions[i * 3] = x;
+          positions[i * 3 + 1] = this.terrain.getHeight(x, z) + 0.3;
+          positions[i * 3 + 2] = z;
+          seeds[i * 3] = Math.random();
+          seeds[i * 3 + 1] = side;
+          seeds[i * 3 + 2] = 0.5 + Math.random() * 0.8;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
+
+        this.runoffUniforms = {
+          uTime: { value: 0 },
+          uRunoffAlpha: { value: 0 },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        };
+
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: this.runoffUniforms,
+          vertexShader: `
+            attribute vec3 aSeed;
+            uniform float uTime;
+            uniform float uRunoffAlpha;
+            uniform float uPixelRatio;
+            varying float vAlpha;
+
+            void main() {
+              float t = fract(aSeed.x + uTime * 0.32 * aSeed.z);
+              vec3 pos = position;
+              // Move downhill toward river centerline & north
+              pos.x -= aSeed.y * t * 14.0;
+              pos.z -= t * 8.0;
+              pos.y = max(1.0, pos.y - t * 4.5);
+
+              vAlpha = sin(t * 3.14159) * uRunoffAlpha;
+              vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+              gl_PointSize = 5.5 * uPixelRatio * (110.0 / max(-mvPos.z, 4.0));
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            varying float vAlpha;
+            void main() {
+              float d = length(gl_PointCoord - vec2(0.5));
+              if (d > 0.5 || vAlpha < 0.01) discard;
+              gl_FragColor = vec4(0.45, 0.82, 0.98, smoothstep(0.5, 0.1, d) * vAlpha * 0.65);
+            }
+          `
+        });
+
+        this.runoffPoints = new THREE.Points(geo, mat);
+        this.group.add(this.runoffPoints);
+      }
+
+      setParticleScale(scale) {
+        this.rainPoints.geometry.setDrawRange(0, Math.floor(this.maxRain * scale));
+        this.runoffPoints.geometry.setDrawRange(0, Math.floor(this.maxRunoff * scale));
+      }
+
+      update(dt, elapsed, hydrology) {
+        const bogorInt = hydrology.isRaining ? clamp(hydrology.rainfallIntensity / 160, 0, 1) : 0;
+        const jktInt = clamp(hydrology.localJakartaRain / 120, 0, 1);
+
+        this.rainUniforms.uTime.value = elapsed;
+        this.rainUniforms.uBogorIntensity.value = bogorInt;
+        this.rainUniforms.uJakartaIntensity.value = jktInt;
+
+        this.runoffUniforms.uTime.value = elapsed;
+        this.runoffUniforms.uRunoffAlpha.value = clamp(hydrology.surfaceRunoff / 85, 0, 1);
+
+        // Animate storm clouds
+        this.bogorClouds.visible = bogorInt > 0.02;
+        this.bogorClouds.position.x = Math.sin(elapsed * 0.12) * 5.0;
+
+        this.jakartaClouds.visible = jktInt > 0.05;
+        this.jakartaClouds.position.x = Math.cos(elapsed * 0.1) * 4.0;
+
+        // Subtle distant lightning during extreme rainfall
+        if (bogorInt > 0.72) {
+          this.lightningTimer -= dt;
+          if (this.lightningTimer <= 0) {
+            this.lightningLight.intensity = 2.8;
+            this.lightningTimer = 2.5 + Math.random() * 4.5;
+          } else {
+            this.lightningLight.intensity = Math.max(0, this.lightningLight.intensity - dt * 10);
+          }
+        } else {
+          this.lightningLight.intensity = 0;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. WATER RENDERER (Animated River, Floodwater Mesh, Bay, Floating Debris)
+    // =========================================================================
+    class WaterRenderer {
+      constructor(scene, terrain, riverFlow, floodSystem) {
+        this.scene = scene;
+        this.terrain = terrain;
+        this.riverFlow = riverFlow;
+        this.floodSystem = floodSystem;
+
+        this.floodExtentHighlight = false;
+        this.dummy = new THREE.Object3D();
+
+        this.buildRiverMesh();
+        this.buildFloodMesh();
+        this.buildJakartaBay();
+        this.buildFloatingDebris();
+      }
+
+      buildRiverMesh() {
+        const n = this.riverFlow.numNodes;
+        const positions = new Float32Array(n * 2 * 3);
+        const uvs = new Float32Array(n * 2 * 2);
+        const muddiness = new Float32Array(n * 2);
+        const indices = [];
+
+        for (let i = 0; i < n; i++) {
+          const z = this.riverFlow.nodeZ[i];
+          const x = this.riverFlow.nodeX[i];
+          const hw = this.terrain.getRiverHalfWidth(z) * 1.15;
+          const y = this.riverFlow.bedY[i] + 0.55;
+
+          positions[i * 6] = x - hw;
+          positions[i * 6 + 1] = y;
+          positions[i * 6 + 2] = z;
+
+          positions[i * 6 + 3] = x + hw;
+          positions[i * 6 + 4] = y;
+          positions[i * 6 + 5] = z;
+
+          const v = i / (n - 1);
+          uvs[i * 4] = 0; uvs[i * 4 + 1] = v * 24.0;
+          uvs[i * 4 + 2] = 1; uvs[i * 4 + 3] = v * 24.0;
+
+          if (i < n - 1) {
+            const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+            indices.push(a, c, b, b, c, d);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        geo.setAttribute('aMud', new THREE.BufferAttribute(muddiness, 1));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+
+        this.riverUniforms = { uTime: { value: 0 } };
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          side: THREE.DoubleSide,
+          uniforms: this.riverUniforms,
+          vertexShader: `
+            attribute float aMud;
+            varying vec2 vUv;
+            varying float vMud;
+            void main() {
+              vUv = uv;
+              vMud = aMud;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            varying vec2 vUv;
+            varying float vMud;
+
+            void main() {
+              float wave1 = sin(vUv.y * 5.0 - uTime * 5.5 + vUv.x * 4.0) * 0.5 + 0.5;
+              float wave2 = cos(vUv.y * 9.0 - uTime * 7.8 - vUv.x * 6.0) * 0.5 + 0.5;
+              float ripple = (wave1 + wave2) * 0.5;
+
+              vec3 cleanCol = vec3(0.08, 0.55, 0.72);
+              vec3 muddyCol = vec3(0.42, 0.29, 0.16);
+              vec3 col = mix(cleanCol, muddyCol, clamp(vMud, 0.0, 1.0));
+
+              // Flow velocity foam streaks
+              float foam = smoothstep(0.76, 0.96, ripple) * (0.25 + vMud * 0.35);
+              col += vec3(0.85, 0.92, 0.96) * foam;
+
+              gl_FragColor = vec4(col, 0.92);
+            }
+          `
+        });
+
+        this.riverMesh = new THREE.Mesh(geo, mat);
+        this.scene.add(this.riverMesh);
+      }
+
+      buildFloodMesh() {
+        const fs = this.floodSystem;
+        const geo = new THREE.PlaneGeometry(fs.xMax - fs.xMin, fs.zMax - fs.zMin, fs.nx - 1, fs.nz - 1);
+        geo.rotateX(-Math.PI / 2);
+        geo.translate((fs.xMin + fs.xMax) * 0.5, 0, (fs.zMin + fs.zMax) * 0.5);
+
+        const depths = new Float32Array(fs.nx * fs.nz);
+        geo.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
+
+        this.floodUniforms = {
+          uTime: { value: 0 },
+          uHighlight: { value: 0.0 }
+        };
+
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: this.floodUniforms,
+          vertexShader: `
+            attribute float aDepth;
+            varying float vDepth;
+            varying vec2 vUv;
+            void main() {
+              vDepth = aDepth;
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            uniform float uHighlight;
+            varying float vDepth;
+            varying vec2 vUv;
+
+            void main() {
+              if (vDepth < 0.025) discard;
+              float ripple = sin(vUv.x * 70.0 + uTime * 2.5) * cos(vUv.y * 90.0 - uTime * 3.0) * 0.06;
+
+              vec3 muddyShallow = vec3(0.48, 0.34, 0.20);
+              vec3 muddyDeep = vec3(0.28, 0.18, 0.09);
+              vec3 realisticCol = mix(muddyShallow, muddyDeep, clamp(vDepth * 0.7, 0.0, 1.0)) + ripple;
+
+              // High-contrast Flood Extent analytical overlay
+              vec3 highlightCol = mix(vec3(0.06, 0.72, 0.95), vec3(0.96, 0.62, 0.04), clamp(vDepth * 0.8, 0.0, 1.0));
+              vec3 col = mix(realisticCol, highlightCol, uHighlight);
+
+              // Edge foam at shallow shoreline
+              float edge = smoothstep(0.025, 0.12, vDepth);
+              col = mix(vec3(0.75, 0.70, 0.62), col, edge);
+
+              gl_FragColor = vec4(col, clamp(edge * 0.86, 0.0, 0.88));
+            }
+          `
+        });
+
+        this.floodMesh = new THREE.Mesh(geo, mat);
+        this.scene.add(this.floodMesh);
+      }
+
+      buildJakartaBay() {
+        const geo = new THREE.PlaneGeometry(140, 32, 32, 12);
+        geo.rotateX(-Math.PI / 2);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x0e4d64,
+          roughness: 0.25,
+          metalness: 0.35,
+          transparent: true,
+          opacity: 0.9
+        });
+        this.bayMesh = new THREE.Mesh(geo, mat);
+        this.bayMesh.position.set(0, -0.35, -84);
+        this.scene.add(this.bayMesh);
+      }
+
+      buildFloatingDebris() {
+        const count = 45;
+        const geo = new THREE.BoxGeometry(0.55, 0.22, 1.4);
+        const mat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+        this.debrisMesh = new THREE.InstancedMesh(geo, mat, count);
+        this.debrisProgress = new Float32Array(count);
+        for (let i = 0; i < count; i++) this.debrisProgress[i] = Math.random();
+        this.scene.add(this.debrisMesh);
+      }
+
+      update(dt, elapsed, hydrology) {
+        this.riverUniforms.uTime.value = elapsed;
+        this.floodUniforms.uTime.value = elapsed;
+
+        // 1. Update River Surface Elevation & Sediment Muddiness
+        const rPos = this.riverMesh.geometry.attributes.position;
+        const rMud = this.riverMesh.geometry.attributes.aMud;
+        const n = this.riverFlow.numNodes;
+
+        for (let i = 0; i < n; i++) {
+          const y = this.riverFlow.bedY[i] + this.riverFlow.waterLevel[i] * 0.65;
+          const mud = clamp((this.riverFlow.discharge[i] - 40) / 180, 0, 1);
+          rPos.setY(i * 2, y);
+          rPos.setY(i * 2 + 1, y);
+          rMud.setX(i * 2, mud);
+          rMud.setX(i * 2 + 1, mud);
+        }
+        rPos.needsUpdate = true;
+        rMud.needsUpdate = true;
+
+        // 2. Update Floodwater Terrain-Hugging Mesh
+        const fs = this.floodSystem;
+        const fPos = this.floodMesh.geometry.attributes.position;
+        const fDepth = this.floodMesh.geometry.attributes.aDepth;
+
+        for (let iz = 0; iz < fs.nz; iz++) {
+          for (let ix = 0; ix < fs.nx; ix++) {
+            const idx = iz * fs.nx + ix;
+            const d = fs.depth[idx];
+            fPos.setY(idx, fs.terrainH[idx] + d * 0.72 + 0.08);
+            fDepth.setX(idx, d);
+          }
+        }
+        fPos.needsUpdate = true;
+        fDepth.needsUpdate = true;
+
+        // 3. Jakarta Bay Tide Level
+        const targetBayY = hydrology.highTide ? 0.35 : -0.35;
+        this.bayMesh.position.y = lerp(this.bayMesh.position.y, targetBayY, clamp(dt * 2.0, 0, 1));
+
+        // 4. Floating Debris drifting downstream during high discharge
+        if (this.debrisMesh.visible) {
+          const count = this.debrisProgress.length;
+          for (let i = 0; i < count; i++) {
+            const nodeIdx = Math.min(n - 1, Math.floor(this.debrisProgress[i] * (n - 1)));
+            const speed = 0.015 + (this.riverFlow.discharge[nodeIdx] / 350) * 0.045;
+            this.debrisProgress[i] = (this.debrisProgress[i] + speed * dt) % 1.0;
+
+            const z = lerp(this.riverFlow.zStart, this.riverFlow.zEnd, this.debrisProgress[i]);
+            const x = this.terrain.getRiverCenterX(z) + Math.sin(i * 3.1) * 1.4;
+            const y = this.riverFlow.bedY[nodeIdx] + this.riverFlow.waterLevel[nodeIdx] * 0.68;
+
+            this.dummy.position.set(x, y, z);
+            this.dummy.rotation.set(0, elapsed * 0.6 + i, 0);
+            this.dummy.scale.setScalar(this.riverFlow.discharge[nodeIdx] > 70 ? 1.0 : 0.001);
+            this.dummy.updateMatrix();
+            this.debrisMesh.setMatrixAt(i, this.dummy.matrix);
+          }
+          this.debrisMesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. CAMERA CONTROLLER (OrbitControls + 5 Watershed Camera Modes)
+    // =========================================================================
+    class CameraController {
+      constructor(camera, domElement) {
+        this.camera = camera;
+        this.controls = new OrbitControls(camera, domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.maxPolarAngle = Math.PI * 0.48;
+        this.controls.minDistance = 18;
+        this.controls.maxDistance = 260;
+
+        this.presets = {
+          FULL_WATERSHED: { pos: new THREE.Vector3(105, 78, 12), target: new THREE.Vector3(0, 4, 8) },
+          BOGOR_OVERVIEW: { pos: new THREE.Vector3(62, 46, 86), target: new THREE.Vector3(0, 12, 54) },
+          RIVER_FLOW: { pos: new THREE.Vector3(38, 28, 36), target: new THREE.Vector3(0, 4, -8) },
+          DEPOK_VIEW: { pos: new THREE.Vector3(52, 26, 20), target: new THREE.Vector3(0, 3, 2) },
+          JAKARTA_VIEW: { pos: new THREE.Vector3(56, 28, -22), target: new THREE.Vector3(0, 1, -48) }
+        };
+
+        this.trans = {
+          active: false, progress: 0, duration: 1.35,
+          startPos: new THREE.Vector3(), endPos: new THREE.Vector3(),
+          startTgt: new THREE.Vector3(), endTgt: new THREE.Vector3()
+        };
+
+        const init = this.presets.FULL_WATERSHED;
+        this.camera.position.copy(init.pos);
+        this.controls.target.copy(init.target);
+        this.controls.update();
+      }
+
+      setMode(key) {
+        const p = this.presets[key];
+        if (!p) return;
+        this.trans.active = true;
+        this.trans.progress = 0;
+        this.trans.startPos.copy(this.camera.position);
+        this.trans.endPos.copy(p.pos);
+        this.trans.startTgt.copy(this.controls.target);
+        this.trans.endTgt.copy(p.target);
+      }
+
+      update(dt) {
+        if (this.trans.active) {
+          this.trans.progress += dt / this.trans.duration;
+          const t = clamp(this.trans.progress, 0, 1);
+          const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          this.camera.position.lerpVectors(this.trans.startPos, this.trans.endPos, ease);
+          this.controls.target.lerpVectors(this.trans.startTgt, this.trans.endTgt, ease);
+          if (t >= 1) this.trans.active = false;
+        }
+        this.controls.update();
+      }
+    }
+
+    // =========================================================================
+    // 8. SIMULATION CLOCK
+    // =========================================================================
+    class SimulationClock {
+      constructor() {
+        this.isPlaying = true;
+        this.speed = 1.0;
+        this.elapsedHours = 0;
+        this.realElapsed = 0;
+      }
+
+      update(dt) {
+        this.realElapsed += dt;
+        if (!this.isPlaying) return { dtHours: 0, dtSim: 0 };
+        const dtSim = dt * this.speed;
+        const dtHours = dtSim * 0.25; // 4 real seconds = 1 simulated hour at 1x
+        this.elapsedHours += dtHours;
+        return { dtHours, dtSim };
+      }
+
+      reset() {
+        this.elapsedHours = 0;
+      }
+    }
+
+    // =========================================================================
+    // 9. PERFORMANCE MANAGER
+    // =========================================================================
+    class PerformanceManager {
+      constructor(rainfall) {
+        this.rainfall = rainfall;
+        this.frames = 0;
+        this.lastTime = performance.now();
+        this.fps = 60;
+        this.particleScale = 1.0;
+      }
+
+      update() {
+        this.frames++;
+        const now = performance.now();
+        if (now - this.lastTime >= 600) {
+          this.fps = Math.round((this.frames * 1000) / (now - this.lastTime));
+          this.frames = 0;
+          this.lastTime = now;
+
+          // Dynamically scale rain particles if FPS drops below 35
+          if (this.fps < 35 && this.particleScale > 0.45) {
+            this.particleScale = Math.max(0.45, this.particleScale - 0.15);
+            this.rainfall.setParticleScale(this.particleScale);
+          } else if (this.fps > 52 && this.particleScale < 1.0) {
+            this.particleScale = Math.min(1.0, this.particleScale + 0.1);
+            this.rainfall.setParticleScale(this.particleScale);
+          }
+          return true;
+        }
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // 10. UI CONTROLLER (HUD, Controls, Telemetry, 3D Labels)
+    // =========================================================================
+    class UIController {
+      constructor(clock, hydrology, terrain, riverFlow, floodSystem, waterRenderer, cameraController, camera) {
+        this.clock = clock;
+        this.hydrology = hydrology;
+        this.terrain = terrain;
+        this.riverFlow = riverFlow;
+        this.floodSystem = floodSystem;
+        this.waterRenderer = waterRenderer;
+        this.cameraController = cameraController;
+        this.camera = camera;
+
+        this.labelsVisible = true;
+        this.panelsVisible = true;
+        this.geoLabels = [
+          { text: 'Puncak Highlands (Upstream)', pos: new THREE.Vector3(0, 26, 80) },
+          { text: 'Bogor / Katulampa Weir', pos: new THREE.Vector3(terrain.getRiverCenterX(44), 11, 44) },
+          { text: 'Depok (Mid-Watershed)', pos: new THREE.Vector3(terrain.getRiverCenterX(2), 6, 2) },
+          { text: 'Jakarta / Manggarai', pos: new THREE.Vector3(terrain.getRiverCenterX(-40), 4, -40) },
+          { text: 'Jakarta Bay', pos: new THREE.Vector3(0, 2, -84) }
+        ];
+
+        this.createLabels();
+        this.bindControls();
+      }
+
+      createLabels() {
+        const layer = document.getElementById('geo-labels-layer');
+        this.geoLabels.forEach(item => {
+          const el = document.createElement('div');
+          el.className = 'geo-label';
+          el.textContent = item.text;
+          layer.appendChild(el);
+          item.el = el;
+        });
+      }
+
+      updateLabels() {
+        const v = new THREE.Vector3();
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        this.geoLabels.forEach(item => {
+          if (!this.labelsVisible) {
+            item.el.style.opacity = '0';
+            return;
+          }
+          v.copy(item.pos).project(this.camera);
+          if (v.z > 1) {
+            item.el.style.opacity = '0';
+          } else {
+            item.el.style.opacity = '1';
+            item.el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+            item.el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+          }
+        });
+      }
+
+      bindControls() {
+        // Play/Pause & Reset
+        const btnPlay = document.getElementById('btn-play-pause');
+        btnPlay.addEventListener('click', () => {
+          this.clock.isPlaying = !this.clock.isPlaying;
+          btnPlay.textContent = this.clock.isPlaying ? '⏸ Pause' : '▶ Play';
+          btnPlay.classList.toggle('active', this.clock.isPlaying);
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          this.clock.reset();
+          this.hydrology.reset();
+          this.riverFlow.reset();
+          this.floodSystem.reset();
+          document.getElementById('slider-soil-sat').value = 55;
+        });
+
+        // Upstream Rainfall Slider & Presets
+        const rainSlider = document.getElementById('slider-rain-intensity');
+        const setRain = (val) => {
+          this.hydrology.rainfallIntensity = val;
+          rainSlider.value = val;
+          document.getElementById('val-rain-intensity').textContent = `${val} mm/h`;
+          document.querySelectorAll('.rain-preset').forEach(b => {
+            b.classList.toggle('active', parseInt(b.dataset.rain, 10) === val);
+          });
+        };
+        rainSlider.addEventListener('input', e => setRain(parseInt(e.target.value, 10)));
+        document.querySelectorAll('.rain-preset').forEach(b => {
+          b.addEventListener('click', () => setRain(parseInt(b.dataset.rain, 10)));
+        });
+
+        // Rain Duration
+        document.getElementById('slider-rain-duration').addEventListener('input', e => {
+          this.hydrology.rainDuration = parseInt(e.target.value, 10);
+          document.getElementById('val-rain-duration').textContent = `${this.hydrology.rainDuration} h`;
+        });
+
+        // Flow Speed
+        document.getElementById('slider-flow-speed').addEventListener('input', e => {
+          this.clock.speed = parseFloat(e.target.value);
+          document.getElementById('val-flow-speed').textContent = `${this.clock.speed.toFixed(2).replace(/\.00$/, '.0')}x`;
+        });
+
+        // Soil Saturation
+        document.getElementById('slider-soil-sat').addEventListener('input', e => {
+          this.hydrology.soilSaturation = parseInt(e.target.value, 10);
+          document.getElementById('val-soil-sat').textContent = `${Math.round(this.hydrology.soilSaturation)}%`;
+        });
+
+        // Local Jakarta Rain
+        document.getElementById('slider-local-rain').addEventListener('input', e => {
+          this.hydrology.localJakartaRain = parseInt(e.target.value, 10);
+          document.getElementById('val-local-rain').textContent = `${this.hydrology.localJakartaRain} mm/h`;
+        });
+
+        // Urban Drainage Capacity
+        document.getElementById('slider-drainage').addEventListener('input', e => {
+          this.hydrology.urbanDrainageCapacity = parseInt(e.target.value, 10);
+          document.getElementById('val-drainage').textContent = `${this.hydrology.urbanDrainageCapacity}%`;
+        });
+
+        // High Tide Toggle
+        const btnTide = document.getElementById('btn-tide-toggle');
+        btnTide.addEventListener('click', () => {
+          this.hydrology.highTide = !this.hydrology.highTide;
+          btnTide.textContent = this.hydrology.highTide ? 'High Tide (Rob)' : 'Normal Tide';
+          btnTide.classList.toggle('amber-active', this.hydrology.highTide);
+        });
+
+        // Layer Toggles
+        const tRiver = document.getElementById('toggle-river');
+        tRiver.addEventListener('click', () => {
+          this.waterRenderer.riverMesh.visible = !this.waterRenderer.riverMesh.visible;
+          tRiver.classList.toggle('active', this.waterRenderer.riverMesh.visible);
+        });
+
+        const tElev = document.getElementById('toggle-elevation');
+        tElev.addEventListener('click', () => {
+          const next = !this.terrain.elevationMode;
+          this.terrain.setElevationMapMode(next);
+          tElev.classList.toggle('active', next);
+        });
+
+        const tFlood = document.getElementById('toggle-flood');
+        tFlood.addEventListener('click', () => {
+          const next = !this.waterRenderer.floodExtentHighlight;
+          this.waterRenderer.floodExtentHighlight = next;
+          this.waterRenderer.floodUniforms.uHighlight.value = next ? 1.0 : 0.0;
+          tFlood.classList.toggle('amber-active', next);
+        });
+
+        const tDebris = document.getElementById('toggle-debris');
+        tDebris.addEventListener('click', () => {
+          this.waterRenderer.debrisMesh.visible = !this.waterRenderer.debrisMesh.visible;
+          tDebris.classList.toggle('active', this.waterRenderer.debrisMesh.visible);
+        });
+
+        // Camera Mode Buttons
+        document.querySelectorAll('.cam-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b === btn));
+            this.cameraController.setMode(btn.dataset.cam);
+          });
+        });
+
+        // Top Bar Toggles
+        const btnLabels = document.getElementById('btn-toggle-labels');
+        btnLabels.addEventListener('click', () => {
+          this.labelsVisible = !this.labelsVisible;
+          btnLabels.classList.toggle('active', this.labelsVisible);
+        });
+
+        const btnPanels = document.getElementById('btn-toggle-panels');
+        btnPanels.addEventListener('click', () => {
+          this.panelsVisible = !this.panelsVisible;
+          document.getElementById('left-panel').classList.toggle('hidden-left', !this.panelsVisible);
+          document.getElementById('right-panel').classList.toggle('hidden-right', !this.panelsVisible);
+          btnPanels.classList.toggle('active', this.panelsVisible);
+        });
+
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+          else document.exitFullscreen?.().catch(() => {});
+        });
+      }
+
+      setBadge(id, lvl) {
+        const el = document.getElementById(id);
+        if (lvl > 2.3) {
+          el.textContent = 'SIAGA 1';
+          el.className = 'text-[9px] px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-400/50';
+        } else if (lvl > 1.7) {
+          el.textContent = 'SIAGA 2';
+          el.className = 'text-[9px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/50';
+        } else if (lvl > 1.2) {
+          el.textContent = 'SIAGA 3';
+          el.className = 'text-[9px] px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 border border-sky-400/50';
+        } else {
+          el.textContent = 'NORMAL';
+          el.className = 'text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+        }
+      }
+
+      syncTelemetry() {
+        const s = this.riverFlow.getStationStats();
+        document.getElementById('hdr-sim-time').textContent = `${this.clock.elapsedHours.toFixed(1).padStart(4, '0')} h`;
+        document.getElementById('val-soil-sat').textContent = `${Math.round(this.hydrology.soilSaturation)}%`;
+        document.getElementById('slider-soil-sat').value = Math.round(this.hydrology.soilSaturation);
+
+        document.getElementById('tel-accum-rain').textContent = `${this.hydrology.accumulatedRainfall.toFixed(1)} mm`;
+        document.getElementById('tel-flood-area').textContent = `${this.floodSystem.floodedAreaKm2.toFixed(2)} km²`;
+        document.getElementById('tel-q-bogor').textContent = `${Math.round(s.bogorQ)} m³/s`;
+        document.getElementById('tel-q-jakarta').textContent = `${Math.round(s.jakartaQ)} m³/s`;
+
+        document.getElementById('tel-lvl-bogor').textContent = `${s.bogorLvl.toFixed(2)} m`;
+        document.getElementById('tel-lvl-depok').textContent = `${s.depokLvl.toFixed(2)} m`;
+        document.getElementById('tel-lvl-jakarta').textContent = `${s.jakartaLvl.toFixed(2)} m`;
+
+        this.setBadge('badge-bogor', s.bogorLvl);
+        this.setBadge('badge-depok', s.depokLvl);
+        this.setBadge('badge-jakarta', s.jakartaLvl);
+
+        // Update 8-step hydrological sequence highlights
+        const activeSteps = [
+          this.hydrology.isRaining && this.hydrology.rainfallIntensity > 20,
+          this.hydrology.surfaceRunoff > 10,
+          s.bogorQ > 80,
+          s.depokQ > 75,
+          s.jakartaQ > 85,
+          s.maxOverflow > 5,
+          this.floodSystem.floodedAreaKm2 > 0.3,
+          this.floodSystem.floodedAreaKm2 > 1.8
+        ];
+        document.querySelectorAll('.seq-step').forEach((el, idx) => {
+          el.classList.toggle('active-step', activeSteps[idx] && idx < 5);
+          el.classList.toggle('warn-step', activeSteps[idx] && idx >= 5);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 11. APPLICATION BOOTSTRAP
+    // =========================================================================
+    function initApp() {
+      const container = document.getElementById('canvas-container');
+      try {
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#0c192c');
+        scene.fog = new THREE.FogExp2('#0c192c', 0.0032);
+
+        const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 650);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        container.appendChild(renderer.domElement);
+
+        // Atmospheric Lighting
+        const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.9);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
+        sunLight.position.set(85, 110, 45);
+        scene.add(sunLight);
+
+        // Instantiate Core Modules
+        const terrain = new TerrainManager(scene);
+        const hydrology = new HydrologyEngine();
+        const riverFlow = new RiverFlowSystem(terrain);
+        const floodSystem = new FloodPropagationSystem(terrain, riverFlow);
+        const rainfall = new RainfallSystem(scene, terrain);
+        const waterRenderer = new WaterRenderer(scene, terrain, riverFlow, floodSystem);
+        const cameraController = new CameraController(camera, renderer.domElement);
+        const simClock = new SimulationClock();
+        const perfManager = new PerformanceManager(rainfall);
+        const ui = new UIController(simClock, hydrology, terrain, riverFlow, floodSystem, waterRenderer, cameraController, camera);
+
+        // Responsive Resize
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const threeClock = new THREE.Clock();
+        let uiAccum = 0;
+
+        function animate() {
+          requestAnimationFrame(animate);
+          const dt = Math.min(threeClock.getDelta(), 0.08);
+          const { dtHours, dtSim } = simClock.update(dt);
+
+          if (dtSim > 0) {
+            hydrology.update(dtHours, simClock.elapsedHours);
+            riverFlow.update(dtSim, hydrology);
+            floodSystem.update(dtSim, hydrology);
+          }
+
+          rainfall.update(dt, simClock.realElapsed, hydrology);
+          waterRenderer.update(dt, simClock.realElapsed, hydrology);
+          cameraController.update(dt);
+          ui.updateLabels();
+
+          // Dim sunlight subtly during heavy storm clouds
+          const stormDim = hydrology.isRaining ? clamp(hydrology.rainfallIntensity / 180, 0, 1) * 0.45 : 0;
+          sunLight.intensity = lerp(1.45, 0.85, stormDim);
+
+          uiAccum += dt;
+          if (uiAccum >= 0.12) {
+            uiAccum = 0;
+            ui.syncTelemetry();
+          }
+
+          if (perfManager.update()) {
+            const fpsEl = document.getElementById('hdr-fps');
+            fpsEl.textContent = `${perfManager.fps} FPS`;
+            fpsEl.className = perfManager.fps >= 45 ? 'text-emerald-400' : 'text-amber-400';
+          }
+
+          renderer.render(scene, camera);
+        }
+
+        animate();
+      } catch (err) {
+        console.error('WebGL Init Error:', err);
+        document.getElementById('webgl-error').classList.remove('hidden');
+      }
+    }
+
+    window.addEventListener('load', initApp);
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

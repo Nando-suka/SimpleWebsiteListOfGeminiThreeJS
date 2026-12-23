@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WORLD WAR II — The Complete Historical Journey (1939–1945)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --navy: #0b1018;
+      --charcoal: #141923;
+      --slate: #2a3342;
+      --slate-light: #4a576e;
+      --parchment: #e8dec8;
+      --parchment-dim: rgba(232, 222, 200, 0.72);
+      --sepia: #b89f78;
+      --crimson: #8f2d2d;
+      --crimson-bright: #b84242;
+      --allied: #4a789c;
+      --allied-bright: #6ca0c7;
+      --occupied: #9e7a48;
+      --neutral: #586375;
+      --glass: rgba(11, 16, 24, 0.84);
+      --glass-border: rgba(184, 159, 120, 0.24);
+      --font-serif: 'Cinzel', Georgia, 'Times New Roman', serif;
+      --font-editorial: 'Cormorant Garamond', Georgia, serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--navy);
+      color: var(--parchment);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 3D Canvas Container */
+    #globe-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 45%, #162030 0%, #070a10 75%);
+    }
+    #globe-container canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    #globe-container canvas:active { cursor: grabbing; }
+
+    /* WebGL Fallback */
+    #webgl-fallback {
+      position: fixed; inset: 0; z-index: 100; display: none;
+      align-items: center; justify-content: center; text-align: center;
+      background: var(--navy); padding: 32px;
+    }
+    #webgl-fallback.show { display: flex; }
+
+    /* Subtle Vignette */
+    .vignette {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 52%, rgba(5, 8, 13, 0.72) 100%);
+    }
+
+    /* Cinematic Intro Overlay */
+    #intro-screen {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 28px;
+      background: linear-gradient(180deg, rgba(11,16,24,0.62) 0%, rgba(11,16,24,0.34) 45%, rgba(11,16,24,0.78) 100%);
+      backdrop-filter: blur(2px);
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+    #intro-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .intro-eyebrow {
+      font-size: 11px; letter-spacing: 0.42em; text-transform: uppercase;
+      color: var(--sepia); margin-bottom: 16px;
+    }
+    .intro-h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(2.4rem, 6.2vw, 5.2rem);
+      font-weight: 600; letter-spacing: 0.16em; line-height: 1.08;
+      color: var(--parchment);
+      text-shadow: 0 8px 36px rgba(0,0,0,0.8);
+      margin-bottom: 8px;
+    }
+    .intro-h2 {
+      font-family: var(--font-serif);
+      font-size: clamp(0.95rem, 2.2vw, 1.55rem);
+      font-weight: 400; letter-spacing: 0.28em;
+      color: var(--sepia); margin-bottom: 10px;
+    }
+    .intro-years {
+      font-family: var(--font-editorial);
+      font-size: clamp(1.3rem, 2.4vw, 1.9rem);
+      font-style: italic; letter-spacing: 0.18em;
+      color: #d6c5a3; margin-bottom: 14px;
+    }
+    .intro-rule {
+      width: 110px; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--sepia), transparent);
+      margin: 0 auto 16px;
+    }
+    .intro-tagline {
+      font-family: var(--font-editorial);
+      font-size: clamp(1rem, 1.5vw, 1.25rem);
+      color: var(--parchment-dim); max-width: 560px; margin-bottom: 34px;
+    }
+    .intro-btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+
+    /* Buttons */
+    .btn {
+      appearance: none; cursor: pointer;
+      font-family: var(--font-sans); font-size: 11.5px; font-weight: 500;
+      letter-spacing: 0.16em; text-transform: uppercase;
+      padding: 12px 26px; border-radius: 3px;
+      border: 1px solid var(--sepia);
+      transition: all 0.25s ease;
+    }
+    .btn-primary {
+      background: var(--crimson); border-color: #b54545; color: var(--parchment);
+      box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+    }
+    .btn-primary:hover { background: var(--crimson-bright); transform: translateY(-1px); }
+    .btn-ghost {
+      background: rgba(20, 25, 35, 0.72); border-color: rgba(184, 159, 120, 0.42);
+      color: var(--parchment); backdrop-filter: blur(8px);
+    }
+    .btn-ghost:hover { background: rgba(42, 51, 66, 0.85); border-color: var(--sepia); }
+
+    /* Top Navigation Bar */
+    #top-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 25;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 16px;
+      background: linear-gradient(180deg, rgba(11,16,24,0.92) 0%, rgba(11,16,24,0.58) 100%);
+      border-bottom: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; cursor: pointer; flex-shrink: 0;
+    }
+    .brand-mark {
+      width: 26px; height: 26px; border: 1px solid var(--sepia);
+      display: grid; place-items: center; font-family: var(--font-serif);
+      font-size: 11px; color: var(--sepia); background: rgba(143,45,45,0.22);
+    }
+    .brand-text {
+      font-family: var(--font-serif); font-size: 12px; letter-spacing: 0.16em;
+      color: var(--parchment); line-height: 1.1;
+    }
+    .brand-sub { font-family: var(--font-sans); font-size: 9px; letter-spacing: 0.2em; color: var(--sepia); }
+
+    .nav-tabs {
+      display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none;
+      padding: 2px 0;
+    }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .nav-tab {
+      appearance: none; background: transparent; border: 1px solid transparent;
+      color: var(--parchment-dim); font-size: 10.5px; letter-spacing: 0.1em;
+      text-transform: uppercase; padding: 6px 10px; border-radius: 3px;
+      cursor: pointer; white-space: nowrap; transition: all 0.2s ease;
+    }
+    .nav-tab:hover { color: var(--parchment); background: rgba(255,255,255,0.05); }
+    .nav-tab.active {
+      color: var(--parchment); border-color: rgba(184,159,120,0.45);
+      background: rgba(184,159,120,0.14);
+    }
+
+    /* Map Controls (Top-Right Floating) */
+    #map-controls {
+      position: fixed; top: 64px; right: 16px; z-index: 15;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .map-btn {
+      width: 34px; height: 34px; border-radius: 3px;
+      border: 1px solid var(--glass-border); background: var(--glass);
+      color: var(--parchment); font-size: 14px; cursor: pointer;
+      display: grid; place-items: center; backdrop-filter: blur(8px);
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .map-btn:hover { background: var(--slate); border-color: var(--sepia); }
+    .map-btn.active { background: rgba(143,45,45,0.45); border-color: var(--sepia); }
+
+    /* Map Legend (Bottom-Left above Timeline) */
+    #map-legend {
+      position: fixed; bottom: 112px; left: 16px; z-index: 14;
+      background: var(--glass); border: 1px solid var(--glass-border);
+      padding: 8px 12px; border-radius: 3px; backdrop-filter: blur(8px);
+      display: flex; flex-direction: column; gap: 5px; font-size: 10px;
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .legend-row { display: flex; align-items: center; gap: 8px; color: var(--parchment-dim); }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.2); }
+
+    /* Chapter Overlay Card (Left Dock) */
+    #chapter-card {
+      position: fixed; top: 64px; left: 16px; z-index: 18;
+      width: min(370px, calc(100vw - 32px));
+      max-height: calc(100vh - 205px);
+      overflow-y: auto;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-left: 3px solid var(--crimson);
+      border-radius: 3px;
+      padding: 16px 18px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 14px 40px rgba(0,0,0,0.48);
+      scrollbar-width: thin;
+      scrollbar-color: var(--slate-light) transparent;
+      transition: transform 0.35s ease, opacity 0.35s ease;
+    }
+    #chapter-card.collapsed { transform: translateX(-110%); opacity: 0; pointer-events: none; }
+    .ch-kicker {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--sepia); margin-bottom: 6px;
+    }
+    .ch-title {
+      font-family: var(--font-serif); font-size: 18px; font-weight: 600;
+      letter-spacing: 0.06em; color: var(--parchment); line-height: 1.25; margin-bottom: 10px;
+    }
+    .ch-text {
+      font-size: 12.2px; line-height: 1.58; color: rgba(232,222,200,0.86); margin-bottom: 12px;
+    }
+    .ch-section-label {
+      font-size: 9.5px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--sepia); margin: 12px 0 6px; border-bottom: 1px solid rgba(184,159,120,0.2);
+      padding-bottom: 3px;
+    }
+    .ch-list { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--parchment-dim); }
+    .ch-list li::before { content: '▪ '; color: var(--crimson-bright); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .pill {
+      font-size: 10px; padding: 3px 8px; border-radius: 2px;
+      border: 1px solid rgba(184,159,120,0.28); background: rgba(255,255,255,0.04);
+      color: var(--parchment); cursor: pointer; transition: all 0.2s ease;
+    }
+    .pill:hover { background: rgba(184,159,120,0.18); border-color: var(--sepia); }
+    .pill.theater-active { background: var(--crimson); border-color: #c25555; }
+
+    /* Country Side Panel (Right) */
+    #country-panel {
+      position: fixed; top: 64px; right: 60px; z-index: 22;
+      width: min(320px, calc(100vw - 80px));
+      max-height: calc(100vh - 190px);
+      overflow-y: auto;
+      background: rgba(15, 20, 29, 0.94);
+      border: 1px solid var(--sepia);
+      border-radius: 3px; padding: 16px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 46px rgba(0,0,0,0.65);
+      display: none;
+    }
+    #country-panel.open { display: block; }
+    .panel-close {
+      float: right; background: transparent; border: none; color: var(--sepia);
+      font-size: 18px; cursor: pointer; line-height: 1;
+    }
+    .alignment-badge {
+      display: inline-block; font-size: 9.5px; letter-spacing: 0.16em;
+      text-transform: uppercase; padding: 3px 8px; border-radius: 2px; margin-bottom: 8px;
+    }
+    .badge-axis { background: rgba(143,45,45,0.45); border: 1px solid #b84242; color: #f4d6d6; }
+    .badge-allied { background: rgba(74,120,156,0.4); border: 1px solid #6ca0c7; color: #dcecf7; }
+    .badge-occupied { background: rgba(158,122,72,0.4); border: 1px solid #c7a26a; color: #f2e4cc; }
+    .badge-neutral { background: rgba(88,99,117,0.4); border: 1px solid #7d899e; color: #dde2ea; }
+
+    /* Modal / Drawer Overlay for Documentary Views */
+    #modal-drawer {
+      position: fixed; inset: 54px 0 98px 0; z-index: 30;
+      background: rgba(11, 16, 24, 0.95);
+      border-top: 1px solid var(--glass-border);
+      border-bottom: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      overflow-y: auto;
+      padding: 28px clamp(16px, 4vw, 56px);
+      display: none;
+    }
+    #modal-drawer.open { display: block; }
+    .drawer-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 16px; border-bottom: 1px solid rgba(184,159,120,0.28);
+      padding-bottom: 14px; margin-bottom: 22px;
+    }
+    .drawer-title {
+      font-family: var(--font-serif); font-size: clamp(1.3rem, 2.8vw, 2.1rem);
+      letter-spacing: 0.1em; color: var(--parchment);
+    }
+    .drawer-sub { font-size: 12px; color: var(--sepia); margin-top: 4px; letter-spacing: 0.08em; }
+
+    /* Grids inside Drawers */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .doc-card {
+      background: var(--charcoal);
+      border: 1px solid rgba(184,159,120,0.22);
+      border-radius: 3px; padding: 14px;
+      display: flex; flex-direction: column; gap: 8px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .doc-card:hover { border-color: var(--sepia); transform: translateY(-2px); }
+    .doc-card h4 { font-family: var(--font-serif); font-size: 14.5px; color: var(--parchment); }
+    .doc-meta { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sepia); }
+    .doc-body { font-size: 11.8px; line-height: 1.5; color: var(--parchment-dim); }
+    .portrait-frame {
+      width: 100%; height: 150px; background: #1a202c;
+      border: 1px solid rgba(184,159,120,0.25); position: relative;
+      display: grid; place-items: center; overflow: hidden;
+    }
+    .portrait-label {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(11,16,24,0.82); color: var(--sepia);
+      font-size: 8.5px; letter-spacing: 0.12em; text-transform: uppercase;
+      text-align: center; padding: 3px 4px;
+    }
+
+    /* Humanitarian Charts */
+    .stats-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px; margin-bottom: 22px;
+    }
+    .stat-tile {
+      background: var(--charcoal); border: 1px solid rgba(184,159,120,0.28);
+      border-left: 3px solid var(--sepia); padding: 14px 16px;
+    }
+    .stat-tile.crimson { border-left-color: var(--crimson); }
+    .stat-num { font-family: var(--font-serif); font-size: 24px; color: var(--parchment); }
+    .stat-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--sepia); margin-top: 2px; }
+    .stat-note { font-size: 11px; color: var(--parchment-dim); margin-top: 6px; line-height: 1.4; }
+    .chart-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px;
+    }
+    .chart-box {
+      background: var(--charcoal); border: 1px solid rgba(184,159,120,0.22);
+      padding: 16px; border-radius: 3px;
+    }
+    .chart-box h4 { font-family: var(--font-serif); font-size: 13.5px; color: var(--parchment); margin-bottom: 10px; }
+    .chart-box canvas { width: 100%; height: 220px; display: block; }
+
+    /* Bottom Dock: Playback + Horizontal Timeline */
+    #bottom-dock {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
+      background: rgba(11, 16, 24, 0.94);
+      border-top: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      padding: 8px 16px 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .playback-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .pb-group { display: flex; align-items: center; gap: 6px; }
+    .pb-btn {
+      appearance: none; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(184,159,120,0.28); color: var(--parchment);
+      font-size: 10.5px; padding: 5px 10px; border-radius: 2px;
+      cursor: pointer; letter-spacing: 0.08em; text-transform: uppercase;
+      transition: all 0.2s ease;
+    }
+    .pb-btn:hover { background: rgba(184,159,120,0.18); border-color: var(--sepia); }
+    .pb-btn.active { background: var(--crimson); border-color: #c25555; }
+    .pb-status { font-size: 10.5px; color: var(--sepia); letter-spacing: 0.12em; text-transform: uppercase; }
+
+    /* Interactive Horizontal Timeline */
+    .timeline-track {
+      display: flex; align-items: center; gap: 4px;
+      overflow-x: auto; padding: 4px 2px; scrollbar-width: thin;
+      scrollbar-color: var(--slate-light) transparent;
+    }
+    .tl-node {
+      flex: 1; min-width: 58px; position: relative;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 4px 4px; cursor: pointer; border-radius: 2px;
+      border: 1px solid transparent; transition: background 0.2s ease;
+    }
+    .tl-node:hover { background: rgba(255,255,255,0.06); }
+    .tl-node.active {
+      background: rgba(184,159,120,0.16);
+      border-color: rgba(184,159,120,0.45);
+    }
+    .tl-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.45);
+    }
+    .dot-political { background: #b89f78; }
+    .dot-diplomatic { background: #6ca0c7; }
+    .dot-turning { background: #b84242; }
+    .dot-humanitarian { background: #d4c4e8; }
+    .dot-postwar { background: #6ea88b; }
+    .tl-year { font-size: 10.5px; font-weight: 600; color: var(--parchment); }
+    .tl-label { font-size: 8.5px; color: var(--parchment-dim); text-align: center; white-space: nowrap; }
+
+    /* Globe Hover Tooltip */
+    #globe-tooltip {
+      position: fixed; z-index: 26; pointer-events: none;
+      background: rgba(11,16,24,0.92); border: 1px solid var(--sepia);
+      color: var(--parchment); padding: 5px 10px; border-radius: 2px;
+      font-size: 11px; letter-spacing: 0.08em; display: none;
+    }
+
+    /* Reflection Box */
+    .reflection-quote {
+      border-left: 3px solid var(--sepia); padding: 14px 18px; margin: 18px 0;
+      background: rgba(184,159,120,0.08);
+      font-family: var(--font-editorial); font-size: 1.15rem; font-style: italic;
+      line-height: 1.6; color: var(--parchment);
+    }
+
+    /* Filter Bar */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .filter-btn {
+      appearance: none; background: transparent; border: 1px solid rgba(184,159,120,0.3);
+      color: var(--parchment-dim); font-size: 10.5px; padding: 5px 12px;
+      border-radius: 2px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .filter-btn.active { background: var(--sepia); color: var(--navy); border-color: var(--sepia); font-weight: 600; }
+
+    @media (max-width: 768px) {
+      #chapter-card { width: calc(100vw - 24px); left: 12px; max-height: 36vh; top: 58px; }
+      #map-legend { display: none; }
+      #map-controls { top: auto; bottom: 112px; right: 10px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- WebGL Fallback -->
+  <div id="webgl-fallback">
+    <div>
+      <h2 style="font-family: var(--font-serif); color: var(--sepia); margin-bottom: 12px;">WebGL Unavailable</h2>
+      <p style="color: var(--parchment-dim); max-width: 480px; line-height: 1.6;">
+        Your browser does not currently support WebGL rendering for the interactive 3D globe.
+        Please use a modern desktop or mobile browser with hardware acceleration enabled.
+      </p>
+    </div>
+  </div>
+
+  <!-- Live 3D Globe Container -->
+  <div id="globe-container"></div>
+  <div class="vignette"></div>
+  <div id="globe-tooltip"></div>
+
+  <!-- Cinematic Introductory Screen -->
+  <section id="intro-screen">
+    <div class="intro-eyebrow">Interactive 3D Historical Documentary</div>
+    <h1 class="intro-h1">WORLD WAR II</h1>
+    <h2 class="intro-h2">THE COMPLETE HISTORICAL JOURNEY</h2>
+    <div class="intro-years">1939–1945</div>
+    <div class="intro-rule"></div>
+    <p class="intro-tagline">A Documentary of Conflict, Humanity, and Global Transformation.</p>
+    <div class="intro-btns">
+      <button id="btn-start-doc" class="btn btn-primary">Start Documentary</button>
+      <button id="btn-explore-globe" class="btn btn-ghost">Explore Globe &amp; Chapters</button>
+    </div>
+  </section>
+
+  <!-- Top Navigation -->
+  <header id="top-nav">
+    <div class="brand" id="btn-home" title="Return to Opening">
+      <div class="brand-mark">II</div>
+      <div>
+        <div class="brand-text">WORLD WAR II</div>
+        <div class="brand-sub">1919–1945 ARCHIVE</div>
+      </div>
+    </div>
+    <nav class="nav-tabs" aria-label="Main Navigation">
+      <button class="nav-tab active" data-view="globe">Overview</button>
+      <button class="nav-tab" data-view="countries">Countries</button>
+      <button class="nav-tab" data-view="figures">Figures</button>
+      <button class="nav-tab" data-view="humanitarian">Humanitarian Impact</button>
+      <button class="nav-tab" data-view="holocaust">Holocaust</button>
+      <button class="nav-tab" data-view="gallery">Historical Gallery</button>
+      <button class="nav-tab" data-view="aftermath">Aftermath &amp; Sources</button>
+    </nav>
+  </header>
+
+  <!-- Left Chapter Information Card -->
+  <aside id="chapter-card" aria-label="Current Historical Chapter">
+    <div class="ch-kicker">
+      <span id="ch-num">Chapter 1 of 8</span>
+      <span id="ch-years">1919–1938</span>
+    </div>
+    <h2 class="ch-title" id="ch-title">The Origins of World War II</h2>
+    <p class="ch-text" id="ch-summary"></p>
+
+    <div id="theater-selector-wrap" style="display:none;">
+      <div class="ch-section-label">Interactive Theaters</div>
+      <div class="pill-row" id="theater-pills"></div>
+    </div>
+
+    <div class="ch-section-label">Major Political Developments</div>
+    <ul class="ch-list" id="ch-developments"></ul>
+
+    <div class="ch-section-label">Key Countries Involved</div>
+    <div class="pill-row" id="ch-countries"></div>
+
+    <div class="ch-section-label">Influential Historical Figures</div>
+    <div class="pill-row" id="ch-figures"></div>
+
+    <div class="ch-section-label">Consequences &amp; Humanitarian Context</div>
+    <p class="ch-text" id="ch-impact" style="margin-bottom:6px;"></p>
+
+    <div class="ch-section-label">Historical Sources</div>
+    <p style="font-size:10.5px; color: var(--sepia);" id="ch-sources"></p>
+
+    <div id="ch-reflection-box" style="display:none;"></div>
+  </aside>
+
+  <!-- Right Country Information Panel (Opens on 3D marker click) -->
+  <aside id="country-panel" aria-label="Country Information">
+    <button class="panel-close" id="btn-close-country" title="Close">×</button>
+    <div class="alignment-badge badge-neutral" id="cp-badge">Neutral</div>
+    <h3 style="font-family: var(--font-serif); font-size: 18px; margin-bottom: 6px;" id="cp-name">Country</h3>
+    <p style="font-size:10.5px; color:var(--sepia); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:10px;" id="cp-period"></p>
+    <div class="ch-section-label">Political Position &amp; Participation</div>
+    <p class="ch-text" id="cp-position"></p>
+    <div class="ch-section-label">Relevant Historical Events</div>
+    <ul class="ch-list" id="cp-events"></ul>
+    <div class="ch-section-label">Important Figures</div>
+    <p class="ch-text" id="cp-figures"></p>
+    <div class="ch-section-label">Civilian Impact</div>
+    <p class="ch-text" id="cp-impact"></p>
+    <div class="ch-section-label">Postwar Consequences</div>
+    <p class="ch-text" id="cp-postwar"></p>
+  </aside>
+
+  <!-- Floating 3D Globe Controls -->
+  <div id="map-controls">
+    <button class="map-btn" id="btn-zoom-in" title="Zoom In">+</button>
+    <button class="map-btn" id="btn-zoom-out" title="Zoom Out">−</button>
+    <button class="map-btn active" id="btn-rotate-toggle" title="Toggle Auto-Rotate">⟳</button>
+    <button class="map-btn" id="btn-reset-view" title="Return to Overview">⌖</button>
+    <button class="map-btn" id="btn-toggle-card" title="Toggle Chapter Card">◧</button>
+  </div>
+
+  <!-- Map Legend -->
+  <div id="map-legend">
+    <div class="legend-row"><span class="legend-swatch" style="background: var(--crimson-bright);"></span> Axis Powers</div>
+    <div class="legend-row"><span class="legend-swatch" style="background: var(--allied-bright);"></span> Allied Powers</div>
+    <div class="legend-row"><span class="legend-swatch" style="background: var(--occupied);"></span> Occupied Territory</div>
+    <div class="legend-row"><span class="legend-swatch" style="background: var(--neutral);"></span> Neutral / Other</div>
+  </div>
+
+  <!-- Slide-Over Documentary Drawer (Countries, Figures, Humanitarian, Holocaust, Gallery, Aftermath) -->
+  <section id="modal-drawer" aria-label="Documentary View">
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title" id="drawer-title">Section</h2>
+        <div class="drawer-sub" id="drawer-sub">Subtitle</div>
+      </div>
+      <button class="btn btn-ghost" id="btn-close-drawer">Return to Globe</button>
+    </div>
+    <div id="drawer-content"></div>
+  </section>
+
+  <!-- Bottom Playback & Interactive Horizontal Timeline Dock -->
+  <footer id="bottom-dock">
+    <div class="playback-bar">
+      <div class="pb-group">
+        <button class="pb-btn" id="btn-prev-ch">◀ Prev</button>
+        <button class="pb-btn" id="btn-play-pause">Play</button>
+        <button class="pb-btn" id="btn-next-ch">Next ▶</button>
+        <button class="pb-btn" id="btn-restart">Restart</button>
+      </div>
+      <div class="pb-status" id="pb-status">Chapter 1 · 1919–1938</div>
+      <div class="pb-group">
+        <button class="pb-btn" id="btn-speed" title="Playback Speed">1x</button>
+        <button class="pb-btn" id="btn-fullscreen" title="Toggle Fullscreen">Fullscreen</button>
+      </div>
+    </div>
+    <div class="timeline-track" id="timeline-track" aria-label="Historical Timeline 1919–1945+"></div>
+  </footer>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. HISTORICAL DATABASES (CHAPTERS, TIMELINE, COUNTRIES, FIGURES, GALLERY)
+    // =========================================================================
+    const CHAPTERS = [
+      {
+        id: 0, num: 'Chapter 1 of 8', years: '1919–1938',
+        title: 'The Origins of World War II',
+        focusLat: 49, focusLon: 16, focusDist: 3.15,
+        summary: 'In the aftermath of World War I, economic devastation from the Great Depression, unresolved grievances over the Treaty of Versailles, and the collapse of democratic institutions enabled authoritarian regimes to rise in Europe and East Asia.',
+        developments: [
+          'Treaty of Versailles (1919) reshaped borders and imposed heavy reparations on Germany.',
+          'The Great Depression (1929) fueled mass unemployment and political extremism.',
+          'Rise of Fascism in Italy under Benito Mussolini (1922) and Nazism in Germany under Adolf Hitler (1933).',
+          'Japanese imperial expansion into Manchuria (1931) and full-scale invasion of China (1937).',
+          'Limitations of the League of Nations and Western appeasement culminating in the Munich Agreement (1938).'
+        ],
+        countries: ['germany', 'italy', 'japan', 'uk', 'france', 'ussr', 'usa', 'china'],
+        figures: ['hitler', 'mussolini', 'stalin', 'hirohito', 'chamberlain', 'fdr'],
+        impact: 'Escalating antisemitic laws in Germany (Nuremberg Laws, 1935), political repression, and mass displacement began long before global hostilities opened.',
+        sources: 'United States Holocaust Memorial Museum; Encyclopaedia Britannica; Imperial War Museums.',
+        arcs: [[52.5, 13.4, 41.9, 12.5], [35.7, 139.7, 43.8, 125.3]],
+        theaters: null
+      },
+      {
+        id: 1, num: 'Chapter 2 of 8', years: '1939–1940',
+        title: 'The Outbreak of War in Europe',
+        focusLat: 51, focusLon: 10, focusDist: 2.55,
+        summary: 'On September 1, 1939, Germany invaded Poland. Two days later, the United Kingdom and France declared war. By mid-1940, much of Western Europe had fallen under Axis occupation, leaving Britain standing against Germany during the Battle of Britain.',
+        developments: [
+          'German invasion of Poland (September 1, 1939); Soviet invasion of eastern Poland later that month.',
+          'Declarations of war by Britain, France, and Commonwealth nations.',
+          'Occupation of Denmark, Norway, Belgium, the Netherlands, and Luxembourg (spring 1940).',
+          'Fall of France and establishment of the Vichy regime alongside Free France.',
+          'Battle of Britain (July–October 1940) prevented a German invasion of the United Kingdom.'
+        ],
+        countries: ['germany', 'poland', 'uk', 'france', 'ussr', 'italy', 'norway', 'denmark', 'belgium', 'netherlands', 'luxembourg'],
+        figures: ['hitler', 'churchill', 'degaulle', 'chamberlain', 'daladier', 'stalin'],
+        impact: 'Millions of civilians across Western Europe and Poland endured occupation, aerial bombardment during the Blitz, rationing, and systematic Nazi persecution.',
+        sources: 'Imperial War Museums; National WWII Museum; UK National Archives.',
+        arcs: [[52.5, 13.4, 52.2, 21.0], [52.5, 13.4, 48.8, 2.3], [51.5, -0.1, 48.8, 2.3]],
+        theaters: null
+      },
+      {
+        id: 2, num: 'Chapter 3 of 8', years: '1941',
+        title: 'The War Expands into a Global Conflict',
+        focusLat: 34, focusLon: 48, focusDist: 3.45,
+        summary: 'In 1941, two decisive events transformed regional wars into a truly global conflict: Germany’s massive invasion of the Soviet Union in June and Japan’s attack on Pearl Harbor in December, bringing the United States into the war.',
+        developments: [
+          'Operation Barbarossa (June 22, 1941): Germany invaded the Soviet Union across a vast Eastern Front.',
+          'Atlantic Charter signed by Roosevelt and Churchill outlining postwar principles.',
+          'Attack on Pearl Harbor (December 7, 1941) by Imperial Japan.',
+          'United States entered World War II against Japan, followed by Germany and Italy.',
+          'Rapid expansion of the conflict across Southeast Asia and the Pacific Ocean.'
+        ],
+        countries: ['germany', 'ussr', 'usa', 'japan', 'uk', 'china', 'australia', 'canada'],
+        figures: ['fdr', 'churchill', 'stalin', 'hitler', 'hirohito', 'tojo', 'chiang'],
+        impact: 'In occupied Soviet territories, mass atrocities and the systematic Holocaust escalated dramatically with mobile killing units and deportations.',
+        sources: 'National WWII Museum; Library of Congress; USHMM.',
+        arcs: [
+          [52.5, 13.4, 55.7, 37.6],
+          [35.7, 139.7, 21.3, -157.9],
+          [38.9, -77.0, 51.5, -0.1],
+          [38.9, -77.0, 21.3, -157.9],
+          [35.7, 139.7, 1.3, 103.8]
+        ],
+        theaters: null
+      },
+      {
+        id: 3, num: 'Chapter 4 of 8', years: '1942–1943',
+        title: 'The Pacific War and the Eastern Front',
+        focusLat: 46, focusLon: 42, focusDist: 3.1,
+        summary: 'Between 1942 and 1943, the strategic balance of power shifted decisively against the Axis Powers across four interconnected theaters: Eastern Europe, North Africa, the Mediterranean, and the vast Pacific Ocean.',
+        developments: [
+          'Battle of Midway (June 1942) halted Japanese naval expansion in the Pacific.',
+          'Battle of Stalingrad (1942–1943) marked a decisive turning point on the Eastern Front.',
+          'Allied victories in North Africa, including El Alamein (October–November 1942).',
+          'Allied landings in North Africa and subsequent Italian campaign.',
+          'Unprecedented U.S. industrial mobilization supplied Allied forces worldwide.'
+        ],
+        countries: ['usa', 'ussr', 'uk', 'germany', 'japan', 'italy', 'australia'],
+        figures: ['eisenhower', 'montgomery', 'zhukov', 'macarthur', 'nimitz', 'rommel', 'yamamoto'],
+        impact: 'Stalingrad and the prolonged siege of Leningrad caused catastrophic civilian and military losses. The industrial mobilization reshaped global economics.',
+        sources: 'National WWII Museum; Imperial War Museums; Encyclopaedia Britannica.',
+        arcs: [
+          [55.7, 37.6, 48.7, 44.5],
+          [21.3, -157.9, 28.2, -177.4],
+          [30.0, 31.2, 30.8, 28.9],
+          [36.8, 10.2, 37.5, 14.0]
+        ],
+        theaters: [
+          { name: 'Eastern Europe', lat: 48.7, lon: 40.0, dist: 2.35 },
+          { name: 'North Africa', lat: 30.5, lon: 20.0, dist: 2.4 },
+          { name: 'Pacific Ocean', lat: 20.0, lon: 165.0, dist: 3.05 },
+          { name: 'Mediterranean', lat: 39.0, lon: 14.0, dist: 2.35 }
+        ]
+      },
+      {
+        id: 4, num: 'Chapter 5 of 8', years: '1943–1944',
+        title: 'Turning Points and Allied Advance',
+        focusLat: 49, focusLon: 6, focusDist: 2.45,
+        summary: 'With Axis forces expelled from North Africa, the Allies moved into Sicily and mainland Italy, toppling Mussolini’s regime. In June 1944, the Normandy landings opened the Western Front while Soviet armies drove westward across Eastern Europe.',
+        developments: [
+          'Surrender of Axis forces in North Africa (May 1943) and Allied invasion of Sicily.',
+          'Fall of Benito Mussolini (July 1943) and Italy’s subsequent surrender to the Allies.',
+          'Normandy landings (D-Day, June 6, 1944) initiated the liberation of Western Europe.',
+          'Liberation of Paris (August 1944).',
+          'Massive Soviet offensives (including Operation Bagration) pushed Axis forces out of Belarus and Ukraine.'
+        ],
+        countries: ['usa', 'uk', 'ussr', 'france', 'germany', 'italy', 'poland', 'canada'],
+        figures: ['eisenhower', 'churchill', 'fdr', 'degaulle', 'zhukov', 'mussolini', 'stalin'],
+        impact: 'Cities across occupied Europe faced severe destruction during liberation, while Nazi deportation operations intensified until camps were reached by Allied forces.',
+        sources: 'National WWII Museum; Imperial War Museums; US National Archives.',
+        arcs: [
+          [50.8, -1.1, 49.3, -0.5],
+          [49.3, -0.5, 48.8, 2.3],
+          [55.7, 37.6, 52.2, 21.0]
+        ],
+        theaters: null
+      },
+      {
+        id: 5, num: 'Chapter 6 of 8', years: '1945 (Europe)',
+        title: 'The Final Period in Europe',
+        focusLat: 52.5, focusLon: 13.4, focusDist: 2.3,
+        summary: 'In early 1945, Western Allied and Soviet forces closed in on Germany from both fronts. Nazi Germany collapsed in May 1945 following the fall of Berlin and the death of Adolf Hitler, ending World War II in Europe.',
+        developments: [
+          'Yalta Conference (February 1945) addressed the postwar reorganization of Europe.',
+          'Final Allied crossing of the Rhine and Soviet advance into Berlin.',
+          'Death of Adolf Hitler (April 30, 1945) and fall of Berlin (May 2, 1945).',
+          'Germany’s unconditional surrender (V-E Day, May 8, 1945).',
+          'Liberation of remaining Nazi concentration and extermination camps revealed the full scale of the Holocaust.'
+        ],
+        countries: ['germany', 'ussr', 'usa', 'uk', 'france', 'poland'],
+        figures: ['eisenhower', 'zhukov', 'churchill', 'truman', 'stalin', 'hitler'],
+        impact: 'Europe lay in ruins with tens of millions displaced, shattered infrastructure, acute food shortages, and emerging Cold War divisions.',
+        sources: 'USHMM; National Archives; Imperial War Museums.',
+        arcs: [[50.8, 6.9, 52.5, 13.4], [52.2, 21.0, 52.5, 13.4]],
+        theaters: null
+      },
+      {
+        id: 6, num: 'Chapter 7 of 8', years: '1945 (Pacific)',
+        title: 'The Final Period in the Pacific',
+        focusLat: 31, focusLon: 135, focusDist: 2.75,
+        summary: 'Following costly island campaigns at Iwo Jima and Okinawa, the United States dropped atomic bombs on Hiroshima and Nagasaki in August 1945. Days after the Soviet declaration of war against Japan, Japan announced its surrender, formally ending World War II.',
+        developments: [
+          'Campaigns of Iwo Jima (February–March 1945) and Okinawa (April–June 1945).',
+          'Potsdam Declaration called for Japan’s unconditional surrender (July 1945).',
+          'Atomic bombings of Hiroshima (August 6) and Nagasaki (August 9, 1945).',
+          'Soviet Union declared war on Japan and entered Manchuria (August 8–9, 1945).',
+          'Emperor Hirohito announced surrender (August 15); formal signing aboard USS Missouri (September 2, 1945).'
+        ],
+        countries: ['usa', 'japan', 'ussr', 'china', 'uk', 'australia'],
+        figures: ['truman', 'hirohito', 'tojo', 'macarthur', 'nimitz'],
+        impact: 'The atomic bombings caused immense immediate loss of civilian life and long-term radiation illness, ushering humanity into the nuclear age and transforming international security.',
+        sources: 'National WWII Museum; Library of Congress; United Nations Archives.',
+        arcs: [[21.3, -157.9, 26.3, 127.8], [34.4, 132.4, 35.7, 139.7], [55.7, 37.6, 43.8, 125.3]],
+        theaters: null
+      },
+      {
+        id: 7, num: 'Chapter 8 of 8', years: '1945 & Beyond',
+        title: 'The Aftermath and Global Consequences',
+        focusLat: 28, focusLon: 12, focusDist: 3.6,
+        summary: 'World War II reshaped the international order. The United Nations was founded to prevent future global conflicts, war crimes tribunals established legal accountability, the Cold War emerged, and decolonization transformed Asia and Africa.',
+        developments: [
+          'Founding of the United Nations (October 24, 1945) and drafting of the Universal Declaration of Human Rights (1948).',
+          'Occupation and reconstruction of Germany and Japan.',
+          'Nuremberg Trials (1945–1946) and Tokyo Trials (1946–1948) prosecuted war crimes and crimes against humanity.',
+          'Emergence of the Cold War between the United States and the Soviet Union.',
+          'Decline of European colonial empires and independence movements across Asia and Africa.'
+        ],
+        countries: ['usa', 'ussr', 'uk', 'france', 'germany', 'japan', 'china'],
+        figures: ['truman', 'attlee', 'stalin', 'macarthur', 'er'],
+        impact: 'An estimated 70–85 million people died worldwide. Reconstruction took decades, and the legal framework of human rights emerged directly from the tragedy.',
+        sources: 'United Nations; USHMM; Encyclopaedia Britannica.',
+        arcs: [[40.7, -74.0, 49.4, 11.1], [40.7, -74.0, 35.7, 139.7], [40.7, -74.0, 51.5, -0.1]],
+        theaters: null,
+        reflection: '“Understanding the past is essential to building a more peaceful future. The history of World War II reminds humanity of the consequences of hatred, authoritarianism, genocide, and global conflict.”'
+      }
+    ];
+
+    const TIMELINE = [
+      { year: '1919', label: 'Versailles', type: 'diplomatic', ch: 0 },
+      { year: '1929', label: 'Depression', type: 'political', ch: 0 },
+      { year: '1933', label: 'Nazi Regime', type: 'political', ch: 0 },
+      { year: '1935', label: 'Nuremberg Laws', type: 'humanitarian', ch: 0 },
+      { year: '1938', label: 'Munich Pact', type: 'diplomatic', ch: 0 },
+      { year: '1939', label: 'Poland Invaded', type: 'turning', ch: 1 },
+      { year: '1940', label: 'Fall of France', type: 'turning', ch: 1 },
+      { year: '1941', label: 'Barbarossa / PH', type: 'turning', ch: 2 },
+      { year: '1942', label: 'Midway / Stalingrad', type: 'turning', ch: 3 },
+      { year: '1943', label: 'Italy / N. Africa', type: 'turning', ch: 4 },
+      { year: '1944', label: 'D-Day / Paris', type: 'turning', ch: 4 },
+      { year: '1945E', label: 'V-E Day', type: 'diplomatic', ch: 5 },
+      { year: '1945P', label: 'Atomic / V-J', type: 'humanitarian', ch: 6 },
+      { year: '1945+', label: 'UN & Trials', type: 'postwar', ch: 7 }
+    ];
+
+    const COUNTRIES = [
+      { id:'germany', name:'Germany', lat:51.1, lon:10.4, statusByCh:['axis','axis','axis','axis','axis','axis','neutral','occupied'], period:'1933–1945', position:'Primary Axis power under the Nazi dictatorship.', events:['Treaty of Versailles aftermath','Invasion of Poland (1939)','Operation Barbarossa (1941)','Unconditional surrender (May 1945)'], figures:'Adolf Hitler', impact:'Severe wartime destruction, millions of casualties, and mass displacement following collapse.', postwar:'Divided into four Allied occupation zones; Nuremberg Trials; later West and East Germany.' },
+      { id:'uk', name:'United Kingdom', lat:54.0, lon:-2.0, statusByCh:['allied','allied','allied','allied','allied','allied','allied','allied'], period:'1939–1945', position:'Leading Allied power from September 1939 through the end of the war.', events:['Declared war on Germany (1939)','Battle of Britain (1940)','El Alamein (1942)','Normandy landings (1944)'], figures:'Winston Churchill, Neville Chamberlain, Bernard Montgomery, Clement Attlee', impact:'Extensive civilian hardship during the Blitz, rationing, and loss of over 450,000 military and civilian lives (est.).', postwar:'Economic exhaustion, founding UN member, rapid postwar decolonization.' },
+      { id:'usa', name:'United States', lat:39.0, lon:-96.0, statusByCh:['neutral','neutral','allied','allied','allied','allied','allied','allied'], period:'1941–1945', position:'Major Allied power and industrial arsenal after Pearl Harbor (Dec 1941).', events:['Lend-Lease Act (1941)','Attack on Pearl Harbor (1941)','Midway & Normandy (1942–44)','Atomic bombings of Japan (1945)'], figures:'Franklin D. Roosevelt, Harry S. Truman, Dwight D. Eisenhower, Douglas MacArthur, Chester W. Nimitz, Eleanor Roosevelt', impact:'Over 400,000 military deaths; home-front industrial mobilization; internment of Japanese Americans.', postwar:'Emerged as a global superpower, founding UN architect, Marshall Plan.' },
+      { id:'ussr', name:'Soviet Union', lat:55.7, lon:42.0, statusByCh:['neutral','neutral','allied','allied','allied','allied','allied','allied'], period:'1941–1945', position:'Major Allied power on the Eastern Front after the June 1941 German invasion.', events:['Operation Barbarossa (1941)','Battle of Stalingrad (1942–43)','Operation Bagration (1944)','Fall of Berlin & war on Japan (1945)'], figures:'Joseph Stalin, Georgy Zhukov', impact:'Catastrophic human loss—estimates frequently cite ~24–27 million total military and civilian deaths.', postwar:'Superpower rivalry with the U.S. began the Cold War across Eastern Europe.' },
+      { id:'japan', name:'Japan', lat:36.2, lon:138.2, statusByCh:['axis','axis','axis','axis','axis','axis','axis','occupied'], period:'1931–1945', position:'Primary Axis power in East Asia and the Pacific.', events:['Invasion of Manchuria (1931) & China (1937)','Pearl Harbor (1941)','Battle of Midway (1942)','Hiroshima, Nagasaki & surrender (1945)'], figures:'Emperor Hirohito, Hideki Tojo, Isoroku Yamamoto', impact:'Devastating urban destruction, severe shortages, and immense civilian losses in 1945.', postwar:'Allied occupation, Tokyo Trials, new pacifist constitution.' },
+      { id:'france', name:'France', lat:46.6, lon:2.2, statusByCh:['allied','occupied','occupied','occupied','allied','allied','allied','allied'], period:'1939–1945', position:'Allied power; occupied 1940–1944 while Free France continued resistance.', events:['Declared war on Germany (1939)','Fall of France (1940)','Normandy & Liberation of Paris (1944)'], figures:'Édouard Daladier, Charles de Gaulle', impact:'Occupation, Vichy collaboration, resistance, and severe civilian dislocation.', postwar:'Founding UN Security Council member, reconstruction.' },
+      { id:'italy', name:'Italy', lat:42.8, lon:12.6, statusByCh:['axis','axis','axis','axis','allied','allied','allied','allied'], period:'1940–1945', position:'Axis power until Mussolini’s fall in 1943, then co-belligerent with Allies.', events:['Rise of Fascism (1922)','Entered WWII (1940)','Fall of Mussolini (1943)'], figures:'Benito Mussolini', impact:'Heavy civilian casualties during the Italian campaign (1943–1945).', postwar:'Monarchy abolished (1946); Italian Republic founded.' },
+      { id:'poland', name:'Poland', lat:52.0, lon:19.1, statusByCh:['neutral','occupied','occupied','occupied','occupied','allied','allied','allied'], period:'1939–1945', position:'First European nation invaded in September 1939; fierce resistance throughout occupation.', events:['German & Soviet invasions (1939)','Warsaw Uprising (1944)','Liberation (1945)'], figures:'Polish Resistance & Government-in-Exile', impact:'Among the highest proportional losses of any nation; center of Nazi extermination camps.', postwar:'Borders shifted westward; Soviet-aligned postwar government.' },
+      { id:'china', name:'China', lat:35.0, lon:104.0, statusByCh:['allied','allied','allied','allied','allied','allied','allied','allied'], period:'1937–1945', position:'Major Allied power in Asia fighting Japanese expansion since 1937.', events:['Full-scale war with Japan (1937)','Burma & China Theater campaigns','Japanese surrender in China (1945)'], figures:'Chiang Kai-shek', impact:'Enormous civilian devastation, famine, and displacement (est. 14–20 million total deaths).', postwar:'UN founding member; civil war resumed.' },
+      { id:'australia', name:'Australia', lat:-25.3, lon:133.8, statusByCh:['allied','allied','allied','allied','allied','allied','allied','allied'], period:'1939–1945', position:'Commonwealth Allied nation serving in Europe, North Africa, and the Pacific.', events:['North Africa & Mediterranean','Defense of Pacific approaches','Kokoda Track & Island campaigns'], figures:'Allied Pacific Command', impact:'Wartime mobilization and air raids on northern Australia.', postwar:'Closer strategic alignment with the United States.' },
+      { id:'canada', name:'Canada', lat:56.1, lon:-106.3, statusByCh:['allied','allied','allied','allied','allied','allied','allied','allied'], period:'1939–1945', position:'Key Commonwealth Allied nation in the Atlantic and Western Europe.', events:['Battle of the Atlantic','Juno Beach, D-Day (1944)','Liberation of the Netherlands (1945)'], figures:'Allied Expeditionary Command', impact:'Substantial industrial, agricultural, and military contributions.', postwar:'Expanded international diplomatic role.' },
+      { id:'norway', name:'Norway', lat:62.0, lon:10.0, statusByCh:['neutral','occupied','occupied','occupied','occupied','allied','allied','allied'], period:'1940–1945', position:'Neutral until occupied by Germany in April 1940.', events:['German invasion (April 1940)','Merchant navy & resistance efforts'], figures:'Norwegian Resistance', impact:'Five years of occupation and rationing.', postwar:'Liberation in May 1945.' },
+      { id:'denmark', name:'Denmark', lat:56.0, lon:10.0, statusByCh:['neutral','occupied','occupied','occupied','occupied','allied','allied','allied'], period:'1940–1945', position:'Occupied April 1940.', events:['Rescue of Danish Jews (1943)'], figures:'Danish Resistance', impact:'Wartime occupation with remarkable civilian rescue effort.', postwar:'Liberated May 1945.' },
+      { id:'belgium', name:'Belgium', lat:50.5, lon:4.5, statusByCh:['neutral','occupied','occupied','occupied','allied','allied','allied','allied'], period:'1940–1945', position:'Occupied May 1940; liberated autumn 1944.', events:['Invasion of the Low Countries (1940)','Liberation (1944)'], figures:'Allied Liberation Forces', impact:'Occupation, deportations, and heavy battle damage in the Ardennes.', postwar:'Postwar European integration.' },
+      { id:'netherlands', name:'Netherlands', lat:52.2, lon:5.3, statusByCh:['neutral','occupied','occupied','occupied','occupied','allied','allied','allied'], period:'1940–1945', position:'Occupied May 1940 until May 1945.', events:['Bombing of Rotterdam (1940)','Hunger Winter (1944–45)'], figures:'Dutch Resistance', impact:'Severe persecution of Dutch Jews and winter famine.', postwar:'Liberation and reconstruction.' },
+      { id:'switzerland', name:'Switzerland', lat:46.8, lon:8.2, statusByCh:['neutral','neutral','neutral','neutral','neutral','neutral','neutral','neutral'], period:'1939–1945', position:'Remained armed and neutral throughout World War II.', events:['Maintained diplomatic channels and Red Cross operations'], figures:'International Committee of the Red Cross', impact:'Refugee policies remained a subject of postwar historical scrutiny.', postwar:'Continued neutrality.' }
+    ];
+
+    const FIGURES = [
+      { id:'fdr', name:'Franklin D. Roosevelt', country:'United States', role:'U.S. President (Allied)', period:'1933–1945', initials:'FDR', color:'#4a789c', bio:'Led the United States through the Great Depression and nearly all of World War II.', decisions:'Lend-Lease, Atlantic Charter, Pearl Harbor war response, Allied strategy.', significance:'Shaped the Grand Alliance and laid foundations for the United Nations.' },
+      { id:'churchill', name:'Winston Churchill', country:'United Kingdom', role:'Prime Minister (Allied)', period:'1940–1945', initials:'WC', color:'#4a789c', bio:'Wartime Prime Minister who rallied Britain during the darkest period of 1940.', decisions:'Refused negotiated surrender in 1940; forged alliance with U.S. and USSR.', significance:'Central symbol of British wartime resilience and Allied diplomacy.' },
+      { id:'stalin', name:'Joseph Stalin', country:'Soviet Union', role:'Soviet Leader (Allied)', period:'1924–1953', initials:'JS', color:'#6e586e', bio:'Authoritarian ruler of the Soviet Union whose regime endured Operation Barbarossa and drove the Eastern Front offensive.', decisions:'1939 Nazi-Soviet Pact; wartime industrial relocation; Yalta & Potsdam diplomacy.', significance:'Led the USSR to victory over Nazi Germany while presiding over brutal domestic repression.' },
+      { id:'truman', name:'Harry S. Truman', country:'United States', role:'U.S. President (Allied)', period:'1945–1953', initials:'HT', color:'#4a789c', bio:'Assumed presidency in April 1945 following Roosevelt’s death.', decisions:'Authorized atomic bombings of Hiroshima and Nagasaki; oversaw end of WWII and UN charter.', significance:'Guided the transition from global war into the nuclear age and early Cold War.' },
+      { id:'eisenhower', name:'Dwight D. Eisenhower', country:'United States', role:'Supreme Allied Commander', period:'1942–1945', initials:'DE', color:'#547a6a', bio:'Supreme Commander of the Allied Expeditionary Force in Western Europe.', decisions:'Directed North Africa, Sicily, and Normandy (D-Day) landings.', significance:'Master of coalition warfare and later U.S. President.' },
+      { id:'zhukov', name:'Georgy Zhukov', country:'Soviet Union', role:'Marshal of the Soviet Union', period:'1941–1945', initials:'GZ', color:'#6e586e', bio:'Principal Soviet military commander on the Eastern Front.', decisions:'Directed defenses of Leningrad and Moscow, Stalingrad counteroffensive, and Berlin campaign.', significance:'Key strategist in defeating the German Wehrmacht in the East.' },
+      { id:'macarthur', name:'Douglas MacArthur', country:'United States', role:'General (Pacific Theater)', period:'1941–1945', initials:'DM', color:'#4a789c', bio:'Commanded Allied forces in the Southwest Pacific and accepted Japan’s formal surrender.', decisions:'Island-hopping campaign in the Southwest Pacific; oversaw occupation of Japan.', significance:'Central figure in both the Pacific War and postwar Japanese reconstruction.' },
+      { id:'nimitz', name:'Chester W. Nimitz', country:'United States', role:'Fleet Admiral (Pacific)', period:'1941–1945', initials:'CN', color:'#4a789c', bio:'Commander in Chief of the U.S. Pacific Fleet.', decisions:'Led U.S. naval strategy at Midway and Central Pacific campaigns.', significance:'Critical leader in turning the tide in the Pacific War.' },
+      { id:'montgomery', name:'Bernard Montgomery', country:'United Kingdom', role:'Field Marshal (Allied)', period:'1942–1945', initials:'BM', color:'#4a789c', bio:'Commanded the British Eighth Army in North Africa and Allied ground forces in Normandy.', decisions:'Victory at the Second Battle of El Alamein (1942).', significance:'Prominent British commander across North Africa and Western Europe.' },
+      { id:'degaulle', name:'Charles de Gaulle', country:'France', role:'Leader of Free France', period:'1940–1945', initials:'CDG', color:'#4a789c', bio:'Organized the Free French Forces in exile after the 1940 fall of France.', decisions:'Maintained French resistance and led the provisional government after liberation.', significance:'Restored French sovereignty and postwar international standing.' },
+      { id:'chiang', name:'Chiang Kai-shek', country:'China', role:'Nationalist Leader (Allied)', period:'1928–1949', initials:'CKS', color:'#547a6a', bio:'Head of the Nationalist government of China during the war against Japan.', decisions:'Continued armed resistance across China from 1937 to 1945.', significance:'Kept large Japanese forces tied down in the China theater.' },
+      { id:'attlee', name:'Clement Attlee', country:'United Kingdom', role:'Prime Minister (Postwar)', period:'1945–1951', initials:'CA', color:'#4a789c', bio:'Succeeded Churchill during the Potsdam Conference in July 1945.', decisions:'Oversaw British postwar reconstruction and Indian independence process.', significance:'Shaped postwar Britain’s welfare state and early decolonization.' },
+      { id:'er', name:'Eleanor Roosevelt', country:'United States', role:'Human Rights Advocate', period:'1933–1962', initials:'ER', color:'#6e8c7a', bio:'Diplomat, activist, and chair of the UN Human Rights Commission.', decisions:'Guided the drafting of the Universal Declaration of Human Rights (1948).', significance:'Enduring champion of international human rights born from WWII’s lessons.' },
+      { id:'chamberlain', name:'Neville Chamberlain', country:'United Kingdom', role:'Prime Minister (Prewar)', period:'1937–1940', initials:'NC', color:'#6d7682', bio:'British Prime Minister associated with the policy of appeasement prior to 1939.', decisions:'Signed the Munich Agreement (1938); declared war on Germany in 1939.', significance:'Symbolizes the failure of appeasement to deter authoritarian expansion.' },
+      { id:'daladier', name:'Édouard Daladier', country:'France', role:'Prime Minister (France)', period:'1938–1940', initials:'ED', color:'#6d7682', bio:'French Prime Minister during the Munich Crisis and early war period.', decisions:'Co-signed the Munich Agreement and declared war on Germany in 1939.', significance:'Illustrates the diplomatic dilemmas facing Western democracies.' },
+      { id:'hitler', name:'Adolf Hitler', country:'Germany', role:'Nazi Dictator (Axis)', period:'1933–1945', initials:'AH', color:'#8f2d2d', bio:'Leader of the Nazi Party and totalitarian dictator of Germany.', decisions:'Initiated the invasion of Poland, global European war, and the Holocaust.', significance:'Primary architect of World War II in Europe and systematic genocide.' },
+      { id:'mussolini', name:'Benito Mussolini', country:'Italy', role:'Fascist Dictator (Axis)', period:'1922–1943', initials:'BM', color:'#8f2d2d', bio:'Founder of Italian Fascism and ally of Nazi Germany.', decisions:'Aligned Italy with Germany and entered World War II in 1940.', significance:'Pioneered totalitarian fascism in interwar Europe.' },
+      { id:'hirohito', name:'Emperor Hirohito', country:'Japan', role:'Emperor of Japan (Axis)', period:'1926–1989', initials:'H', color:'#8f2d2d', bio:'Head of state of Imperial Japan during its expansion and World War II.', decisions:'Presided over wartime imperial councils; announced surrender in August 1945.', significance:'His exact wartime responsibility remains extensively studied by historians.' },
+      { id:'tojo', name:'Hideki Tojo', country:'Japan', role:'Prime Minister (Axis)', period:'1941–1944', initials:'HT', color:'#8f2d2d', bio:'General and Prime Minister during the outbreak of the Pacific War.', decisions:'Oversaw expansion across the Pacific and early war administration.', significance:'Convicted of war crimes by the Tokyo Tribunal in 1948.' },
+      { id:'rommel', name:'Erwin Rommel', country:'Germany', role:'Field Marshal (Axis)', period:'1941–1944', initials:'ER', color:'#7a4a4a', bio:'German commander in North Africa and Western Europe.', decisions:'Led the Afrika Korps during the North African campaign.', significance:'Frequently studied in military history; historians carefully distinguish myth from regime service.' },
+      { id:'yamamoto', name:'Isoroku Yamamoto', country:'Japan', role:'Fleet Admiral (Axis)', period:'1939–1943', initials:'IY', color:'#7a4a4a', bio:'Commander-in-Chief of the Imperial Japanese Combined Fleet.', decisions:'Planned the Pearl Harbor attack and the Midway operation.', significance:'Killed in 1943 after Allied intelligence intercepted his flight.' }
+    ];
+
+    const GALLERY_ITEMS = [
+      { title:'Prewar Europe & Versailles Era', period:'1919–1938', location:'Paris / Geneva', desc:'Diplomacy, economic depression, and the fragile interwar order before 1939.', source:'Library of Congress / League of Nations Archive' },
+      { title:'Political Developments in Germany', period:'1933–1938', location:'Berlin / Nuremberg', desc:'Consolidation of authoritarian rule and state-sponsored discrimination.', source:'United States Holocaust Memorial Museum' },
+      { title:'London During the Blitz', period:'1940–1941', location:'London, UK', desc:'Civilians sheltering during sustained aerial bombardment in the Battle of Britain.', source:'Imperial War Museums (IWM)' },
+      { title:'Occupied European Territories', period:'1940–1944', location:'Western & Central Europe', desc:'Rationing, curfews, resistance networks, and hardship under occupation.', source:'National Archives / IWM' },
+      { title:'The Eastern Front', period:'1941–1945', location:'Soviet Union / Eastern Europe', desc:'Massive devastation across cities and rural regions during the war’s largest land front.', source:'National WWII Museum' },
+      { title:'North Africa Campaign', period:'1940–1943', location:'Egypt / Libya / Tunisia', desc:'Desert campaigns across the Mediterranean approaches prior to the Italian campaign.', source:'Imperial War Museums' },
+      { title:'The Pacific War', period:'1941–1945', location:'Pacific Islands & Oceans', desc:'Immense maritime distances and island campaigns from Midway to Okinawa.', source:'U.S. National Archives' },
+      { title:'The Normandy Campaign', period:'June–August 1944', location:'Normandy, France', desc:'The Western Allied landings initiating the liberation of France.', source:'National WWII Museum / NARA' },
+      { title:'Hiroshima and Nagasaki', period:'August 1945', location:'Japan', desc:'Solemn documentary plate reflecting the devastation of atomic weapons and the nuclear age.', source:'United Nations / Atomic Heritage Archive' },
+      { title:'Liberation of Concentration Camps', period:'1944–1945', location:'Central Europe', desc:'Allied discovery and documentation of Nazi camp systems; survivors and relief efforts.', source:'United States Holocaust Memorial Museum' },
+      { title:'The Nuremberg Trials', period:'1945–1946', location:'Nuremberg, Germany', desc:'International tribunal establishing accountability for war crimes and crimes against humanity.', source:'U.S. National Archives / USHMM' },
+      { title:'Postwar Reconstruction', period:'1945–1950', location:'Europe & East Asia', desc:'Rebuilding shattered cities, assisting refugees, and founding the United Nations.', source:'United Nations Archives' }
+    ];
+
+    // =========================================================================
+    // 2. THREE.JS INITIALIZATION, RENDERER, CAMERA & LIGHTING
+    // =========================================================================
+    const container = document.getElementById('globe-container');
+    let renderer, scene, camera, controls;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      container.appendChild(renderer.domElement);
+    } catch (e) {
+      document.getElementById('webgl-fallback').classList.add('show');
+    }
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0.4, 1.5, 3.1);
+
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 1.55;
+    controls.maxDistance = 5.4;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.32;
+
+    // Documentary Lighting
+    scene.add(new THREE.AmbientLight(0xd8cbb2, 0.55));
+    const sunLight = new THREE.DirectionalLight(0xfff4df, 1.45);
+    sunLight.position.set(5, 3, 4);
+    scene.add(sunLight);
+    const rimLight = new THREE.DirectionalLight(0x527296, 0.65);
+    rimLight.position.set(-5, -2, -4);
+    scene.add(rimLight);
+
+    // Subtle Starfield
+    const starGeo = new THREE.BufferGeometry();
+    const starCount = 1200;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 18 + Math.random() * 24;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.cos(phi);
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xd8ceb8, size: 0.06, transparent: true, opacity: 0.6 })));
+
+    // =========================================================================
+    // 3. PROCEDURAL WORLD MAP CANVAS TEXTURE (ZERO EXTERNAL ASSETS)
+    // =========================================================================
+    // Simplified accurate continent coordinate polygons [lon, lat]
+    const CONTINENT_POLYS = [
+      // North America
+      [[-168,66],[-162,70],[-140,70],[-125,70],[-95,70],[-82,63],[-64,60],[-55,51],[-66,44],[-75,36],[-81,25],[-83,29],[-97,26],[-96,19],[-88,21],[-84,10],[-78,8],[-87,13],[-105,20],[-112,31],[-124,42],[-130,54],[-152,60],[-166,55]],
+      // Greenland
+      [[-52,60],[-42,60],[-20,70],[-18,80],[-40,83],[-68,78],[-56,68]],
+      // South America
+      [[-78,9],[-62,10],[-50,0],[-35,-6],[-38,-14],[-42,-23],[-53,-34],[-66,-43],[-68,-55],[-74,-52],[-72,-35],[-71,-18],[-81,-5]],
+      // Europe
+      [[-9,37],[-9,43],[-2,43],[-4,48],[3,51],[8,54],[10,58],[5,62],[18,70],[30,70],[40,66],[58,68],[60,55],[46,45],[36,46],[28,41],[24,38],[16,40],[12,44],[5,43],[0,39],[-5,36]],
+      // UK & Ireland
+      [[-6,50],[2,51],[1,54],[-3,58],[-6,57],[-5,52]],
+      // Africa
+      [[-17,15],[-12,28],[-6,35],[10,37],[25,31],[33,31],[43,12],[51,11],[41,-3],[35,-24],[25,-34],[18,-34],[14,-18],[12,-6],[9,4],[-8,5],[-17,15]],
+      // Asia
+      [[28,41],[40,42],[45,48],[58,68],[80,72],[115,74],[145,72],[172,66],[162,55],[142,54],[136,44],[129,35],[121,38],[121,31],[119,23],[108,16],[109,12],[103,1],[98,8],[92,22],[85,18],[77,8],[72,21],[60,25],[56,26],[48,30],[36,36],[30,36]],
+      // Japan
+      [[130,31],[135,34],[141,38],[145,44],[140,43],[136,37],[131,34]],
+      // Australia
+      [[114,-22],[122,-18],[132,-12],[142,-11],[150,-22],[153,-28],[149,-37],[139,-35],[128,-32],[115,-34]],
+      // Indonesia / Maritime SE Asia
+      [[95,5],[105,-6],[116,-8],[120,-2],[109,1],[100,2]],
+      // New Zealand
+      [[167,-46],[172,-41],[178,-37],[173,-35],[169,-43]]
+    ];
+
+    function buildGlobeTexture() {
+      const w = 2048, h = 1024;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+
+      // Deep archival ocean gradient
+      const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
+      oceanGrad.addColorStop(0, '#0d1522');
+      oceanGrad.addColorStop(0.5, '#132032');
+      oceanGrad.addColorStop(1, '#0d1522');
+      ctx.fillStyle = oceanGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle graticule lines
+      ctx.strokeStyle = 'rgba(184, 159, 120, 0.12)';
+      ctx.lineWidth = 1;
+      for (let lon = -180; lon <= 180; lon += 15) {
+        const x = ((lon + 180) / 360) * w;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let lat = -75; lat <= 75; lat += 15) {
+        const y = ((90 - lat) / 180) * h;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Draw continents in antique parchment/slate archival tone
+      const toXY = (lon, lat) => [((lon + 180) / 360) * w, ((90 - lat) / 180) * h];
+      ctx.fillStyle = '#2c333f';
+      ctx.strokeStyle = 'rgba(184, 159, 120, 0.55)';
+      ctx.lineWidth = 1.6;
+      CONTINENT_POLYS.forEach(poly => {
+        ctx.beginPath();
+        poly.forEach(([lon, lat], i) => {
+          const [x, y] = toXY(lon, lat);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const GLOBE_RADIUS = 1.0;
+    const globeGroup = new THREE.Group();
+    scene.add(globeGroup);
+
+    const globeGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 72, 48);
+    const globeMat = new THREE.MeshStandardMaterial({
+      map: buildGlobeTexture(),
+      roughness: 0.85,
+      metalness: 0.1
+    });
+    const globeMesh = new THREE.Mesh(globeGeo, globeMat);
+    globeGroup.add(globeMesh);
+
+    // Custom GLSL Fresnel Atmospheric Scattering Halo
+    const atmoGeo = new THREE.SphereGeometry(1.065, 64, 48);
+    const atmoMat = new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vNormal;
+        void main() {
+          vNormal = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormal;
+        void main() {
+          float intensity = pow(0.62 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.2);
+          gl_FragColor = vec4(0.55, 0.46, 0.34, 0.55) * intensity;
+        }
+      `
+    });
+    globeGroup.add(new THREE.Mesh(atmoGeo, atmoMat));
+
+    // Helper: Lat/Lon to 3D Cartesian
+    function latLonToVec3(lat, lon, r = GLOBE_RADIUS) {
+      const phi = (90 - lat) * (Math.PI / 180);
+      const theta = (lon + 180) * (Math.PI / 180);
+      return new THREE.Vector3(
+        -r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi),
+        r * Math.sin(phi) * Math.sin(theta)
+      );
+    }
+
+    // =========================================================================
+    // 4. INTERACTIVE COUNTRY MARKERS & ANIMATED THEATER ARCS
+    // =========================================================================
+    const ALIGN_COLORS = {
+      axis: 0xb84242,
+      allied: 0x6ca0c7,
+      occupied: 0xb89352,
+      neutral: 0x687385
+    };
+
+    const markerGroup = new THREE.Group();
+    globeGroup.add(markerGroup);
+    const markerMeshes = [];
+
+    const pinGeo = new THREE.SphereGeometry(0.019, 16, 16);
+    COUNTRIES.forEach(c => {
+      const mat = new THREE.MeshBasicMaterial({ color: ALIGN_COLORS.neutral });
+      const pin = new THREE.Mesh(pinGeo, mat);
+      pin.position.copy(latLonToVec3(c.lat, c.lon, 1.012));
+      pin.userData = { country: c };
+      markerGroup.add(pin);
+      markerMeshes.push(pin);
+
+      // Subtle halo ring around each country marker
+      const ringGeo = new THREE.RingGeometry(0.025, 0.032, 24);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xe8dec8, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.copy(pin.position);
+      ring.lookAt(pin.position.clone().multiplyScalar(2));
+      pin.userData.ring = ring;
+      markerGroup.add(ring);
+    });
+
+    const arcGroup = new THREE.Group();
+    globeGroup.add(arcGroup);
+    const activeArcs = [];
+
+    function rebuildArcsForChapter(ch) {
+      while (arcGroup.children.length > 0) {
+        const obj = arcGroup.children[0];
+        arcGroup.remove(obj);
+        if (obj.geometry) obj.geometry.dispose();
+      }
+      activeArcs.length = 0;
+
+      if (!ch.arcs) return;
+      ch.arcs.forEach(([lat1, lon1, lat2, lon2]) => {
+        const p1 = latLonToVec3(lat1, lon1, 1.01);
+        const p2 = latLonToVec3(lat2, lon2, 1.01);
+        const dist = p1.distanceTo(p2);
+        const mid = p1.clone().add(p2).multiplyScalar(0.5).normalize().multiplyScalar(1.02 + dist * 0.22);
+        const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+        const pts = curve.getPoints(48);
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({ color: 0xb89f78, transparent: true, opacity: 0.65 });
+        const line = new THREE.Line(geo, mat);
+        arcGroup.add(line);
+
+        // Moving subtle pulse dot along the great-circle arc
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 10), new THREE.MeshBasicMaterial({ color: 0xe8dec8 }));
+        arcGroup.add(dot);
+        activeArcs.push({ curve, dot, offset: Math.random() });
+      });
+    }
+
+    function updateMarkersForChapter(chIdx) {
+      markerMeshes.forEach(pin => {
+        const c = pin.userData.country;
+        const st = c.statusByCh[chIdx] || 'neutral';
+        pin.material.color.setHex(ALIGN_COLORS[st]);
+        if (pin.userData.ring) pin.userData.ring.material.color.setHex(ALIGN_COLORS[st]);
+      });
+    }
+
+    // Raycaster for 3D country pin hover & click
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const tooltip = document.getElementById('globe-tooltip');
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(markerMeshes, false);
+      if (hits.length > 0) {
+        const c = hits[0].object.userData.country;
+        const st = c.statusByCh[currentChapter] || 'neutral';
+        tooltip.style.display = 'block';
+        tooltip.style.left = (e.clientX + 14) + 'px';
+        tooltip.style.top = (e.clientY + 14) + 'px';
+        tooltip.textContent = `${c.name} — ${st.toUpperCase()}`;
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        tooltip.style.display = 'none';
+        renderer.domElement.style.cursor = 'grab';
+      }
+    });
+
+    renderer.domElement.addEventListener('click', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(markerMeshes, false);
+      if (hits.length > 0) {
+        openCountryPanel(hits[0].object.userData.country);
+      }
+    });
+
+    // Smooth camera fly-to target
+    let flyTargetPos = null;
+    function flyToLatLon(lat, lon, dist = 2.8) {
+      flyTargetPos = latLonToVec3(lat, lon, dist);
+      controls.autoRotate = false;
+      document.getElementById('btn-rotate-toggle').classList.remove('active');
+    }
+
+    // =========================================================================
+    // 5. STATE, CHAPTER MANAGER & TIMELINE CONTROLLER
+    // =========================================================================
+    let currentChapter = 0;
+    let isAutoPlaying = false;
+    let playSpeed = 1;
+    let autoTimer = null;
+
+    function loadChapter(idx, fly = true) {
+      currentChapter = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
+      const ch = CHAPTERS[currentChapter];
+
+      document.getElementById('ch-num').textContent = ch.num;
+      document.getElementById('ch-years').textContent = ch.years;
+      document.getElementById('ch-title').textContent = ch.title;
+      document.getElementById('ch-summary').textContent = ch.summary;
+      document.getElementById('ch-impact').textContent = ch.impact;
+      document.getElementById('ch-sources').textContent = ch.sources;
+      document.getElementById('pb-status').textContent = `Chapter ${currentChapter + 1} · ${ch.years}`;
+
+      const devEl = document.getElementById('ch-developments');
+      devEl.innerHTML = '';
+      ch.developments.forEach(d => {
+        const li = document.createElement('li'); li.textContent = d; devEl.appendChild(li);
+      });
+
+      const cEl = document.getElementById('ch-countries');
+      cEl.innerHTML = '';
+      ch.countries.forEach(cid => {
+        const c = COUNTRIES.find(x => x.id === cid);
+        if (!c) return;
+        const b = document.createElement('button');
+        b.className = 'pill'; b.textContent = c.name;
+        b.onclick = () => { flyToLatLon(c.lat, c.lon, 2.3); openCountryPanel(c); };
+        cEl.appendChild(b);
+      });
+
+      const fEl = document.getElementById('ch-figures');
+      fEl.innerHTML = '';
+      ch.figures.forEach(fid => {
+        const f = FIGURES.find(x => x.id === fid);
+        if (!f) return;
+        const b = document.createElement('button');
+        b.className = 'pill'; b.textContent = f.name;
+        b.onclick = () => openDrawer('figures');
+        fEl.appendChild(b);
+      });
+
+      // Chapter 4 Theater selector pills
+      const tWrap = document.getElementById('theater-selector-wrap');
+      const tPills = document.getElementById('theater-pills');
+      if (ch.theaters) {
+        tWrap.style.display = 'block';
+        tPills.innerHTML = '';
+        ch.theaters.forEach((th, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'pill' + (i === 0 ? ' theater-active' : '');
+          btn.textContent = th.name;
+          btn.onclick = () => {
+            Array.from(tPills.children).forEach(el => el.classList.remove('theater-active'));
+            btn.classList.add('theater-active');
+            flyToLatLon(th.lat, th.lon, th.dist);
+          };
+          tPills.appendChild(btn);
+        });
+      } else {
+        tWrap.style.display = 'none';
+      }
+
+      // Final historical reflection in Chapter 8
+      const refBox = document.getElementById('ch-reflection-box');
+      if (ch.reflection) {
+        refBox.style.display = 'block';
+        refBox.innerHTML = `<div class="reflection-quote">${ch.reflection}</div>`;
+      } else {
+        refBox.style.display = 'none';
+      }
+
+      updateMarkersForChapter(currentChapter);
+      rebuildArcsForChapter(ch);
+      if (fly) flyToLatLon(ch.focusLat, ch.focusLon, ch.focusDist);
+
+      document.querySelectorAll('.tl-node').forEach(node => {
+        node.classList.toggle('active', parseInt(node.dataset.ch, 10) === currentChapter);
+      });
+    }
+
+    function buildTimeline() {
+      const track = document.getElementById('timeline-track');
+      track.innerHTML = '';
+      TIMELINE.forEach(item => {
+        const node = document.createElement('div');
+        node.className = 'tl-node';
+        node.dataset.ch = item.ch;
+        node.innerHTML = `
+          <span class="tl-dot dot-${item.type}"></span>
+          <span class="tl-year">${item.year}</span>
+          <span class="tl-label">${item.label}</span>
+        `;
+        node.onclick = () => {
+          closeDrawer();
+          loadChapter(item.ch, true);
+        };
+        track.appendChild(node);
+      });
+    }
+
+    function openCountryPanel(c) {
+      const st = c.statusByCh[currentChapter] || 'neutral';
+      const badge = document.getElementById('cp-badge');
+      badge.className = `alignment-badge badge-${st}`;
+      badge.textContent = st;
+      document.getElementById('cp-name').textContent = c.name;
+      document.getElementById('cp-period').textContent = c.period;
+      document.getElementById('cp-position').textContent = c.position;
+      document.getElementById('cp-figures').textContent = c.figures;
+      document.getElementById('cp-impact').textContent = c.impact;
+      document.getElementById('cp-postwar').textContent = c.postwar;
+      const ev = document.getElementById('cp-events');
+      ev.innerHTML = '';
+      c.events.forEach(e => { const li = document.createElement('li'); li.textContent = e; ev.appendChild(li); });
+      document.getElementById('country-panel').classList.add('open');
+    }
+
+    // =========================================================================
+    // 6. DOCUMENTARY DRAWER VIEWS (COUNTRIES, FIGURES, HUMANITARIAN, HOLOCAUST, GALLERY, AFTERMATH)
+    // =========================================================================
+    const drawer = document.getElementById('modal-drawer');
+    const drawerTitle = document.getElementById('drawer-title');
+    const drawerSub = document.getElementById('drawer-sub');
+    const drawerContent = document.getElementById('drawer-content');
+
+    function closeDrawer() {
+      drawer.classList.remove('open');
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.view === 'globe'));
+    }
+
+    function openDrawer(view) {
+      if (view === 'globe') { closeDrawer(); return; }
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+      drawer.classList.add('open');
+
+      if (view === 'countries') {
+        drawerTitle.textContent = 'Participating Nations & Territories';
+        drawerSub.textContent = `Showing alignments for ${CHAPTERS[currentChapter].num} (${CHAPTERS[currentChapter].years})`;
+        drawerContent.innerHTML = `<div class="card-grid" id="countries-grid"></div>`;
+        const grid = document.getElementById('countries-grid');
+        COUNTRIES.forEach(c => {
+          const st = c.statusByCh[currentChapter] || 'neutral';
+          const card = document.createElement('div');
+          card.className = 'doc-card';
+          card.style.cursor = 'pointer';
+          card.innerHTML = `
+            <span class="alignment-badge badge-${st}">${st}</span>
+            <h4>${c.name}</h4>
+            <div class="doc-meta">${c.period}</div>
+            <p class="doc-body">${c.position}</p>
+          `;
+          card.onclick = () => { closeDrawer(); flyToLatLon(c.lat, c.lon, 2.3); openCountryPanel(c); };
+          grid.appendChild(card);
+        });
+      }
+
+      else if (view === 'figures') {
+        drawerTitle.textContent = 'Historical Figures Gallery';
+        drawerSub.textContent = 'Neutral, critical profiles — portraits are clearly labeled illustrated archival representations.';
+        drawerContent.innerHTML = `
+          <div class="filter-bar">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="Allied">Allied</button>
+            <button class="filter-btn" data-filter="Axis">Axis</button>
+          </div>
+          <div class="card-grid" id="figures-grid"></div>
+        `;
+        const renderFigs = (filter) => {
+          const grid = document.getElementById('figures-grid');
+          grid.innerHTML = '';
+          FIGURES.filter(f => filter === 'all' || f.role.includes(filter)).forEach(f => {
+            const card = document.createElement('div');
+            card.className = 'doc-card';
+            card.innerHTML = `
+              <div class="portrait-frame">
+                <svg width="96" height="96" viewBox="0 0 100 100" aria-label="Illustrated portrait placeholder">
+                  <rect width="100" height="100" fill="${f.color}" fill-opacity="0.22"/>
+                  <circle cx="50" cy="38" r="18" fill="${f.color}" fill-opacity="0.65"/>
+                  <path d="M18 92 C18 65, 82 65, 82 92 Z" fill="${f.color}" fill-opacity="0.55"/>
+                  <text x="50" y="43" text-anchor="middle" fill="#e8dec8" font-family="Cinzel, serif" font-size="14" font-weight="600">${f.initials}</text>
+                </svg>
+                <div class="portrait-label">Illustrated Archival Representation</div>
+              </div>
+              <h4>${f.name}</h4>
+              <div class="doc-meta">${f.country} · ${f.role} · ${f.period}</div>
+              <p class="doc-body">${f.bio}</p>
+              <p class="doc-body"><strong>Key Decisions:</strong> ${f.decisions}</p>
+              <p class="doc-body"><strong>Significance:</strong> ${f.significance}</p>
+            `;
+            grid.appendChild(card);
+          });
+        };
+        renderFigs('all');
+        drawerContent.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.onclick = () => {
+            drawerContent.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderFigs(btn.dataset.filter);
+          };
+        });
+      }
+
+      else if (view === 'humanitarian') {
+        drawerTitle.textContent = 'Humanitarian Impact Dashboard';
+        drawerSub.textContent = 'All figures are scholarly estimates with uncertainty ranges. Deaths are strictly distinguished from wounded and displaced persons.';
+        drawerContent.innerHTML = `
+          <div class="stats-row">
+            <div class="stat-tile crimson">
+              <div class="stat-num">70–85 Million</div>
+              <div class="stat-lbl">Estimated Total Deaths (Global)</div>
+              <div class="stat-note">Widely cited scholarly estimate combining military and civilian deaths, including war-related famine and disease.</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num">50–55 Million</div>
+              <div class="stat-lbl">Estimated Civilian Deaths</div>
+              <div class="stat-note">Includes victims of genocide, aerial bombardment, occupation atrocities, and famine.</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num">21–25 Million</div>
+              <div class="stat-lbl">Estimated Military Deaths</div>
+              <div class="stat-note">Distinct from wounded personnel; figures vary across national archives.</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-num">~60 Million+</div>
+              <div class="stat-lbl">Estimated Displaced (Europe &amp; Asia)</div>
+              <div class="stat-note">Refugees and displaced persons — not added to death totals.</div>
+            </div>
+          </div>
+          <div class="chart-grid">
+            <div class="chart-box">
+              <h4>Military vs. Civilian Deaths (Estimated Share)</h4>
+              <canvas id="chart-breakdown" width="460" height="220"></canvas>
+            </div>
+            <div class="chart-box">
+              <h4>Major Estimated National Loss Ranges (Millions)</h4>
+              <canvas id="chart-nations" width="460" height="220"></canvas>
+            </div>
+          </div>
+          <p style="font-size:11px; color:var(--sepia); margin-top:16px; line-height:1.6;">
+            <strong>Methodological Note &amp; Sources:</strong> Historical estimates vary due to destroyed records, shifting borders, and differing methodologies regarding famine and disease. Primary references: United States Holocaust Memorial Museum (USHMM), National WWII Museum, Imperial War Museums, Encyclopaedia Britannica.
+          </p>
+        `;
+        setTimeout(drawHumanitarianCharts, 30);
+      }
+
+      else if (view === 'holocaust') {
+        drawerTitle.textContent = 'The Holocaust & Humanitarian History';
+        drawerSub.textContent = 'Systematic genocide perpetrated by Nazi Germany and its collaborators (1933–1945).';
+        drawerContent.innerHTML = `
+          <div class="reflection-quote">
+            The Holocaust was the systematic, state-sponsored persecution and murder of six million European Jews by the Nazi regime and its allies and collaborators. Millions of others—including Romani people, people with disabilities, Soviet prisoners of war, Poles, Jehovah’s Witnesses, and political prisoners—were also targeted and murdered.
+          </div>
+          <div class="card-grid">
+            <div class="doc-card"><div class="doc-meta">1933–1938</div><h4>Antisemitism &amp; Nuremberg Laws</h4><p class="doc-body">State-sponsored propaganda, boycotts, and the 1935 Nuremberg Laws stripped Jewish citizens of legal rights and citizenship.</p></div>
+            <div class="doc-card"><div class="doc-meta">1939–1941</div><h4>Ghettos &amp; Deportations</h4><p class="doc-body">Following the invasion of Poland, millions were confined to overcrowded ghettos marked by starvation, forced labor, and disease.</p></div>
+            <div class="doc-card"><div class="doc-meta">1941–1945</div><h4>Systematic Mass Murder</h4><p class="doc-body">Mobile killing units and extermination camps (including Auschwitz-Birkenau, Treblinka, and Sobibor) carried out industrialized mass murder.</p></div>
+            <div class="doc-card"><div class="doc-meta">1944–1946</div><h4>Liberation &amp; Nuremberg Trials</h4><p class="doc-body">Allied forces liberated surviving prisoners and documented Nazi crimes, leading to historic postwar accountability at Nuremberg.</p></div>
+          </div>
+          <p style="font-size:11px; color:var(--sepia); margin-top:18px;">Primary Source Attribution: United States Holocaust Memorial Museum (ushmm.org); Yad Vashem; United Nations Holocaust Outreach Programme.</p>
+        `;
+      }
+
+      else if (view === 'gallery') {
+        drawerTitle.textContent = 'Archival Documentary Gallery';
+        drawerSub.textContent = 'Curated visual plates representing major periods (clearly marked archival placeholders with real source attribution).';
+        drawerContent.innerHTML = `<div class="card-grid" id="gallery-grid"></div>`;
+        const grid = document.getElementById('gallery-grid');
+        GALLERY_ITEMS.forEach((g, idx) => {
+          const card = document.createElement('div');
+          card.className = 'doc-card';
+          card.innerHTML = `
+            <div class="portrait-frame" style="background: linear-gradient(135deg, #1b222c, #2b241d);">
+              <svg width="100%" height="100%" viewBox="0 0 240 120" preserveAspectRatio="none">
+                <rect width="240" height="120" fill="#181e28"/>
+                <line x1="0" y1="90" x2="240" y2="62" stroke="#b89f78" stroke-opacity="0.22"/>
+                <circle cx="190" cy="34" r="16" fill="#b89f78" fill-opacity="0.16"/>
+                <text x="120" y="56" text-anchor="middle" fill="#e8dec8" font-family="Cinzel, serif" font-size="11" letter-spacing="2">PLATE ${String(idx+1).padStart(2,'0')}</text>
+                <text x="120" y="74" text-anchor="middle" fill="#b89f78" font-family="Inter, sans-serif" font-size="8" letter-spacing="1">${g.period}</text>
+              </svg>
+              <div class="portrait-label">Illustrated Archival Placeholder — Not a Photograph</div>
+            </div>
+            <h4>${g.title}</h4>
+            <div class="doc-meta">${g.period} · ${g.location}</div>
+            <p class="doc-body">${g.desc}</p>
+            <div style="font-size:10px; color:var(--sepia);">Archive Attribution: ${g.source}</div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      else if (view === 'aftermath') {
+        drawerTitle.textContent = 'Aftermath, Reflection & Historical Sources';
+        drawerSub.textContent = 'Postwar global transformation and reputable archival references.';
+        drawerContent.innerHTML = `
+          <div class="reflection-quote">
+            “Understanding the past is essential to building a more peaceful future. The history of World War II reminds humanity of the consequences of hatred, authoritarianism, genocide, and global conflict.”
+          </div>
+          <div class="card-grid">
+            <div class="doc-card"><h4>United States Holocaust Memorial Museum</h4><p class="doc-body">Authoritative research, survivor testimony, and documentation on the Holocaust and Nazi persecution.</p></div>
+            <div class="doc-card"><h4>Imperial War Museums (IWM)</h4><p class="doc-body">Comprehensive archival collections on Britain, the Commonwealth, and European wartime history.</p></div>
+            <div class="doc-card"><h4>The National WWII Museum</h4><p class="doc-body">Educational resources covering European, North African, and Pacific theaters.</p></div>
+            <div class="doc-card"><h4>United Nations Archives</h4><p class="doc-body">Documentation on the founding of the UN (1945) and the Universal Declaration of Human Rights (1948).</p></div>
+            <div class="doc-card"><h4>Encyclopaedia Britannica</h4><p class="doc-body">Cross-referenced historical chronologies, biographical profiles, and geopolitical overviews.</p></div>
+            <div class="doc-card"><h4>National Archives &amp; Library of Congress</h4><p class="doc-body">Primary governmental documents, treaties, maps, and wartime photographic records.</p></div>
+          </div>
+        `;
+      }
+    }
+
+    function drawHumanitarianCharts() {
+      // Breakdown bar chart
+      const c1 = document.getElementById('chart-breakdown');
+      if (c1) {
+        const ctx = c1.getContext('2d');
+        ctx.clearRect(0, 0, c1.width, c1.height);
+        const bars = [
+          { label: 'Civilian Deaths (est.)', val: 52.5, max: 60, color: '#8f2d2d' },
+          { label: 'Military Deaths (est.)', val: 23, max: 60, color: '#4a789c' }
+        ];
+        bars.forEach((b, i) => {
+          const y = 48 + i * 74;
+          const bw = (b.val / b.max) * 310;
+          ctx.fillStyle = '#e8dec8';
+          ctx.font = '12px Inter, sans-serif';
+          ctx.fillText(b.label, 18, y - 10);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(18, y, 310, 26);
+          ctx.fillStyle = b.color;
+          ctx.fillRect(18, y, bw, 26);
+          ctx.fillStyle = '#b89f78';
+          ctx.fillText(`~${b.val}M mid-est.`, 340, y + 18);
+        });
+      }
+
+      // National approximate midpoint bars
+      const c2 = document.getElementById('chart-nations');
+      if (c2) {
+        const ctx = c2.getContext('2d');
+        ctx.clearRect(0, 0, c2.width, c2.height);
+        const data = [
+          { n: 'USSR (~24–27M)', v: 25.5 },
+          { n: 'China (~14–20M)', v: 17 },
+          { n: 'Germany (~6.9–7.4M)', v: 7.2 },
+          { n: 'Poland (~5.6–6M)', v: 5.8 },
+          { n: 'Japan (~2.6–3.1M)', v: 2.9 }
+        ];
+        data.forEach((d, i) => {
+          const y = 26 + i * 38;
+          const bw = (d.v / 28) * 240;
+          ctx.fillStyle = '#e8dec8';
+          ctx.font = '11px Inter, sans-serif';
+          ctx.fillText(d.n, 14, y + 16);
+          ctx.fillStyle = '#b89f78';
+          ctx.fillRect(158, y + 4, bw, 16);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. PLAYBACK CONTROLLER & UI EVENT BINDINGS
+    // =========================================================================
+    function setAutoPlay(on) {
+      isAutoPlaying = on;
+      document.getElementById('btn-play-pause').textContent = on ? 'Pause' : 'Play';
+      document.getElementById('btn-play-pause').classList.toggle('active', on);
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+      if (on) {
+        autoTimer = setInterval(() => {
+          if (currentChapter < CHAPTERS.length - 1) loadChapter(currentChapter + 1, true);
+          else setAutoPlay(false);
+        }, 12000 / playSpeed);
+      }
+    }
+
+    document.getElementById('btn-start-doc').onclick = () => {
+      document.getElementById('intro-screen').classList.add('hidden');
+      loadChapter(0, true);
+      setAutoPlay(true);
+    };
+    document.getElementById('btn-explore-globe').onclick = () => {
+      document.getElementById('intro-screen').classList.add('hidden');
+      loadChapter(0, false);
+    };
+    document.getElementById('btn-home').onclick = () => {
+      closeDrawer();
+      document.getElementById('intro-screen').classList.remove('hidden');
+      setAutoPlay(false);
+      controls.autoRotate = true;
+    };
+    document.getElementById('btn-prev-ch').onclick = () => { closeDrawer(); loadChapter(currentChapter - 1, true); };
+    document.getElementById('btn-next-ch').onclick = () => { closeDrawer(); loadChapter(currentChapter + 1, true); };
+    document.getElementById('btn-play-pause').onclick = () => setAutoPlay(!isAutoPlaying);
+    document.getElementById('btn-restart').onclick = () => { closeDrawer(); loadChapter(0, true); setAutoPlay(true); };
+    document.getElementById('btn-speed').onclick = (e) => {
+      playSpeed = playSpeed === 1 ? 2 : playSpeed === 2 ? 0.5 : 1;
+      e.target.textContent = `${playSpeed}x`;
+      if (isAutoPlaying) setAutoPlay(true);
+    };
+    document.getElementById('btn-fullscreen').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+
+    document.getElementById('btn-zoom-in').onclick = () => {
+      camera.position.multiplyScalar(0.84);
+      flyTargetPos = null;
+    };
+    document.getElementById('btn-zoom-out').onclick = () => {
+      camera.position.multiplyScalar(1.18);
+      flyTargetPos = null;
+    };
+    document.getElementById('btn-rotate-toggle').onclick = (e) => {
+      controls.autoRotate = !controls.autoRotate;
+      e.currentTarget.classList.toggle('active', controls.autoRotate);
+    };
+    document.getElementById('btn-reset-view').onclick = () => {
+      flyToLatLon(30, 15, 3.5);
+      document.getElementById('country-panel').classList.remove('open');
+    };
+    document.getElementById('btn-toggle-card').onclick = () => {
+      document.getElementById('chapter-card').classList.toggle('collapsed');
+    };
+    document.getElementById('btn-close-country').onclick = () => document.getElementById('country-panel').classList.remove('open');
+    document.getElementById('btn-close-drawer').onclick = closeDrawer;
+
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.onclick = () => openDrawer(tab.dataset.view);
+    });
+
+    window.addEventListener('resize', () => {
+      if (!renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 8. INITIALIZATION & ANIMATION LOOP
+    // =========================================================================
+    buildTimeline();
+    loadChapter(0, false);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      if (flyTargetPos) {
+        camera.position.lerp(flyTargetPos, 0.05);
+        if (camera.position.distanceTo(flyTargetPos) < 0.03) flyTargetPos = null;
+      }
+
+      activeArcs.forEach(a => {
+        const u = (t * 0.22 + a.offset) % 1.0;
+        a.dot.position.copy(a.curve.getPointAt(u));
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

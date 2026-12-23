@@ -1,0 +1,2930 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bagaimana Internet Sampai ke Rumahmu: Simulasi 3D Infrastruktur ISP di Indonesia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Three.js & OrbitControls (UMD CDN untuk kompatibilitas tinggi tanpa build tools) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --bg-navy: #050b18;
+      --bg-panel: rgba(10, 20, 42, 0.82);
+      --bg-panel-solid: #0a142a;
+      --border-glass: rgba(56, 189, 248, 0.22);
+      --cyan: #00e5ff;
+      --cyan-dim: rgba(0, 229, 255, 0.16);
+      --orange: #ff8c00;
+      --emerald: #10b981;
+      --purple: #a855f7;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --radius: 12px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-navy);
+      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Scrollbar kustom */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.6); }
+
+    /* Layout Utama */
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 35%, #0c1e3e 0%, #050b18 75%);
+    }
+
+    #labels-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .scene-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(5, 11, 24, 0.85);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      color: #e0f2fe;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .scene-label:hover {
+      border-color: var(--orange);
+      background: rgba(255, 140, 0, 0.22);
+      transform: translate(-50%, -115%) scale(1.05);
+    }
+    .scene-label.selected {
+      border-color: var(--orange);
+      background: rgba(255, 140, 0, 0.3);
+      color: #fff;
+    }
+
+    /* Glassmorphism Panel */
+    .glass {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      box-shadow: var(--shadow);
+    }
+
+    /* TOP BAR */
+    #topbar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      height: 54px;
+      z-index: 20;
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #00e5ff, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #050b18;
+      flex-shrink: 0;
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.45);
+    }
+
+    .brand-text h1 {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #fff;
+    }
+
+    .brand-text .stage-badge {
+      font-size: 11px;
+      color: var(--cyan);
+      font-weight: 600;
+      display: block;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--text-main);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+    .btn:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.14);
+      color: #fff;
+    }
+    .btn.active, .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #00b4d8);
+      border-color: var(--cyan);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.28);
+    }
+    .btn-orange {
+      background: rgba(255, 140, 0, 0.18);
+      border-color: rgba(255, 140, 0, 0.6);
+      color: #ffedd5;
+    }
+    .btn-orange:hover {
+      background: rgba(255, 140, 0, 0.34);
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: rgba(2, 6, 23, 0.75);
+      border: 1px solid var(--border-glass);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .mode-switch button {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-switch button.active {
+      background: var(--cyan);
+      color: #050b18;
+    }
+
+    select.select-ctrl {
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* SIDEBARS */
+    .sidebar {
+      position: fixed;
+      top: 74px;
+      bottom: 84px;
+      width: 288px;
+      z-index: 15;
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #left-sidebar { left: 10px; }
+    #right-sidebar { right: 10px; width: 325px; }
+
+    .sidebar-header {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-glass);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .sidebar-body {
+      padding: 12px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Progress Box */
+    .progress-card {
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .progress-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      margin-bottom: 6px;
+      color: var(--text-muted);
+    }
+    .progress-bar-bg {
+      height: 7px;
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 12.5%;
+      background: linear-gradient(90deg, var(--cyan), var(--emerald));
+      border-radius: 99px;
+      transition: width 0.35s ease;
+    }
+
+    /* Stage List */
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .stage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .stage-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: left;
+      color: var(--text-main);
+    }
+    .stage-item:hover {
+      background: rgba(0, 229, 255, 0.1);
+      border-color: rgba(0, 229, 255, 0.35);
+    }
+    .stage-item.active {
+      background: rgba(0, 229, 255, 0.18);
+      border-color: var(--cyan);
+      box-shadow: inset 3px 0 0 var(--cyan);
+    }
+    .stage-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .stage-item.active .stage-num {
+      background: var(--cyan);
+      color: #050b18;
+    }
+    .stage-item.visited .stage-num {
+      background: var(--emerald);
+      color: #050b18;
+    }
+    .stage-name {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    /* Action Simulator Buttons */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .sim-btn {
+      padding: 8px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 140, 0, 0.35);
+      background: rgba(255, 140, 0, 0.1);
+      color: #ffedd5;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.18s;
+    }
+    .sim-btn:hover, .sim-btn.running {
+      background: rgba(255, 140, 0, 0.28);
+      border-color: var(--orange);
+      transform: translateY(-1px);
+    }
+
+    .infra-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .chip {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 99px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover {
+      border-color: var(--orange);
+      color: #fff;
+      background: rgba(255, 140, 0, 0.2);
+    }
+
+    /* RIGHT SIDEBAR CONTENT */
+    .info-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      margin-bottom: 6px;
+    }
+    .info-badge.object-badge {
+      background: rgba(255, 140, 0, 0.18);
+      color: #fdba74;
+      border-color: rgba(255, 140, 0, 0.5);
+    }
+    .info-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+    .info-box {
+      background: rgba(2, 6, 23, 0.52);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      padding: 11px;
+      font-size: 12.5px;
+      color: #e2e8f0;
+    }
+    .info-box p { margin-bottom: 8px; }
+    .info-box p:last-child { margin-bottom: 0; }
+    .info-box ul {
+      padding-left: 16px;
+      margin-top: 6px;
+    }
+    .info-box li { margin-bottom: 4px; }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .spec-item {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 8px;
+      padding: 7px 8px;
+    }
+    .spec-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .spec-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    /* Mini Topology */
+    #mini-topology {
+      width: 100%;
+      height: 110px;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 10px;
+      display: block;
+    }
+
+    /* Live Narration Banner */
+    #narration-banner {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
+      max-width: 520px;
+      width: calc(100% - 660px);
+      min-width: 280px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border-color: rgba(255, 140, 0, 0.55);
+      display: none;
+      animation: fadeSlideDown 0.25s ease;
+    }
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translate(-50%, -10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    #narration-banner.show { display: block; }
+    .narration-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--orange);
+      margin-bottom: 4px;
+    }
+    .narration-text {
+      font-size: 12.5px;
+      color: #fff;
+      font-weight: 500;
+    }
+    .narration-note {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Disclaimer Badge */
+    #disclaimer-badge {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(5, 11, 24, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 11px;
+      color: var(--text-muted);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* BOTTOM BAR */
+    #bottombar {
+      position: fixed;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      height: 64px;
+      z-index: 20;
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 12px;
+    }
+
+    .playback-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timeline-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 140px;
+    }
+    .timeline-dots {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      padding: 0 4px;
+    }
+    .timeline-line {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: 50%;
+      height: 3px;
+      background: rgba(148, 163, 184, 0.25);
+      transform: translateY(-50%);
+      z-index: 0;
+    }
+    .timeline-line-fill {
+      height: 100%;
+      background: var(--cyan);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .t-dot {
+      position: relative;
+      z-index: 1;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 2px solid rgba(148, 163, 184, 0.5);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .t-dot.active {
+      background: var(--cyan);
+      border-color: #fff;
+      color: #050b18;
+      transform: scale(1.18);
+      box-shadow: 0 0 10px var(--cyan);
+    }
+    .t-dot.done {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #050b18;
+    }
+
+    .toggle-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Mobile Drawer Toggles */
+    .mobile-toggle {
+      display: none;
+    }
+
+    /* MODALS (Lab Demo 3D, Glosarium, Kuis) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 860px;
+      max-height: 88vh;
+      background: #0a142a;
+      border: 1px solid var(--border-glass);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-glass);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h2 { font-size: 16px; font-weight: 800; color: #fff; }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    /* Demo Tabs */
+    .demo-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    #demo-canvas {
+      width: 100%;
+      height: 310px;
+      background: #050b18;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 12px;
+      display: block;
+    }
+    .demo-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+      align-items: center;
+    }
+
+    /* Glossary */
+    .search-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-glass);
+      color: #fff;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+    }
+    .glossary-item {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 10px;
+      padding: 11px;
+    }
+    .glossary-term {
+      font-weight: 700;
+      color: var(--cyan);
+      font-size: 13.5px;
+      margin-bottom: 4px;
+    }
+
+    /* Quiz */
+    .quiz-option {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #fff;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.18s;
+    }
+    .quiz-option:hover { border-color: var(--cyan); background: rgba(0, 229, 255, 0.12); }
+    .quiz-option.correct { background: rgba(16, 185, 129, 0.25); border-color: var(--emerald); }
+    .quiz-option.wrong { background: rgba(239, 68, 68, 0.25); border-color: #ef4444; }
+
+    /* Error Fallback */
+    #webgl-error {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--bg-navy);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    #webgl-error.show { display: flex; }
+
+    /* Legend */
+    .legend-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1080px) {
+      .sidebar {
+        width: 300px;
+      }
+      #left-sidebar { transform: translateX(-115%); }
+      #right-sidebar { transform: translateX(115%); }
+      #left-sidebar.open, #right-sidebar.open { transform: translateX(0); }
+      .mobile-toggle { display: inline-flex; }
+      #narration-banner { width: calc(100% - 28px); }
+      #disclaimer-badge { display: none; }
+    }
+
+    @media (max-width: 720px) {
+      #topbar { padding: 0 8px; }
+      .brand-text h1 { font-size: 12px; }
+      #bottombar {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .timeline-wrap { order: -1; width: 100%; }
+      .sidebar { bottom: 116px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- Fallback Error WebGL / Three.js -->
+  <div id="webgl-error">
+    <div class="glass" style="max-width: 460px; padding: 24px; border-radius: 16px;">
+      <h2 style="color: var(--orange); margin-bottom: 10px;">WebGL atau Three.js Tidak Tersedia</h2>
+      <p style="color: var(--text-muted); margin-bottom: 14px;" id="webgl-error-msg">
+        Peramban Anda belum mendukung WebGL atau pustaka Three.js gagal dimuat. Pastikan koneksi internet aktif dan akselerasi perangkat keras (WebGL) diaktifkan.
+      </p>
+      <button class="btn btn-primary" onclick="location.reload()">Muat Ulang Halaman</button>
+    </div>
+  </div>
+
+  <!-- 3D Viewport & Floating Labels -->
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <!-- TOP BAR -->
+  <header id="topbar" class="glass">
+    <div class="brand">
+      <button class="btn mobile-toggle" id="btn-toggle-left" title="Menu Tahap">☰</button>
+      <div class="brand-icon">ID</div>
+      <div class="brand-text">
+        <h1>Bagaimana Internet Sampai ke Rumahmu</h1>
+        <span class="stage-badge" id="top-stage-badge">Tahap 1/8: Konektivitas Internet Internasional</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <div class="mode-switch" title="Pilih Mode Penjelasan">
+        <button id="mode-simple" class="active">Sederhana</button>
+        <button id="mode-tech">Teknis</button>
+      </div>
+      <button class="btn btn-orange" id="btn-open-lab">Lab Demo 3D</button>
+      <button class="btn" id="btn-open-glossary">Glosarium</button>
+      <button class="btn" id="btn-open-quiz">Kuis</button>
+      <select class="select-ctrl" id="quality-select" title="Kualitas Grafis">
+        <option value="low">Grafis: Rendah</option>
+        <option value="medium" selected>Grafis: Sedang</option>
+        <option value="high">Grafis: Tinggi</option>
+      </select>
+      <button class="btn" id="btn-fullscreen" title="Layar Penuh">⛶</button>
+      <button class="btn mobile-toggle" id="btn-toggle-right" title="Panel Info">ℹ</button>
+    </div>
+  </header>
+
+  <!-- Live Narration Banner untuk Simulasikan Perjalanan Data -->
+  <div id="narration-banner" class="glass">
+    <div class="narration-head">
+      <span id="narration-title">Simulasi Perjalanan Data</span>
+      <button class="btn" style="padding: 2px 7px; font-size: 11px;" id="btn-close-narration">Tutup</button>
+    </div>
+    <div class="narration-text" id="narration-text">Mempersiapkan simulasi...</div>
+    <div class="narration-note">*Ini adalah simulasi edukatif dari kemungkinan jalur koneksi, bukan tangkapan lalu lintas internet aktual secara langsung.</div>
+  </div>
+
+  <!-- LEFT SIDEBAR -->
+  <aside id="left-sidebar" class="sidebar glass">
+    <div class="sidebar-header">
+      <span>Navigasi Simulasi</span>
+      <span style="font-size: 11px; color: var(--cyan);" id="progress-percent">13%</span>
+    </div>
+    <div class="sidebar-body">
+      <div class="progress-card">
+        <div class="progress-row">
+          <span>Progres Belajar</span>
+          <span id="progress-detail">1/8 Tahap • Kuis: 0/6</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">8 Tahap Perjalanan Internet</div>
+        <div class="stage-list" id="stage-list"></div>
+      </div>
+
+      <div>
+        <div class="section-title">Simulasikan Perjalanan Data</div>
+        <div class="sim-grid">
+          <button class="sim-btn" data-sim="website">🌐 Buka Website</button>
+          <button class="sim-btn" data-sim="video">🎬 Tonton Video</button>
+          <button class="sim-btn" data-sim="message">💬 Kirim Pesan</button>
+          <button class="sim-btn" data-sim="download">⬇️ Unduh File</button>
+          <button class="sim-btn" data-sim="videocall" style="grid-column: span 2;">📹 Lakukan Video Call (Dua Arah)</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Inspeksi Infrastruktur 3D</div>
+        <div class="infra-chips" id="infra-chips"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT SIDEBAR -->
+  <aside id="right-sidebar" class="sidebar glass">
+    <div class="sidebar-header">
+      <span id="right-panel-heading">Informasi Tahap</span>
+      <button class="btn" style="padding: 3px 8px; font-size: 11px; display:none;" id="btn-back-to-stage">Kembali ke Tahap</button>
+    </div>
+    <div class="sidebar-body">
+      <div>
+        <span class="info-badge" id="info-badge">TAHAP 1</span>
+        <h2 class="info-title" id="info-title">Konektivitas Internet Internasional</h2>
+      </div>
+
+      <div class="info-box" id="info-explanation"></div>
+
+      <div>
+        <div class="section-title">Spesifikasi & Fakta Kunci</div>
+        <div class="spec-grid" id="info-specs"></div>
+      </div>
+
+      <div>
+        <div class="section-title">Topologi Jaringan Aktif</div>
+        <canvas id="mini-topology" width="295" height="110"></canvas>
+        <div class="legend-bar">
+          <span><i class="legend-dot" style="background: var(--cyan);"></i>Optik/Backbone</span>
+          <span><i class="legend-dot" style="background: var(--emerald);"></i>Download</span>
+          <span><i class="legend-dot" style="background: var(--orange);"></i>Upload</span>
+          <span><i class="legend-dot" style="background: var(--purple);"></i>Wi-Fi</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Educational Disclaimer -->
+  <div id="disclaimer-badge">
+    Visualisasi Edukatif 3D • Klik objek infrastruktur untuk inspeksi • Seret untuk memutar kamera, gulir untuk zoom
+  </div>
+
+  <!-- BOTTOM CONTROL BAR -->
+  <footer id="bottombar" class="glass">
+    <div class="playback-group">
+      <button class="btn btn-primary" id="btn-play-pause">⏸ Jeda</button>
+      <button class="btn" id="btn-restart" title="Ulangi dari Tahap 1">↺ Ulangi</button>
+      <button class="btn" id="btn-prev">◀ Sebelumnya</button>
+      <button class="btn" id="btn-next">Berikutnya ▶</button>
+    </div>
+
+    <div class="timeline-wrap">
+      <div class="timeline-dots" id="timeline-dots">
+        <div class="timeline-line"><div class="timeline-line-fill" id="timeline-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="toggle-group">
+      <select class="select-ctrl" id="speed-select" title="Kecepatan Animasi">
+        <option value="0.45">Kecepatan: Lambat</option>
+        <option value="1" selected>Kecepatan: Normal</option>
+        <option value="2.1">Kecepatan: Cepat</option>
+      </select>
+      <button class="btn active" id="btn-toggle-packets" title="Tampilkan/Sembunyikan Paket Data">Paket</button>
+      <button class="btn active" id="btn-toggle-labels" title="Tampilkan/Sembunyikan Label">Label</button>
+      <button class="btn active" id="btn-toggle-lines" title="Tampilkan/Sembunyikan Garis Koneksi">Kabel</button>
+    </div>
+  </footer>
+
+  <!-- MODAL: LAB DEMO 3D INTERAKTIF -->
+  <div class="modal-backdrop" id="modal-lab">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Lab Demo Interaktif: Cara Kerja Teknologi Jaringan</h2>
+        <button class="btn" data-close="modal-lab">✕ Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div class="demo-tabs" id="demo-tabs">
+          <button class="btn active" data-demo="fiber">1. Cara Kerja Serat Optik</button>
+          <button class="btn" data-demo="router">2. Cara Kerja Router</button>
+          <button class="btn" data-demo="dns">3. Cara Kerja DNS</button>
+          <button class="btn" data-demo="wifi">4. Cara Kerja Wi-Fi</button>
+          <button class="btn" data-demo="dlul">5. Download vs Upload</button>
+        </div>
+        <canvas id="demo-canvas" width="800" height="310"></canvas>
+        <div class="demo-controls" id="demo-controls"></div>
+        <div class="info-box" id="demo-description"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GLOSARIUM -->
+  <div class="modal-backdrop" id="modal-glossary">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Glosarium Infrastruktur Internet & ISP</h2>
+        <button class="btn" data-close="modal-glossary">✕ Tutup</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" class="search-input" id="glossary-search" placeholder="Cari istilah (misal: BGP, OLT, ONT, IIX, FTTH, DNS, Latency)..." />
+        <div class="glossary-grid" id="glossary-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KUIS EDUKATIF -->
+  <div class="modal-backdrop" id="modal-quiz">
+    <div class="modal-card" style="max-width: 660px;">
+      <div class="modal-header">
+        <h2>Kuis Edukatif: Infrastruktur Internet Indonesia</h2>
+        <button class="btn" data-close="modal-quiz">✕ Tutup</button>
+      </div>
+      <div class="modal-body" id="quiz-container"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     1. DATA EDUKATIF (BAHASA INDONESIA) - 8 TAHAP, OBJEK 3D, GLOSARIUM, KUIS
+     ========================================================================= */
+
+  const STAGES = [
+    {
+      id: 1,
+      shortName: 'Konektivitas Internasional',
+      title: 'Tahap 1: Konektivitas Internet Internasional',
+      camPos: [-102, 26, 46],
+      camTarget: [-92, 8, 0],
+      simple: `
+        <p><strong>Internet yang kita gunakan di Indonesia terhubung dengan jaringan global melalui berbagai jalur komunikasi internasional. Salah satu jalur pentingnya adalah kabel serat optik bawah laut yang menghubungkan Indonesia dengan negara lain.</strong></p>
+        <p>Bayangkan kabel bawah laut seperti jalan tol raksasa di dasar samudra. Di dalamnya, data tidak dikirim sebagai listrik biasa, melainkan sebagai <strong>kilatan cahaya</strong> yang melaju sangat cepat menuju Stasiun Pendaratan Kabel (Cable Landing Station) di pesisir Indonesia.</p>
+        <ul>
+          <li>Kabel serat optik bawah laut membawa mayoritas lalu lintas internet internasional.</li>
+          <li>Indonesia terhubung melalui banyak jalur kabel berbeda, tidak bergantung pada satu kabel saja.</li>
+        </ul>
+      `,
+      tech: `
+        <p>Konektivitas internasional Indonesia memanfaatkan sistem <strong>Submarine Fiber-Optic Cable</strong> yang mendarat di beberapa <strong>Cable Landing Station (CLS)</strong> seperti di Jakarta, Batam, Manado, dan Surabaya.</p>
+        <ul>
+          <li><strong>Transmisi Optik:</strong> Menggunakan teknologi DWDM (Dense Wavelength Division Multiplexing) untuk mengirim puluhan panjang gelombang cahaya sekaligus dalam satu helai serat kaca.</li>
+          <li><strong>Redundansi Global:</strong> Lalu lintas internasional dapat dirutekan secara dinamis melalui Singapura, Jepang, Australia, atau Amerika Serikat tergantung kebijakan routing.</li>
+        </ul>
+      `,
+      specs: [
+        { label: 'Media Utama', val: 'Serat Optik Bawah Laut' },
+        { label: 'Sinyal', val: 'Pulsa Cahaya (Laser)' },
+        { label: 'Titik Masuk', val: 'Cable Landing Station' },
+        { label: 'Karakteristik', val: 'Multi-Jalur Global' }
+      ]
+    },
+    {
+      id: 2,
+      shortName: 'Gerbang & Jaringan Inti ISP',
+      title: 'Tahap 2: Gerbang Internasional & Jaringan Inti ISP',
+      camPos: [-56, 22, 34],
+      camTarget: [-48, 5, -4],
+      simple: `
+        <p><strong>ISP atau Internet Service Provider adalah perusahaan yang menyediakan akses internet kepada pelanggan. ISP menghubungkan jaringan pelanggannya dengan jaringan lain melalui infrastruktur komunikasi dan sistem routing.</strong></p>
+        <p>Di pusat data ISP terdapat router raksasa yang bekerja seperti pengatur lalu lintas pintar. Jika satu jalur sedang macet atau terganggu, router akan memilih jalur lain agar data tetap sampai tujuan.</p>
+      `,
+      tech: `
+        <p>Setelah masuk melalui gerbang internasional, data memasuki <strong>ISP Core Network</strong> yang beroperasi sebagai sebuah <strong>Autonomous System (AS)</strong> dengan nomor unik (ASN).</p>
+        <ul>
+          <li><strong>BGP (Border Gateway Protocol):</strong> Protokol routing antar-jaringan yang bertukar informasi rute (prefix IP) dengan ISP lain dan penyedia transit global.</li>
+          <li><strong>Core & Border Routers:</strong> Perangkat berkapasitas tinggi yang meneruskan paket berdasarkan tabel routing dinamis dan kebijakan lalu lintas (traffic engineering).</li>
+        </ul>
+      `,
+      specs: [
+        { label: 'Protokol Utama', val: 'BGP & MPLS' },
+        { label: 'Identitas Jaringan', val: 'Autonomous System (ASN)' },
+        { label: 'Perangkat Inti', val: 'Core & Border Router' },
+        { label: 'Fungsi', val: 'Routing Multi-Jalur' }
+      ]
+    },
+    {
+      id: 3,
+      shortName: 'Internet Exchange Point (IXP)',
+      title: 'Tahap 3: Internet Exchange Point (IXP / Contoh: IIX)',
+      camPos: [-28, 19, 32],
+      camTarget: [-30, 4, 8],
+      simple: `
+        <p><strong>Internet Exchange Point (IXP)</strong> adalah tempat pertemuan fisik di mana banyak ISP dan penyedia layanan saling bertukar data secara langsung di dalam negeri.</p>
+        <p>Contoh terkenal di Indonesia adalah <strong>IIX (Indonesia Internet Exchange)</strong>. Jika kamu mengakses situs lokal dan kedua ISP saling terhubung melalui IXP, data tidak perlu memutar ke luar negeri sehingga lebih cepat dan hemat.</p>
+        <p><em>Catatan: Tidak semua ISP wajib bertukar lalu lintas melalui IXP yang sama; ada banyak IXP maupun koneksi langsung (private peering).</em></p>
+      `,
+      tech: `
+        <p><strong>IXP</strong> menyediakan infrastruktur switching Layer-2 berkecepatan tinggi untuk memfasilitasi <strong>peering</strong> antar Autonomous System.</p>
+        <ul>
+          <li><strong>Local Traffic Exchange:</strong> Menjaga lalu lintas domestik tetap berada di dalam Indonesia bila perjanjian peering dan routing tersedia, menurunkan latensi (RTT).</li>
+          <li><strong>Keragaman Interkoneksi:</strong> Selain IIX (dikelola APJII), ekosistem Indonesia juga memiliki IXP lain serta Private Network Interconnect (PNI). Tidak setiap paket harus melewati IXP.</li>
+        </ul>
+      `,
+      specs: [
+        { label: 'Contoh Indonesia', val: 'IIX (APJII)' },
+        { label: 'Mekanisme', val: 'Peering & Switching L2' },
+        { label: 'Manfaat', val: 'Latensi Domestik Rendah' },
+        { label: 'Sifat', val: 'Opsional / Multi-IXP' }
+      ]
+    },
+    {
+      id: 4,
+      shortName: 'Backbone Serat Optik Nasional',
+      title: 'Tahap 4: Backbone Serat Optik Nasional Indonesia',
+      camPos: [-24, 34, 48],
+      camTarget: [-26, 2, -6],
+      simple: `
+        <p>Indonesia adalah negara kepulauan yang sangat luas. Untuk menghubungkan Sumatra, Jawa, Kalimantan, Sulawesi, hingga Papua, dibangun <strong>jaringan tulang punggung (backbone) serat optik nasional</strong>.</p>
+        <p>Kabel di darat disebut <strong>serat optik terestrial</strong>, sedangkan yang menyeberangi laut antarpulau disebut <strong>serat optik bawah laut domestik</strong>. Jalur cadangan dibuat berbentuk cincin (ring) agar koneksi tetap hidup jika satu kabel putus.</p>
+      `,
+      tech: `
+        <p><strong>National Fiber-Optic Backbone</strong> menghubungkan kota-kota utama dan fasilitas regional menggunakan transmisi optik jarak jauh dengan penguat sinyal (EDFA/optical repeater).</p>
+        <ul>
+          <li><strong>Terestrial vs Bawah Laut:</strong> Kabel darat ditanam di sepanjang jalan/rel, sedangkan kabel bawah laut domestik menghubungkan antar-pulau Nusantara.</li>
+          <li><strong>Redundansi Topologi Ring:</strong> Melindungi kontinuitas layanan (high availability) terhadap gangguan fisik seperti galian atau jangkar kapal.</li>
+        </ul>
+      `,
+      specs: [
+        { label: 'Cakupan', val: 'Antarpulau Nusantara' },
+        { label: 'Jenis Kabel', val: 'Terestrial & Bawah Laut' },
+        { label: 'Keandalan', val: 'Redundansi Multi-Rute' },
+        { label: 'Transmisi', val: 'Optik Jarak Jauh' }
+      ]
+    },
+    {
+      id: 5,
+      shortName: 'Distribusi Regional ISP (PoP)',
+      title: 'Tahap 5: Distribusi Regional ISP (PoP, OLT, ODF)',
+      camPos: [20, 18, 32],
+      camTarget: [20, 5, 0],
+      simple: `
+        <p>Ketika data tiba di kotamu, sinyal masuk ke fasilitas ISP tingkat kota/wilayah yang disebut <strong>PoP (Point of Presence)</strong>.</p>
+        <p>Di dalam PoP terdapat perangkat <strong>OLT (Optical Line Terminal)</strong> yang bertugas membagi koneksi internet berkecepatan tinggi ke banyak kawasan perumahan melalui panel pembagi kabel optik bernama <strong>ODF</strong>.</p>
+      `,
+      tech: `
+        <p><strong>Regional PoP</strong> mengagregasi lalu lintas dari jaringan backbone menuju jaringan akses lokal melalui router distribusi, switch agregasi, <strong>ODF (Optical Distribution Frame)</strong>, dan <strong>OLT</strong>.</p>
+        <ul>
+          <li><strong>OLT (GPON / XGS-PON):</strong> Mengonversi sinyal Ethernet/IP dari jaringan ISP menjadi sinyal optik pasif yang didistribusikan melalui splitter optik ke banyak pelanggan.</li>
+          <li><strong>ODF:</strong> Rak manajemen terminasi dan penyambungan (splicing) kabel serat optik skala besar.</li>
+        </ul>
+      `,
+      specs: [
+        { label: 'Fasilitas', val: 'Regional PoP' },
+        { label: 'Perangkat Optik', val: 'OLT (GPON/XGS-PON)' },
+        { label: 'Manajemen Kabel', val: 'ODF & FDC' },
+        { label: 'Fungsi', val: 'Agregasi & Distribusi' }
+      ]
+    },
+    {
+      id: 6,
+      shortName: 'Fiber-to-the-Home (FTTH)',
+      title: 'Tahap 6: Jaringan Akses Lingkungan (FTTH)',
+      camPos: [62, 18, 32],
+      camTarget: [62, 4, 0],
+      simple: `
+        <p>Di lingkungan perumahan Indonesia, kabel serat optik dari PoP melintas melalui <strong>tiang telekomunikasi</strong> atau saluran bawah tanah menuju lemari pembagi dan kotak <strong>ODP (Optical Distribution Point)</strong> di dekat rumah.</p>
+        <p>Dari ODP, satu kabel kecil bernama <strong>kabel drop</strong> ditarik langsung masuk ke rumah pelanggan. Arsitektur ini disebut <strong>FTTH (Fiber-to-the-Home)</strong>.</p>
+        <p><em>Catatan: FTTH adalah salah satu arsitektur broadband rumah yang umum di Indonesia, namun bukan satu-satunya (ada juga jaringan seluler 4G/5G, satelit, maupun kabel koaksial).</em></p>
+      `,
+      tech: `
+        <p>Arsitektur <strong>FTTH</strong> menggunakan jaringan optik pasif (PON) dari OLT → Kabel Feeder → Kabinet Distribusi (ODC/FDC) → Kabel Distribusi → <strong>ODP</strong> (berisi passive optical splitter) → <strong>Drop Cable</strong> menuju rumah.</p>
+        <ul>
+          <li><strong>Passive Optical Splitter:</strong> Membagi satu sinyal cahaya menjadi beberapa pelanggan tanpa memerlukan listrik di tiang jalan.</li>
+          <li><strong>Terminasi Optik:</strong> Kabel drop berakhir di kotak terminasi (roset optik) di dalam rumah.</li>
+        </ul>
+      `,
+      specs: [
+        { label: 'Arsitektur', val: 'FTTH (Salah Satu Jenis)' },
+        { label: 'Titik Cabang', val: 'ODP di Tiang / Bawah Tanah' },
+        { label: 'Kabel ke Rumah', val: 'Fiber Drop Cable' },
+        { label: 'Sinyal', val: 'Optik Pasif (PON)' }
+      ]
+    },
+    {
+      id: 7,
+      shortName: 'ONT / ONU & Router Rumah',
+      title: 'Tahap 7: ONT / ONU & Router Wi-Fi di Rumah',
+      camPos: [100, 15, 22],
+      camTarget: [102, 3, -1],
+      simple: `
+        <p>Di dalam rumah, kabel serat optik masuk ke perangkat bernama <strong>ONT (Optical Network Terminal)</strong>. ONT bertugas mengubah sinyal <strong>cahaya</strong> menjadi sinyal <strong>listrik (Ethernet)</strong> yang dimengerti perangkat rumah.</p>
+        <p>Selanjutnya, sinyal diteruskan ke <strong>Router Wi-Fi</strong> yang memancarkan gelombang Wi-Fi ke seluruh ruangan. Pada banyak pemasangan ISP di Indonesia, fungsi ONT, router, dan Wi-Fi sering digabung dalam <strong>satu kotak perangkat</strong>.</p>
+      `,
+      tech: `
+        <p>Memahami perbedaan perangkat di sisi pelanggan (CPE):</p>
+        <ul>
+          <li><strong>ONT / ONU:</strong> Mengonversi sinyal optik (GPON) menjadi sinyal elektrik Ethernet (berbeda dengan modem kabel/DSL tradisional).</li>
+          <li><strong>Router:</strong> Mengatur lalu lintas lokal (LAN) ke internet (WAN), menjalankan <strong>NAT</strong> dan <strong>DHCP</strong> untuk memberi alamat IP lokal.</li>
+          <li><strong>Wi-Fi Access Point:</strong> Memancarkan sinyal nirkabel lokal (IEEE 802.11).</li>
+          <li><strong>Ethernet:</strong> Koneksi kabel tembaga (RJ45) yang stabil dengan latensi sangat rendah.</li>
+        </ul>
+      `,
+      specs: [
+        { label: 'Konversi Sinyal', val: 'Optik → Elektrik (ONT)' },
+        { label: 'Manajemen IP', val: 'Router (NAT & DHCP)' },
+        { label: 'Nirkabel Lokal', val: 'Wi-Fi Access Point' },
+        { label: 'Integrasi', val: 'Bisa 1 Perangkat / Terpisah' }
+      ]
+    },
+    {
+      id: 8,
+      shortName: 'Internet ke Perangkat Pengguna',
+      title: 'Tahap 8: Internet Mencapai Perangkat Pengguna',
+      camPos: [108, 12, 16],
+      camTarget: [103, 2.5, 0],
+      simple: `
+        <p><strong>Setelah perangkat menerima koneksi dari router melalui Wi-Fi atau kabel Ethernet, pengguna dapat mengakses berbagai layanan internet seperti website, video, aplikasi, dan komunikasi online.</strong></p>
+        <p>Ingat: <strong>Wi-Fi bukanlah internet itu sendiri</strong>, melainkan jembatan nirkabel lokal dari router ke ponsel, laptop, atau Smart TV kamu!</p>
+        <ul>
+          <li><strong>Download:</strong> Data masuk dari internet ke perangkatmu (misal: menonton video).</li>
+          <li><strong>Upload:</strong> Data keluar dari perangkatmu ke internet (misal: mengirim foto/video call).</li>
+        </ul>
+      `,
+      tech: `
+        <p>Perangkat akhir (Smartphone, Laptop, Desktop PC, Smart TV) berkomunikasi menggunakan tumpukan protokol <strong>TCP/IP</strong> dan <strong>HTTP/HTTPS</strong>.</p>
+        <ul>
+          <li><strong>Bandwidth (Mbps/Gbps):</strong> Kapasitas maksimum data yang dapat dikirim per detik.</li>
+          <li><strong>Latency (ms):</strong> Waktu tempuh paket data dari perangkat ke server dan kembali (RTT).</li>
+          <li><strong>Packet Loss:</strong> Persentase paket yang gagal sampai tujuan, memengaruhi kualitas video call dan game online.</li>
+        </ul>
+      `,
+      specs: [
+        { label: 'Koneksi Lokal', val: 'Wi-Fi & Kabel Ethernet' },
+        { label: 'Kapasitas', val: 'Bandwidth (Mbps)' },
+        { label: 'Respons Waktu', val: 'Latency / Ping (ms)' },
+        { label: 'Arah Data', val: 'Download & Upload' }
+      ]
+    }
+  ];
+
+  // Metadata objek 3D yang dapat diklik (raycasting)
+  const INFRA_OBJECTS = {
+    globe: {
+      name: 'Jaringan Global & Kabel Bawah Laut',
+      zone: 'Zona 1: Global',
+      stageIndex: 0,
+      simple: 'Bumi yang terhubung oleh ratusan kabel serat optik bawah laut internasional. Data dari seluruh dunia mengalir menuju Indonesia melalui jalur ini.',
+      tech: 'Interkoneksi global via Submarine Fiber-Optic Cable Systems dengan kapasitas puluhan Terabit per detik (Tbps).',
+      specs: [{ label: 'Jangkauan', val: 'Antarbenua' }, { label: 'Media', val: 'Serat Optik' }]
+    },
+    cls: {
+      name: 'Cable Landing Station (CLS)',
+      zone: 'Zona 1: Pesisir',
+      stageIndex: 0,
+      simple: 'Bangunan di tepi pantai tempat kabel bawah laut mendarat ke daratan Indonesia dan menyuplai daya ke penguat sinyal bawah laut.',
+      tech: 'Fasilitas terminasi kabel bawah laut, Power Feed Equipment (PFE), dan Submarine Line Terminal Equipment (SLTE).',
+      specs: [{ label: 'Lokasi', val: 'Pesisir Pantai' }, { label: 'Fungsi', val: 'Terminasi & Daya' }]
+    },
+    ispCore: {
+      name: 'ISP Data Center & Core Router',
+      zone: 'Zona 2: Nasional',
+      stageIndex: 1,
+      simple: 'Pusat kendali jaringan ISP (NOC) dan router inti berkecepatan tinggi yang mengarahkan data ke jalur terbaik.',
+      tech: 'Berisi Border Gateway Routers (BGP), Core Routers, dan Network Operations Center (NOC) untuk pemantauan 24/7.',
+      specs: [{ label: 'Protokol', val: 'BGP / MPLS' }, { label: 'Operasi', val: 'NOC 24/7' }]
+    },
+    ixp: {
+      name: 'Internet Exchange Point (Contoh: IIX)',
+      zone: 'Zona 2: Nasional',
+      stageIndex: 2,
+      simple: 'Titik temu pertukaran data lokal antar ISP di Indonesia agar lalu lintas dalam negeri lebih cepat tanpa harus keluar negeri.',
+      tech: 'Switch fabric Layer-2 untuk peering multilateral/bilateral antar Autonomous System. Tidak semua ISP wajib menggunakan IXP yang sama.',
+      specs: [{ label: 'Contoh', val: 'IIX (APJII)' }, { label: 'Fungsi', val: 'Peering Lokal' }]
+    },
+    backbone: {
+      name: 'Backbone Serat Optik Nusantara',
+      zone: 'Zona 2: Nasional',
+      stageIndex: 3,
+      simple: 'Jaringan kabel serat optik raksasa yang menghubungkan pulau-pulau besar di Indonesia (Sumatra, Jawa, Kalimantan, Sulawesi, Papua).',
+      tech: 'Kombinasi jalur terestrial darat dan kabel bawah laut domestik dengan topologi ring untuk redundansi.',
+      specs: [{ label: 'Cakupan', val: 'Nasional' }, { label: 'Redundansi', val: 'Topologi Ring' }]
+    },
+    pop: {
+      name: 'Regional PoP & Perangkat OLT / ODF',
+      zone: 'Zona 3: Regional',
+      stageIndex: 4,
+      simple: 'Kantor jaringan ISP di tingkat kota yang membagi sinyal internet ke ribuan rumah di sekitarnya menggunakan perangkat OLT dan ODF.',
+      tech: 'Point of Presence dengan Optical Line Terminal (GPON/XGS-PON), Optical Distribution Frame, dan Aggregation Switch.',
+      specs: [{ label: 'Perangkat', val: 'OLT & ODF' }, { label: 'Skala', val: 'Kota / Distrik' }]
+    },
+    odp: {
+      name: 'Tiang Telekomunikasi & Kotak ODP',
+      zone: 'Zona 4: Perumahan',
+      stageIndex: 5,
+      simple: 'Kotak pembagi kabel serat optik yang terpasang di tiang jalan perumahan. Dari sini kabel drop ditarik ke masing-masing rumah.',
+      tech: 'Optical Distribution Point berisi Passive Optical Splitter (misal 1:8 atau 1:16) tanpa membutuhkan listrik eksternal.',
+      specs: [{ label: 'Komponen', val: 'Passive Splitter' }, { label: 'Keluaran', val: 'Drop Cable' }]
+    },
+    ont: {
+      name: 'ONT / ONU (Optical Network Terminal)',
+      zone: 'Zona 5: Rumah',
+      stageIndex: 6,
+      simple: 'Perangkat di dalam rumah yang menerima kabel serat optik dan mengubah sinyal cahaya menjadi sinyal listrik Ethernet.',
+      tech: 'Customer-Premises Equipment (CPE) untuk terminasi GPON/XGS-PON. Sering terintegrasi dengan router Wi-Fi.',
+      specs: [{ label: 'Masukan', val: 'Serat Optik' }, { label: 'Keluaran', val: 'Ethernet' }]
+    },
+    router: {
+      name: 'Router Wi-Fi Rumah',
+      zone: 'Zona 5: Rumah',
+      stageIndex: 6,
+      simple: 'Perangkat yang membagikan koneksi internet ke ponsel, laptop, dan TV melalui sinyal Wi-Fi atau kabel Ethernet.',
+      tech: 'Menjalankan fungsi Routing, NAT, DHCP Server, Firewall dasar, dan Wireless Access Point (2.4 GHz / 5 GHz).',
+      specs: [{ label: 'Fitur', val: 'NAT, DHCP, Wi-Fi' }, { label: 'Frekuensi', val: '2.4 & 5 GHz' }]
+    },
+    devices: {
+      name: 'Perangkat Pengguna (PC, Laptop, HP, Smart TV)',
+      zone: 'Zona 5: Rumah',
+      stageIndex: 7,
+      simple: 'Perangkat sehari-hari yang terhubung ke router lewat Wi-Fi atau kabel Ethernet untuk membuka website, video, dan aplikasi.',
+      tech: 'Endpoint klien yang berkomunikasi memakai IP lokal dari DHCP dan protokol aplikasi seperti HTTP/HTTPS atau WebRTC.',
+      specs: [{ label: 'Akses', val: 'Wi-Fi / Ethernet' }, { label: 'Protokol', val: 'TCP/IP, HTTPS' }]
+    }
+  };
+
+  // Simulasi Perjalanan Data (5 Skenario)
+  const SIM_SCENARIOS = {
+    website: {
+      title: 'Simulasi: Membuka Website',
+      colorOut: 0xf59e0b,
+      colorIn: 0x10b981,
+      steps: [
+        { text: '1. Browser di komputer mengirim permintaan DNS & HTTP/HTTPS ke Router rumah.', focus: 7 },
+        { text: '2. Router meneruskan permintaan ke ONT untuk diubah menjadi pulsa cahaya optik.', focus: 6 },
+        { text: '3. Paket cahaya melaju melewati Drop Cable dan ODP di tiang perumahan.', focus: 5 },
+        { text: '4. Sinyal diterima OLT di PoP Regional ISP lalu diarahkan ke jaringan inti ISP.', focus: 4 },
+        { text: '5. Core Router & BGP merutekan permintaan menuju IXP lokal atau jalur internasional.', focus: 1 },
+        { text: '6. Server website tujuan memproses permintaan dan mengirim data halaman kembali ke rumahmu!', focus: 7 }
+      ]
+    },
+    video: {
+      title: 'Simulasi: Menonton Video Streaming',
+      colorOut: 0xf59e0b,
+      colorIn: 0x00e5ff,
+      steps: [
+        { text: '1. Aplikasi video meminta resolusi DNS untuk menemukan server terdekat (sering berupa CDN).', focus: 7 },
+        { text: '2. Permintaan streaming melewati Router → ONT → ODP → PoP ISP.', focus: 5 },
+        { text: '3. ISP mengarahkan koneksi ke server cache/CDN lokal di IXP agar buffering minimal.', focus: 2 },
+        { text: '4. Data video dikirim bertahap dalam segmen-segmen kecil (adaptive bitrate streaming).', focus: 4 },
+        { text: '5. Perangkat melakukan buffering dan memutar video dengan lancar di layar!', focus: 7 }
+      ]
+    },
+    message: {
+      title: 'Simulasi: Mengirim Pesan Instan',
+      colorOut: 0xf59e0b,
+      colorIn: 0x10b981,
+      steps: [
+        { text: '1. Smartphone mengenkripsi pesan teks menjadi paket data kecil via Wi-Fi ke Router.', focus: 7 },
+        { text: '2. Paket kecil melaju sangat cepat melalui ONT, ODP, PoP, dan Core ISP.', focus: 4 },
+        { text: '3. Server aplikasi pesan meneruskan notifikasi ke penerima dan mengirim tanda centang balik.', focus: 1 }
+      ]
+    },
+    download: {
+      title: 'Simulasi: Mengunduh File Besar',
+      colorOut: 0xf59e0b,
+      colorIn: 0x10b981,
+      steps: [
+        { text: '1. Laptop mengirim permintaan unduh file ke server tujuan.', focus: 7 },
+        { text: '2. Jalur backbone serat optik & PoP menyalurkan aliran paket download berkapasitas besar.', focus: 3 },
+        { text: '3. Aliran data masuk terus-menerus melalui ODP → ONT → Router hingga file selesai disimpan.', focus: 6 }
+      ]
+    },
+    videocall: {
+      title: 'Simulasi: Video Call Real-Time (Dua Arah)',
+      colorOut: 0xf59e0b,
+      colorIn: 0x10b981,
+      steps: [
+        { text: '1. Kamera & mikrofon mengunggah (Upload) aliran video/audio secara real-time.', focus: 7 },
+        { text: '2. Secara bersamaan, data suara & video lawan bicara diunduh (Download) dua arah.', focus: 5 },
+        { text: '3. Latensi rendah dan minim packet loss di jaringan ISP menjaga percakapan tetap sinkron.', focus: 2 }
+      ]
+    }
+  };
+
+  // Glosarium Bahasa Indonesia
+  const GLOSSARY = [
+    { term: 'ISP (Internet Service Provider)', desc: 'Perusahaan penyedia layanan akses internet yang menghubungkan pelanggan ke jaringan global.' },
+    { term: 'Serat Optik (Fiber Optic)', desc: 'Kabel berbahan kaca/plastik sangat halus yang mengirimkan data menggunakan pulsa cahaya berkecepatan tinggi.' },
+    { term: 'Cable Landing Station (CLS)', desc: 'Fasilitas di pesisir pantai tempat kabel serat optik bawah laut internasional mendarat ke jaringan darat.' },
+    { term: 'BGP (Border Gateway Protocol)', desc: 'Protokol routing utama di internet yang mengatur pertukaran rute antar Autonomous System (ISP/jaringan besar).' },
+    { term: 'IXP & IIX', desc: 'Internet Exchange Point adalah titik temu pertukaran lalu lintas antar ISP secara lokal. IIX (Indonesia Internet Exchange) adalah contoh terkenal di Indonesia.' },
+    { term: 'Backbone Nasional', desc: 'Jaringan serat optik berkapasitas sangat besar yang menghubungkan antarkota dan antarpulau di Indonesia.' },
+    { term: 'PoP (Point of Presence)', desc: 'Fasilitas distribusi ISP di tingkat kota/wilayah yang menghubungkan jaringan inti ke kawasan pelanggan.' },
+    { term: 'OLT (Optical Line Terminal)', desc: 'Perangkat di PoP ISP yang memancarkan dan mengelola sinyal optik menuju jaringan FTTH pelanggan.' },
+    { term: 'ODF (Optical Distribution Frame)', desc: 'Rak manajemen penyambungan dan terminasi kabel serat optik berkapasitas besar di pusat data atau PoP.' },
+    { term: 'ODP (Optical Distribution Point)', desc: 'Kotak pembagi sinyal optik pasif di tiang atau bawah tanah perumahan sebelum kabel drop ditarik ke rumah.' },
+    { term: 'FTTH (Fiber-to-the-Home)', desc: 'Arsitektur jaringan akses di mana kabel serat optik ditarik langsung hingga ke dalam rumah pelanggan.' },
+    { term: 'ONT / ONU', desc: 'Optical Network Terminal/Unit di rumah pelanggan yang mengubah sinyal cahaya serat optik menjadi sinyal listrik Ethernet.' },
+    { term: 'Router & Wi-Fi', desc: 'Router mengatur lalu lintas data antara jaringan rumah (LAN) dan internet (WAN). Wi-Fi adalah teknologi nirkabel lokal, bukan internet itu sendiri.' },
+    { term: 'DNS (Domain Name System)', desc: 'Sistem buku telepon internet yang menerjemahkan nama domain (seperti contoh.id) menjadi alamat IP.' },
+    { term: 'Bandwidth & Latency', desc: 'Bandwidth adalah kapasitas kecepatan transfer data (Mbps); Latency (ping) adalah waktu tempuh paket data (ms).' }
+  ];
+
+  // Kuis Edukatif
+  const QUIZ_DATA = [
+    {
+      q: 'Bagaimana data dikirimkan di dalam kabel serat optik bawah laut maupun kabel FTTH?',
+      opts: ['Menggunakan gelombang suara', 'Menggunakan pulsa cahaya di dalam serat kaca', 'Menggunakan arus listrik bertegangan tinggi', 'Menggunakan sinyal radio FM'],
+      ans: 1,
+      exp: 'Kabel serat optik mengirimkan informasi dalam bentuk pulsa cahaya (laser/LED) yang memantul di dalam inti kaca (pemantulan internal total).'
+    },
+    {
+      q: 'Apa fungsi utama dari Internet Exchange Point (IXP) seperti IIX di Indonesia?',
+      opts: ['Memancarkan sinyal Wi-Fi ke seluruh kota', 'Menjadi titik temu pertukaran lalu lintas lokal antar ISP', 'Menggantikan fungsi router di rumah', 'Menghasilkan listrik untuk tiang telekomunikasi'],
+      ans: 1,
+      exp: 'IXP memungkinkan ISP saling bertukar lalu lintas domestik secara langsung (peering) sehingga data lokal tidak perlu memutar ke luar negeri.'
+    },
+    {
+      q: 'Perangkat apa di rumah pelanggan FTTH yang bertugas mengubah sinyal cahaya optik menjadi sinyal listrik Ethernet?',
+      opts: ['ODP (Optical Distribution Point)', 'ONT / ONU (Optical Network Terminal)', 'CLS (Cable Landing Station)', 'BGP Border Router'],
+      ans: 1,
+      exp: 'ONT (Optical Network Terminal) atau ONU menerima kabel serat optik dan mengonversinya menjadi sinyal elektrik Ethernet.'
+    },
+    {
+      q: 'Manakah pernyataan yang BENAR mengenai hubungan antara Wi-Fi dan Internet?',
+      opts: ['Wi-Fi adalah internet itu sendiri', 'Wi-Fi adalah teknologi nirkabel lokal yang menghubungkan perangkat ke router', 'Wi-Fi langsung terhubung ke kabel bawah laut', 'Semua perangkat di rumah wajib memakai Wi-Fi agar bisa online'],
+      ans: 1,
+      exp: 'Wi-Fi hanyalah akses nirkabel lokal di dalam rumah/gedung. Akses internet tetap berasal dari jaringan ISP melalui router/ONT.'
+    },
+    {
+      q: 'Apa perbedaan utama antara Download dan Upload?',
+      opts: ['Download mengirim data ke internet, Upload menerima data', 'Download menerima data dari internet ke perangkat, Upload mengirim data dari perangkat ke internet', 'Keduanya sama persis', 'Upload hanya berlaku untuk kabel Ethernet'],
+      ans: 1,
+      exp: 'Download adalah aliran data masuk (misal menonton video/membuka web), sedangkan Upload adalah aliran data keluar (misal mengirim foto/video call).'
+    },
+    {
+      q: 'Mengapa jaringan backbone serat optik nasional sering dibuat dengan banyak jalur (redundansi)?',
+      opts: ['Agar harga kabel lebih murah', 'Agar lalu lintas data dapat dialihkan ke jalur lain jika satu kabel terganggu', 'Karena setiap pulau hanya boleh punya satu pengguna', 'Agar sinyal Wi-Fi lebih jauh'],
+      ans: 1,
+      exp: 'Redundansi multi-jalur (seperti topologi ring) menjaga konektivitas tetap berjalan meskipun terjadi gangguan fisik pada salah satu ruas kabel.'
+    }
+  ];
+
+  /* =========================================================================
+     2. STATE APLIKASI
+     ========================================================================= */
+  const state = {
+    currentStage: 0,
+    visitedStages: new Set([0]),
+    explanationMode: 'simple', // 'simple' | 'tech'
+    isPlaying: true,
+    speed: 1,
+    showPackets: true,
+    showLabels: true,
+    showLines: true,
+    quality: 'medium',
+    selectedObjectKey: null,
+    activeSimTimer: null,
+    quizIndex: 0,
+    quizScore: 0,
+    quizAnswered: false,
+    quizDoneCount: 0,
+    activeDemo: 'fiber',
+    wifiWall: false,
+    wifiFreq: '5ghz'
+  };
+
+  /* =========================================================================
+     3. INISIALISASI THREE.JS & PENGAMANAN WEBGL
+     ========================================================================= */
+  function showWebGLError(msg) {
+    const el = document.getElementById('webgl-error');
+    if (msg) document.getElementById('webgl-error-msg').textContent = msg;
+    el.classList.add('show');
+  }
+
+  if (typeof THREE === 'undefined') {
+    showWebGLError('Pustaka Three.js gagal dimuat dari CDN. Periksa koneksi internet Anda lalu muat ulang.');
+    return;
+  }
+
+  const container = document.getElementById('canvas-container');
+  let renderer, scene, camera, controls;
+
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    container.appendChild(renderer.domElement);
+  } catch (err) {
+    showWebGLError('Gagal menginisialisasi konteks WebGL: ' + err.message);
+    return;
+  }
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050b18);
+  scene.fog = new THREE.FogExp2(0x050b18, 0.0042);
+
+  camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 600);
+  camera.position.set(-102, 26, 46);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.maxPolarAngle = Math.PI * 0.485;
+  controls.minDistance = 8;
+  controls.maxDistance = 190;
+  controls.target.set(-92, 8, 0);
+
+  // Pencahayaan Sinematik
+  const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.75);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.15);
+  dirLight.position.set(40, 85, 55);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  dirLight.shadow.camera.near = 10;
+  dirLight.shadow.camera.far = 260;
+  const d = 130;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  scene.add(dirLight);
+
+  const cyanAccentLight = new THREE.PointLight(0x00e5ff, 1.4, 95);
+  cyanAccentLight.position.set(-45, 22, 12);
+  scene.add(cyanAccentLight);
+
+  const warmHomeLight = new THREE.PointLight(0xffb74d, 1.1, 45);
+  warmHomeLight.position.set(102, 10, 0);
+  scene.add(warmHomeLight);
+
+  /* =========================================================================
+     4. PEMBANGUNAN 5 ZONA LINGKUNGAN 3D PROSEDURAL
+     ========================================================================= */
+  const clickableMeshes = [];
+  const selectableGroups = {};
+  const labelAnchors = [];
+  const lineGroup = new THREE.Group();
+  scene.add(lineGroup);
+
+  function registerInteractive(obj, key, labelText, labelPos) {
+    obj.traverse(child => {
+      if (child.isMesh) {
+        child.userData.infraKey = key;
+        clickableMeshes.push(child);
+      }
+    });
+    selectableGroups[key] = obj;
+    if (labelText && labelPos) {
+      labelAnchors.push({ key, text: labelText, pos: new THREE.Vector3(...labelPos) });
+    }
+  }
+
+  // --- Permukaan Laut & Grid Teknologi ---
+  const oceanGeo = new THREE.PlaneGeometry(340, 140);
+  const oceanMat = new THREE.MeshStandardMaterial({
+    color: 0x071936,
+    roughness: 0.25,
+    metalness: 0.55
+  });
+  const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+  ocean.rotation.x = -Math.PI / 2;
+  ocean.position.set(-10, -0.5, 0);
+  ocean.receiveShadow = true;
+  scene.add(ocean);
+
+  const gridHelper = new THREE.GridHelper(320, 64, 0x0ea5e9, 0x0c2448);
+  gridHelper.position.set(-5, -0.45, 0);
+  gridHelper.material.opacity = 0.22;
+  gridHelper.material.transparent = true;
+  scene.add(gridHelper);
+
+  // --- ZONA 1: GLOBAL & KABEL BAWAH LAUT (x: -102 s/d -68) ---
+  function buildZone1Global() {
+    const globeGroup = new THREE.Group();
+    globeGroup.position.set(-102, 12, 0);
+
+    // Tekstur prosedural bola dunia dengan sorotan Indonesia
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#082042';
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Garis lintang & bujur
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < 512; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke(); }
+    for (let y = 0; y < 256; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke(); }
+
+    // Benua sederhana
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(45, 45, 95, 70);   // Amerika Utara
+    ctx.fillRect(95, 130, 55, 85);  // Amerika Selatan
+    ctx.fillRect(215, 45, 80, 55);  // Eropa
+    ctx.fillRect(225, 105, 65, 85); // Afrika
+    ctx.fillRect(300, 40, 125, 85); // Asia
+    ctx.fillRect(390, 165, 65, 45); // Australia
+
+    // Sorotan Indonesia (Glowing Cyan/Emerald)
+    ctx.fillStyle = '#00e5ff';
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur = 12;
+    ctx.fillRect(352, 130, 18, 12); // Sumatra
+    ctx.fillRect(370, 142, 20, 6);  // Jawa
+    ctx.fillRect(378, 122, 16, 14); // Kalimantan
+    ctx.fillRect(398, 126, 10, 14); // Sulawesi
+    ctx.fillRect(415, 132, 24, 12); // Papua
+
+    const globeTex = new THREE.CanvasTexture(c);
+    const globeMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(11.5, 32, 24),
+      new THREE.MeshStandardMaterial({ map: globeTex, roughness: 0.45, metalness: 0.25 })
+    );
+    globeMesh.rotation.y = -Math.PI * 0.65;
+    globeGroup.add(globeMesh);
+
+    // Atmosfer glow
+    const atmo = new THREE.Mesh(
+      new THREE.SphereGeometry(12.2, 28, 20),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.12, side: THREE.BackSide })
+    );
+    globeGroup.add(atmo);
+
+    // Cincin orbit konektivitas global
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(14.5, 0.12, 8, 64),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+    );
+    ring.rotation.x = Math.PI * 0.35;
+    globeGroup.add(ring);
+
+    scene.add(globeGroup);
+    registerInteractive(globeGroup, 'globe', 'Jaringan Global (Indonesia Disorot)', [-102, 26, 0]);
+
+    // Cable Landing Station (CLS) di pesisir
+    const clsGroup = new THREE.Group();
+    clsGroup.position.set(-72, 0, 0);
+
+    const beach = new THREE.Mesh(
+      new THREE.CylinderGeometry(9, 11, 1.2, 16),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+    );
+    beach.position.y = 0.1;
+    beach.receiveShadow = true;
+    clsGroup.add(beach);
+
+    const clsBldg = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 4.5, 6),
+      new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.4, metalness: 0.4 })
+    );
+    clsBldg.position.y = 2.9;
+    clsBldg.castShadow = true;
+    clsGroup.add(clsBldg);
+
+    const clsStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(8.2, 0.4, 6.2),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+    );
+    clsStrip.position.y = 4.6;
+    clsGroup.add(clsStrip);
+
+    // Antena / menara sinyal kecil di CLS
+    const mast = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.22, 4.5, 8),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7 })
+    );
+    mast.position.set(2.5, 7, 1.5);
+    clsGroup.add(mast);
+
+    scene.add(clsGroup);
+    registerInteractive(clsGroup, 'cls', 'Cable Landing Station (CLS)', [-72, 9.5, 0]);
+    return globeGroup;
+  }
+
+  // --- ZONA 2: INFRASTRUKTUR NASIONAL INDONESIA (x: -54 s/d -12) ---
+  function buildZone2National() {
+    // Kepulauan Indonesia bergaya 3D (Sumatra, Jawa, Kalimantan, Sulawesi, Papua)
+    const archiGroup = new THREE.Group();
+    const islandMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.8, metalness: 0.1 });
+    const islands = [
+      { name: 'Sumatra', pos: [-54, 0.2, -14], size: [12, 1.1, 4.2], rot: -0.45 },
+      { name: 'Jawa', pos: [-38, 0.2, -6], size: [14, 1.1, 3.2], rot: 0.1 },
+      { name: 'Kalimantan', pos: [-36, 0.2, -18], size: [9.5, 1.2, 8.5], rot: 0.15 },
+      { name: 'Sulawesi', pos: [-22, 0.2, -15], size: [5.5, 1.1, 7.5], rot: -0.2 },
+      { name: 'Papua', pos: [-10, 0.2, -12], size: [11, 1.3, 5.2], rot: 0.25 }
+    ];
+    islands.forEach(isl => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(...isl.size), islandMat);
+      m.position.set(...isl.pos);
+      m.rotation.y = isl.rot;
+      m.receiveShadow = true;
+      archiGroup.add(m);
+    });
+    scene.add(archiGroup);
+    registerInteractive(archiGroup, 'backbone', 'Backbone Serat Optik Nusantara', [-30, 5.5, -16]);
+
+    // ISP Data Center & Core Router (BGP / NOC)
+    const coreGroup = new THREE.Group();
+    coreGroup.position.set(-48, 0, 5);
+
+    const dcBase = new THREE.Mesh(
+      new THREE.BoxGeometry(12, 0.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 })
+    );
+    dcBase.position.y = 0.4;
+    coreGroup.add(dcBase);
+
+    const dcMain = new THREE.Mesh(
+      new THREE.BoxGeometry(10, 7.5, 7.5),
+      new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.3, metalness: 0.6 })
+    );
+    dcMain.position.y = 4.5;
+    dcMain.castShadow = true;
+    coreGroup.add(dcMain);
+
+    // Rak server menyala di bagian depan
+    for (let i = -3; i <= 3; i += 2) {
+      const rack = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 5, 0.4),
+        new THREE.MeshBasicMaterial({ color: i === 1 ? 0x10b981 : 0x00e5ff })
+      );
+      rack.position.set(i, 4.2, 3.85);
+      coreGroup.add(rack);
+    }
+
+    scene.add(coreGroup);
+    registerInteractive(coreGroup, 'ispCore', 'ISP Data Center & Core Router (BGP)', [-48, 10, 5]);
+
+    // Internet Exchange Point (IXP / IIX)
+    const ixpGroup = new THREE.Group();
+    ixpGroup.position.set(-28, 0, 9);
+
+    const ixpHex = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.2, 5.8, 5.5, 6),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 })
+    );
+    ixpHex.position.y = 2.8;
+    ixpHex.castShadow = true;
+    ixpGroup.add(ixpHex);
+
+    const ixpRing = new THREE.Mesh(
+      new THREE.TorusGeometry(5.5, 0.22, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0x10b981 })
+    );
+    ixpRing.rotation.x = Math.PI / 2;
+    ixpRing.position.y = 5.6;
+    ixpGroup.add(ixpRing);
+
+    // 3 Node ISP kecil terhubung ke IXP
+    const ispColors = [0x38bdf8, 0xa855f7, 0xf59e0b];
+    ispColors.forEach((col, idx) => {
+      const ang = (idx * Math.PI * 2) / 3 + 0.4;
+      const node = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 2.2, 2.2),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25 })
+      );
+      node.position.set(Math.cos(ang) * 8.5, 1.2, Math.sin(ang) * 8.5);
+      ixpGroup.add(node);
+    });
+
+    scene.add(ixpGroup);
+    registerInteractive(ixpGroup, 'ixp', 'Internet Exchange Point (Contoh: IIX)', [-28, 8.5, 9]);
+  }
+
+  // --- ZONA 3: DISTRIBUSI REGIONAL ISP (PoP, OLT, ODF) (x: 20) ---
+  function buildZone3Regional() {
+    const popGroup = new THREE.Group();
+    popGroup.position.set(20, 0, 0);
+
+    // Landasan kota
+    const cityPad = new THREE.Mesh(
+      new THREE.BoxGeometry(26, 1.0, 26),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+    );
+    cityPad.position.y = 0.0;
+    cityPad.receiveShadow = true;
+    popGroup.add(cityPad);
+
+    // Gedung Regional PoP dengan kaca depan transparan agar OLT & ODF terlihat
+    const popBack = new THREE.Mesh(
+      new THREE.BoxGeometry(11, 7, 7),
+      new THREE.MeshStandardMaterial({ color: 0x0f2942, roughness: 0.4, metalness: 0.4 })
+    );
+    popBack.position.set(0, 4, -2);
+    popBack.castShadow = true;
+    popGroup.add(popBack);
+
+    // Rak OLT (Cyan) & ODF (Emerald) di dalam
+    const oltRack = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 4.8, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x00e5ff, emissiveIntensity: 0.35 })
+    );
+    oltRack.position.set(-2.4, 3, 2.2);
+    popGroup.add(oltRack);
+
+    const odfRack = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 4.8, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0x047857, emissive: 0x10b981, emissiveIntensity: 0.35 })
+    );
+    odfRack.position.set(2.4, 3, 2.2);
+    popGroup.add(odfRack);
+
+    // Kabinet Distribusi Serat Optik (FDC) di luar gedung
+    const fdc = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 3.2, 1.6),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4 })
+    );
+    fdc.position.set(8.5, 2.1, 4);
+    popGroup.add(fdc);
+
+    scene.add(popGroup);
+    registerInteractive(popGroup, 'pop', 'Regional PoP (OLT, ODF & Kabinet)', [20, 9.5, 0]);
+  }
+
+  // Helper membuat pohon tropis Indonesia
+  function createTropicalTree(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0.5, z);
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.35, 4.5, 7),
+      new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 })
+    );
+    trunk.position.y = 2.25;
+    g.add(trunk);
+
+    const crown = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.9, 0),
+      new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 })
+    );
+    crown.position.y = 4.9;
+    g.add(crown);
+    return g;
+  }
+
+  // Helper membuat rumah bergaya Indonesia beratap genteng terakota
+  function createIndoHouse(x, z, rotY = 0) {
+    const h = new THREE.Group();
+    h.position.set(x, 0.5, z);
+    h.rotation.y = rotY;
+
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(6.5, 3.6, 5.2),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75 })
+    );
+    wall.position.y = 1.8;
+    wall.castShadow = true;
+    h.add(wall);
+
+    // Atap genteng terakota limas
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(5.3, 2.5, 4),
+      new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.7 })
+    );
+    roof.position.y = 4.85;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+    h.add(roof);
+
+    // Pintu & jendela
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 2.1, 0.15),
+      new THREE.MeshStandardMaterial({ color: 0x451a03 })
+    );
+    door.position.set(0, 1.05, 2.62);
+    h.add(door);
+
+    return h;
+  }
+
+  // --- ZONA 4: LINGKUNGAN PERUMAHAN INDONESIA (FTTH) (x: 62) ---
+  function buildZone4Neighborhood() {
+    const hoodGroup = new THREE.Group();
+    hoodGroup.position.set(62, 0, 0);
+
+    // Tanah perumahan
+    const ground = new THREE.Mesh(
+      new THREE.BoxGeometry(36, 1.0, 32),
+      new THREE.MeshStandardMaterial({ color: 0x143326, roughness: 0.9 })
+    );
+    ground.receiveShadow = true;
+    hoodGroup.add(ground);
+
+    // Jalan aspal perumahan
+    const road = new THREE.Mesh(
+      new THREE.BoxGeometry(36, 1.08, 6.5),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+    );
+    hoodGroup.add(road);
+
+    // Rumah-rumah Indonesia di sekitar jalan
+    hoodGroup.add(createIndoHouse(-10, -9, 0));
+    hoodGroup.add(createIndoHouse(2, -9, 0));
+    hoodGroup.add(createIndoHouse(-6, 9.5, Math.PI));
+    hoodGroup.add(createIndoHouse(8, 9.5, Math.PI));
+
+    // Pohon tropis
+    hoodGroup.add(createTropicalTree(-15, -7));
+    hoodGroup.add(createTropicalTree(12, -8));
+    hoodGroup.add(createTropicalTree(-14, 9));
+    hoodGroup.add(createTropicalTree(14, 8));
+
+    // Tiang telekomunikasi & kotak ODP (Interaktif)
+    const odpGroup = new THREE.Group();
+    [-11, 0, 11].forEach((px, idx) => {
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.24, 7.5, 8),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6 })
+      );
+      pole.position.set(px, 4.2, -3.8);
+      pole.castShadow = true;
+      odpGroup.add(pole);
+
+      if (idx === 1 || idx === 2) {
+        const odpBox = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 1.3, 0.7),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x00e5ff, emissiveIntensity: 0.35 })
+        );
+        odpBox.position.set(px, 5.2, -3.4);
+        odpGroup.add(odpBox);
+      }
+    });
+    hoodGroup.add(odpGroup);
+
+    scene.add(hoodGroup);
+    registerInteractive(odpGroup, 'odp', 'Tiang FTTH & Kotak ODP', [62, 8.8, -3.5]);
+  }
+
+  // --- ZONA 5: RUMAH PENGGUNA (CUTAWAY INTERIOR) (x: 102) ---
+  let wifiWaveMeshes = [];
+  function buildZone5EndUser() {
+    const homeGroup = new THREE.Group();
+    homeGroup.position.set(102, 0, 0);
+
+    // Lantai rumah cutaway (terbuka atapnya agar interior terlihat jelas)
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(18, 0.8, 16),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
+    );
+    floor.receiveShadow = true;
+    homeGroup.add(floor);
+
+    // Dinding belakang & samping (setengah transparan/rendah agar tidak menghalangi kamera)
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(18, 5, 0.5), wallMat);
+    backWall.position.set(0, 2.9, -7.75);
+    homeGroup.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5, 16), wallMat);
+    leftWall.position.set(-8.75, 2.9, 0);
+    homeGroup.add(leftWall);
+
+    // 1. ONT / ONU di dinding kiri
+    const ontGroup = new THREE.Group();
+    ontGroup.position.set(-6.5, 2.2, -5.8);
+    const ontBox = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 0.65, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, emissive: 0x00e5ff, emissiveIntensity: 0.3 })
+    );
+    ontGroup.add(ontBox);
+    const ontLed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.12, 0.1),
+      new THREE.MeshBasicMaterial({ color: 0x10b981 })
+    );
+    ontLed.position.set(0, 0.1, 0.72);
+    ontGroup.add(ontLed);
+    homeGroup.add(ontGroup);
+    registerInteractive(ontGroup, 'ont', 'ONT / ONU (Optik → Ethernet)', [95.5, 4.6, -5.8]);
+
+    // 2. Router Wi-Fi di meja tengah
+    const routerGroup = new THREE.Group();
+    routerGroup.position.set(-1.5, 2.2, -5.2);
+    const routerBody = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.55, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xa855f7, emissiveIntensity: 0.35 })
+    );
+    routerGroup.add(routerBody);
+    [-0.8, 0.8].forEach(ax => {
+      const ant = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.08, 1.5, 6),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8 })
+      );
+      ant.position.set(ax, 0.9, -0.4);
+      routerGroup.add(ant);
+    });
+    homeGroup.add(routerGroup);
+    registerInteractive(routerGroup, 'router', 'Router Wi-Fi Rumah', [100.5, 5.2, -5.2]);
+
+    // Gelombang Wi-Fi animasi
+    for (let i = 0; i < 3; i++) {
+      const wRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.0, 1.25, 32),
+        new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      wRing.rotation.x = -Math.PI / 2;
+      wRing.position.set(100.5, 2.6, -5.2);
+      wRing.userData.phase = i / 3;
+      scene.add(wRing);
+      wifiWaveMeshes.push(wRing);
+    }
+
+    // 3. Perangkat Pengguna (Desktop PC, Laptop, Smartphone, Smart TV)
+    const devGroup = new THREE.Group();
+
+    // Desktop PC (Ethernet)
+    const pcMonitor = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 1.9, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.45 })
+    );
+    pcMonitor.position.set(-5.2, 2.4, 3.2);
+    devGroup.add(pcMonitor);
+
+    // Laptop (Wi-Fi)
+    const laptopBase = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 0.15, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
+    );
+    laptopBase.position.set(0.5, 1.5, 2.8);
+    devGroup.add(laptopBase);
+    const laptopScreen = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 1.3, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x00e5ff, emissiveIntensity: 0.35 })
+    );
+    laptopScreen.position.set(0.5, 2.15, 2.15);
+    laptopScreen.rotation.x = -0.2;
+    devGroup.add(laptopScreen);
+
+    // Smartphone (Wi-Fi)
+    const phone = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 1.35, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0xa855f7, emissiveIntensity: 0.45 })
+    );
+    phone.position.set(4.2, 1.8, 3.8);
+    devGroup.add(phone);
+
+    // Smart TV (Wi-Fi)
+    const tv = new THREE.Mesh(
+      new THREE.BoxGeometry(4.8, 2.7, 0.25),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.35 })
+    );
+    tv.position.set(5.2, 2.9, -4.5);
+    devGroup.add(tv);
+
+    homeGroup.add(devGroup);
+    registerInteractive(devGroup, 'devices', 'Perangkat Pengguna (PC, Laptop, HP, TV)', [105, 5.2, 2.8]);
+
+    scene.add(homeGroup);
+  }
+
+  const globeObj = buildZone1Global();
+  buildZone2National();
+  buildZone3Regional();
+  buildZone4Neighborhood();
+  buildZone5EndUser();
+
+  /* =========================================================================
+     5. JALUR KABEL SERAT OPTIK & SISTEM PAKET DATA REAL-TIME (INSTANCEDMESH)
+     ========================================================================= */
+  const mainPathPoints = [
+    new THREE.Vector3(-92, 10, 0),    // Globe
+    new THREE.Vector3(-82, 0.4, 2),   // Kabel Bawah Laut
+    new THREE.Vector3(-72, 2.5, 0),   // CLS
+    new THREE.Vector3(-48, 3.5, 5),   // ISP Core
+    new THREE.Vector3(-28, 3.5, 9),   // IXP / IIX
+    new THREE.Vector3(-12, 1.2, -8),  // Backbone Nusantara
+    new THREE.Vector3(20, 3.5, 1),    // Regional PoP / OLT
+    new THREE.Vector3(51, 5.2, -3.5), // Tiang 1
+    new THREE.Vector3(62, 5.2, -3.5), // ODP Tengah
+    new THREE.Vector3(73, 5.2, -3.5), // ODP Ujung
+    new THREE.Vector3(95.5, 2.4, -5.8), // ONT Rumah
+    new THREE.Vector3(100.5, 2.4, -5.2) // Router Rumah
+  ];
+
+  const mainCurve = new THREE.CatmullRomCurve3(mainPathPoints);
+
+  // Gambar jalur kabel utama (Cyan Fiber-Optic)
+  function addTube(curve, color, radius = 0.18, opacity = 0.85) {
+    const geo = new THREE.TubeGeometry(curve, 120, radius, 8, false);
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+    const mesh = new THREE.Mesh(geo, mat);
+    lineGroup.add(mesh);
+    return mesh;
+  }
+
+  addTube(mainCurve, 0x00e5ff, 0.2, 0.85);
+
+  // Jalur sekunder: Backbone antarpulau
+  const backboneCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-54, 1.1, -14),
+    new THREE.Vector3(-38, 1.1, -6),
+    new THREE.Vector3(-36, 1.2, -18),
+    new THREE.Vector3(-22, 1.1, -15),
+    new THREE.Vector3(-10, 1.2, -12),
+    new THREE.Vector3(20, 2.8, -2)
+  ]);
+  addTube(backboneCurve, 0x38bdf8, 0.14, 0.65);
+
+  // Jalur lokal rumah: Router -> Desktop (Ethernet)
+  const ethCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(100.5, 2.2, -5.2),
+    new THREE.Vector3(96.8, 1.2, -1.0),
+    new THREE.Vector3(96.8, 2.2, 3.2)
+  ]);
+  addTube(ethCurve, 0x10b981, 0.09, 0.8);
+
+  // InstancedMesh untuk Paket Data (Optimal untuk performa)
+  const MAX_PACKETS = 140;
+  let activePacketCount = 90;
+  const packetGeo = new THREE.SphereGeometry(0.42, 10, 10);
+  const packetMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const packetMesh = new THREE.InstancedMesh(packetGeo, packetMat, MAX_PACKETS);
+  scene.add(packetMesh);
+
+  const packetData = [];
+  const dummy = new THREE.Object3D();
+  const colorCyan = new THREE.Color(0x00e5ff);
+  const colorEmerald = new THREE.Color(0x10b981);
+  const colorOrange = new THREE.Color(0xf59e0b);
+  const colorPurple = new THREE.Color(0xa855f7);
+
+  for (let i = 0; i < MAX_PACKETS; i++) {
+    const isUpload = i % 3 === 0;
+    const isBackbone = i % 5 === 0;
+    packetData.push({
+      t: Math.random(),
+      speed: (0.045 + Math.random() * 0.035) * (isUpload ? -1 : 1),
+      curve: isBackbone ? backboneCurve : mainCurve,
+      color: isBackbone ? colorCyan : (isUpload ? colorOrange : colorEmerald)
+    });
+    packetMesh.setColorAt(i, packetData[i].color);
+  }
+  packetMesh.instanceColor.needsUpdate = true;
+
+  /* =========================================================================
+     6. TRANSISI KAMERA HALUS & RAYCASTING INTERAKSI 3D
+     ========================================================================= */
+  let camAnim = null;
+
+  function flyTo(posArr, targetArr) {
+    camAnim = {
+      startPos: camera.position.clone(),
+      endPos: new THREE.Vector3(...posArr),
+      startTarget: controls.target.clone(),
+      endTarget: new THREE.Vector3(...targetArr),
+      progress: 0
+    };
+  }
+
+  // Raycaster klik objek
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let pointerDownPos = { x: 0, y: 0 };
+
+  renderer.domElement.addEventListener('pointerdown', e => {
+    pointerDownPos = { x: e.clientX, y: e.clientY };
+  });
+
+  renderer.domElement.addEventListener('pointerup', e => {
+    const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+    if (dist > 6) return; // Abaikan jika sedang drag orbit
+
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(clickableMeshes, false);
+    if (hits.length > 0) {
+      const key = hits[0].object.userData.infraKey;
+      if (key && INFRA_OBJECTS[key]) {
+        selectInfraObject(key);
+      }
+    }
+  });
+
+  function highlightObject(key) {
+    // Reset highlight sebelumnya
+    Object.values(selectableGroups).forEach(grp => {
+      grp.traverse(child => {
+        if (child.isMesh && child.material && child.material.emissive && child.userData.origEmissive !== undefined) {
+          child.material.emissive.setHex(child.userData.origEmissive);
+        }
+      });
+    });
+
+    if (key && selectableGroups[key]) {
+      selectableGroups[key].traverse(child => {
+        if (child.isMesh && child.material && child.material.emissive) {
+          if (child.userData.origEmissive === undefined) {
+            child.userData.origEmissive = child.material.emissive.getHex();
+          }
+          child.material.emissive.setHex(0xff8c00);
+        }
+      });
+    }
+  }
+
+  /* =========================================================================
+     7. LABEL 3D MELAYANG (HTML OVERLAY)
+     ========================================================================= */
+  const labelsLayer = document.getElementById('labels-layer');
+  const labelElements = labelAnchors.map(anchor => {
+    const el = document.createElement('div');
+    el.className = 'scene-label';
+    el.textContent = anchor.text;
+    el.addEventListener('click', () => selectInfraObject(anchor.key));
+    labelsLayer.appendChild(el);
+    return { ...anchor, el };
+  });
+
+  function updateFloatingLabels() {
+    if (!state.showLabels) {
+      labelsLayer.style.display = 'none';
+      return;
+    }
+    labelsLayer.style.display = 'block';
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const v = new THREE.Vector3();
+
+    labelElements.forEach(item => {
+      v.copy(item.pos).project(camera);
+      if (v.z > 1 || v.x < -1.05 || v.x > 1.05 || v.y < -1.05 || v.y > 1.05) {
+        item.el.style.display = 'none';
+      } else {
+        item.el.style.display = 'block';
+        item.el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
+        item.el.style.top = ((-v.y * 0.5 + 0.5) * h) + 'px';
+        item.el.classList.toggle('selected', state.selectedObjectKey === item.key);
+      }
+    });
+  }
+
+  /* =========================================================================
+     8. UI RENDERING: TAHAP, TOPOLOGI MINI, PROGRES, SIMULASI DATA
+     ========================================================================= */
+  const stageListEl = document.getElementById('stage-list');
+  const timelineDotsEl = document.getElementById('timeline-dots');
+  const infraChipsEl = document.getElementById('infra-chips');
+
+  function initUILists() {
+    // Daftar 8 tahap di sidebar kiri & timeline bawah
+    STAGES.forEach((st, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'stage-item';
+      btn.dataset.idx = idx;
+      btn.innerHTML = `<span class="stage-num">${st.id}</span><span class="stage-name">${st.shortName}</span>`;
+      btn.addEventListener('click', () => goToStage(idx));
+      stageListEl.appendChild(btn);
+
+      const dot = document.createElement('button');
+      dot.className = 't-dot';
+      dot.textContent = st.id;
+      dot.title = st.title;
+      dot.dataset.idx = idx;
+      dot.addEventListener('click', () => goToStage(idx));
+      timelineDotsEl.appendChild(dot);
+    });
+
+    // Chip inspeksi cepat objek infrastruktur
+    Object.entries(INFRA_OBJECTS).forEach(([key, obj]) => {
+      const chip = document.createElement('button');
+      chip.className = 'chip';
+      chip.textContent = obj.name.split(' (')[0];
+      chip.addEventListener('click', () => selectInfraObject(key));
+      infraChipsEl.appendChild(chip);
+    });
+  }
+
+  function updateProgressUI() {
+    const visited = state.visitedStages.size;
+    const totalPct = Math.round(((visited / STAGES.length) * 0.7 + (state.quizDoneCount / QUIZ_DATA.length) * 0.3) * 100);
+    document.getElementById('progress-percent').textContent = totalPct + '%';
+    document.getElementById('progress-fill').style.width = totalPct + '%';
+    document.getElementById('progress-detail').textContent = `${visited}/8 Tahap • Kuis: ${state.quizScore}/${QUIZ_DATA.length}`;
+  }
+
+  function renderRightPanel() {
+    const badge = document.getElementById('info-badge');
+    const title = document.getElementById('info-title');
+    const exp = document.getElementById('info-explanation');
+    const specs = document.getElementById('info-specs');
+    const backBtn = document.getElementById('btn-back-to-stage');
+    const heading = document.getElementById('right-panel-heading');
+
+    if (state.selectedObjectKey && INFRA_OBJECTS[state.selectedObjectKey]) {
+      const obj = INFRA_OBJECTS[state.selectedObjectKey];
+      heading.textContent = 'Inspeksi Infrastruktur 3D';
+      backBtn.style.display = 'inline-flex';
+      badge.className = 'info-badge object-badge';
+      badge.textContent = obj.zone;
+      title.textContent = obj.name;
+      exp.innerHTML = `<p>${state.explanationMode === 'simple' ? obj.simple : obj.tech}</p>`;
+      specs.innerHTML = obj.specs.map(s => `<div class="spec-item"><div class="spec-label">${s.label}</div><div class="spec-val">${s.val}</div></div>`).join('');
+    } else {
+      const st = STAGES[state.currentStage];
+      heading.textContent = 'Informasi Tahap';
+      backBtn.style.display = 'none';
+      badge.className = 'info-badge';
+      badge.textContent = `TAHAP ${st.id} DARI 8 • MODE ${state.explanationMode === 'simple' ? 'SEDERHANA' : 'TEKNIS'}`;
+      title.textContent = st.title;
+      exp.innerHTML = state.explanationMode === 'simple' ? st.simple : st.tech;
+      specs.innerHTML = st.specs.map(s => `<div class="spec-item"><div class="spec-label">${s.label}</div><div class="spec-val">${s.val}</div></div>`).join('');
+    }
+  }
+
+  function goToStage(idx) {
+    state.currentStage = Math.max(0, Math.min(STAGES.length - 1, idx));
+    state.visitedStages.add(state.currentStage);
+    state.selectedObjectKey = null;
+    highlightObject(null);
+
+    const st = STAGES[state.currentStage];
+    flyTo(st.camPos, st.camTarget);
+
+    document.getElementById('top-stage-badge').textContent = `Tahap ${st.id}/8: ${st.shortName}`;
+
+    // Update tombol sidebar & timeline
+    document.querySelectorAll('.stage-item').forEach((el, i) => {
+      el.classList.toggle('active', i === state.currentStage);
+      el.classList.toggle('visited', state.visitedStages.has(i) && i !== state.currentStage);
+    });
+    document.querySelectorAll('.t-dot').forEach((el, i) => {
+      el.classList.toggle('active', i === state.currentStage);
+      el.classList.toggle('done', state.visitedStages.has(i) && i !== state.currentStage);
+    });
+    document.getElementById('timeline-fill').style.width = ((state.currentStage / (STAGES.length - 1)) * 100) + '%';
+
+    renderRightPanel();
+    updateProgressUI();
+  }
+
+  function selectInfraObject(key) {
+    state.selectedObjectKey = key;
+    highlightObject(key);
+    const obj = INFRA_OBJECTS[key];
+    if (obj && STAGES[obj.stageIndex]) {
+      const st = STAGES[obj.stageIndex];
+      flyTo(st.camPos, st.camTarget);
+    }
+    renderRightPanel();
+    // Buka sidebar kanan di layar kecil
+    document.getElementById('right-sidebar').classList.add('open');
+  }
+
+  // Mini Topologi Animasi di Sidebar Kanan
+  const topoCanvas = document.getElementById('mini-topology');
+  const topoCtx = topoCanvas.getContext('2d');
+  const topoNodes = ['Global', 'Core', 'IXP', 'Backb', 'PoP', 'ODP', 'ONT', 'User'];
+
+  function drawMiniTopology(timeSec) {
+    const w = topoCanvas.width;
+    const h = topoCanvas.height;
+    topoCtx.clearRect(0, 0, w, h);
+
+    const padX = 20;
+    const stepX = (w - padX * 2) / (topoNodes.length - 1);
+    const cy = 48;
+
+    // Garis penghubung
+    topoCtx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+    topoCtx.lineWidth = 2;
+    topoCtx.beginPath();
+    topoCtx.moveTo(padX, cy);
+    topoCtx.lineTo(w - padX, cy);
+    topoCtx.stroke();
+
+    // Paket bergerak di topologi mini
+    const p1 = (timeSec * 0.25 * state.speed) % 1;
+    const p2 = 1 - ((timeSec * 0.18 * state.speed) % 1);
+    topoCtx.fillStyle = '#10b981';
+    topoCtx.beginPath(); topoCtx.arc(padX + p1 * (w - padX * 2), cy, 4, 0, Math.PI * 2); topoCtx.fill();
+    topoCtx.fillStyle = '#f59e0b';
+    topoCtx.beginPath(); topoCtx.arc(padX + p2 * (w - padX * 2), cy, 3.5, 0, Math.PI * 2); topoCtx.fill();
+
+    // Node 8 tahap
+    topoNodes.forEach((lbl, i) => {
+      const x = padX + i * stepX;
+      const isActive = i === state.currentStage;
+      topoCtx.fillStyle = isActive ? '#00e5ff' : '#0f172a';
+      topoCtx.strokeStyle = isActive ? '#ffffff' : '#38bdf8';
+      topoCtx.lineWidth = isActive ? 2.5 : 1.5;
+      topoCtx.beginPath();
+      topoCtx.arc(x, cy, isActive ? 7 : 5, 0, Math.PI * 2);
+      topoCtx.fill();
+      topoCtx.stroke();
+
+      topoCtx.fillStyle = isActive ? '#00e5ff' : '#94a3b8';
+      topoCtx.font = isActive ? 'bold 9.5px Inter' : '9px Inter';
+      topoCtx.textAlign = 'center';
+      topoCtx.fillText(lbl, x, cy + 22);
+    });
+  }
+
+  // Simulasikan Perjalanan Data
+  function runDataSimulation(simKey) {
+    const sim = SIM_SCENARIOS[simKey];
+    if (!sim) return;
+
+    if (state.activeSimTimer) clearInterval(state.activeSimTimer);
+    document.querySelectorAll('.sim-btn').forEach(b => b.classList.toggle('running', b.dataset.sim === simKey));
+
+    const banner = document.getElementById('narration-banner');
+    const titleEl = document.getElementById('narration-title');
+    const textEl = document.getElementById('narration-text');
+    banner.classList.add('show');
+    titleEl.textContent = sim.title;
+
+    let stepIdx = 0;
+    const showStep = () => {
+      const step = sim.steps[stepIdx];
+      textEl.textContent = step.text;
+      goToStage(step.focus);
+      stepIdx++;
+      if (stepIdx >= sim.steps.length) {
+        clearInterval(state.activeSimTimer);
+        state.activeSimTimer = null;
+      }
+    };
+    showStep();
+    state.activeSimTimer = setInterval(showStep, 3400);
+  }
+
+  /* =========================================================================
+     9. LAB DEMO INTERAKTIF (5 DEMO: SERAT OPTIK, ROUTER, DNS, WI-FI, DL/UL)
+     ========================================================================= */
+  const demoCanvas = document.getElementById('demo-canvas');
+  const demoCtx = demoCanvas.getContext('2d');
+  const demoControlsEl = document.getElementById('demo-controls');
+  const demoDescEl = document.getElementById('demo-description');
+  let demoAnimId = null;
+  let demoTime = 0;
+
+  const DEMO_INFO = {
+    fiber: {
+      desc: '<strong>Cara Kerja Serat Optik (Pemantulan Internal Total):</strong> Cahaya laser melaju di dalam inti kaca (<em>Core</em>) dan terus dipantulkan oleh lapisan pelindung (<em>Cladding</em>) sehingga sinyal tidak bocor keluar meskipun kabel melengkung.'
+    },
+    router: {
+      desc: '<strong>Cara Kerja Router:</strong> Router membaca alamat IP tujuan pada setiap paket data yang masuk, mencocokkannya dengan <em>Routing Table</em>, lalu meneruskan paket ke port jalur yang paling tepat.'
+    },
+    dns: {
+      desc: '<strong>Cara Kerja DNS (Domain Name System):</strong> Saat kamu mengetik nama website (misal <code>belajar.id</code>), browser bertanya ke DNS Resolver untuk menerjemahkannya menjadi alamat IP (misal <code>103.45.12.8</code>) agar komputer tahu ke server mana harus terhubung.'
+    },
+    wifi: {
+      desc: '<strong>Cara Kerja Wi-Fi:</strong> Router memancarkan gelombang radio ke perangkat sekitar. Dinding/halangan, jarak, dan pilihan pita frekuensi (2.4 GHz lebih jauh namun lebih lambat; 5 GHz lebih cepat namun jangkauan lebih pendek) memengaruhi kualitas sinyal.'
+    },
+    dlul: {
+      desc: '<strong>Download vs Upload:</strong> <em>Download</em> (hijau) adalah aliran data dari internet menuju perangkatmu (menonton video, membuka web). <em>Upload</em> (oranye) adalah aliran data dari perangkatmu menuju internet (mengirim foto, kamera video call).'
+    }
+  };
+
+  function setupDemo(key) {
+    state.activeDemo = key;
+    document.querySelectorAll('#demo-tabs button').forEach(b => b.classList.toggle('active', b.dataset.demo === key));
+    demoDescEl.innerHTML = DEMO_INFO[key].desc;
+
+    if (key === 'wifi') {
+      demoControlsEl.innerHTML = `
+        <button class="btn ${state.wifiWall ? 'active' : ''}" id="btn-demo-wall">🧱 ${state.wifiWall ? 'Hapus Dinding Penghalang' : 'Tambah Dinding Penghalang'}</button>
+        <button class="btn ${state.wifiFreq === '2.4ghz' ? 'active' : ''}" id="btn-demo-24">2.4 GHz (Jangkauan Luas)</button>
+        <button class="btn ${state.wifiFreq === '5ghz' ? 'active' : ''}" id="btn-demo-5">5 GHz (Kecepatan Tinggi)</button>
+      `;
+      document.getElementById('btn-demo-wall').onclick = () => { state.wifiWall = !state.wifiWall; setupDemo('wifi'); };
+      document.getElementById('btn-demo-24').onclick = () => { state.wifiFreq = '2.4ghz'; setupDemo('wifi'); };
+      document.getElementById('btn-demo-5').onclick = () => { state.wifiFreq = '5ghz'; setupDemo('wifi'); };
+    } else {
+      demoControlsEl.innerHTML = `<span style="font-size:12px; color:var(--text-muted);">Animasi real-time berjalan otomatis.</span>`;
+    }
+  }
+
+  function renderDemoFrame() {
+    demoTime += 0.025;
+    const w = demoCanvas.width;
+    const h = demoCanvas.height;
+    demoCtx.clearRect(0, 0, w, h);
+
+    if (state.activeDemo === 'fiber') {
+      // Cladding & Core
+      demoCtx.fillStyle = '#0f2942';
+      demoCtx.fillRect(40, 75, w - 80, 160);
+      demoCtx.fillStyle = '#082032';
+      demoCtx.fillRect(40, 115, w - 80, 80);
+      demoCtx.strokeStyle = '#38bdf8';
+      demoCtx.lineWidth = 2;
+      demoCtx.strokeRect(40, 115, w - 80, 80);
+
+      demoCtx.fillStyle = '#94a3b8';
+      demoCtx.font = 'bold 12px Inter';
+      demoCtx.fillText('CLADDING (Lapisan Pemantul)', 55, 98);
+      demoCtx.fillStyle = '#00e5ff';
+      demoCtx.fillText('CORE (Inti Serat Kaca)', 55, 134);
+
+      // Sinar laser memantul zig-zag
+      demoCtx.strokeStyle = '#00e5ff';
+      demoCtx.lineWidth = 3;
+      demoCtx.beginPath();
+      const segs = 6;
+      const dx = (w - 80) / segs;
+      for (let i = 0; i <= segs; i++) {
+        const x = 40 + i * dx;
+        const y = i % 2 === 0 ? 120 : 190;
+        if (i === 0) demoCtx.moveTo(x, y); else demoCtx.lineTo(x, y);
+      }
+      demoCtx.stroke();
+
+      // Pulsa cahaya berjalan
+      const t = (demoTime * 0.4) % 1;
+      const totalSeg = t * segs;
+      const sIdx = Math.floor(totalSeg);
+      const localT = totalSeg - sIdx;
+      const px = 40 + (sIdx + localT) * dx;
+      const y1 = sIdx % 2 === 0 ? 120 : 190;
+      const y2 = (sIdx + 1) % 2 === 0 ? 120 : 190;
+      const py = y1 + (y2 - y1) * localT;
+
+      demoCtx.fillStyle = '#ffffff';
+      demoCtx.shadowColor = '#00e5ff';
+      demoCtx.shadowBlur = 16;
+      demoCtx.beginPath(); demoCtx.arc(px, py, 7, 0, Math.PI * 2); demoCtx.fill();
+      demoCtx.shadowBlur = 0;
+    }
+    else if (state.activeDemo === 'router') {
+      // Router di tengah
+      demoCtx.fillStyle = '#172554';
+      demoCtx.strokeStyle = '#00e5ff';
+      demoCtx.lineWidth = 2;
+      demoCtx.fillRect(320, 105, 160, 100);
+      demoCtx.strokeRect(320, 105, 160, 100);
+      demoCtx.fillStyle = '#fff';
+      demoCtx.font = 'bold 14px Inter';
+      demoCtx.fillText('ROUTER', 370, 145);
+      demoCtx.font = '11px Inter';
+      demoCtx.fillStyle = '#38bdf8';
+      demoCtx.fillText('Cek Tabel Routing', 350, 170);
+
+      // Jalur masuk & 3 jalur keluar
+      const outs = [
+        { y: 65, lbl: 'Port A (Jaringan Lokal)', col: '#10b981' },
+        { y: 155, lbl: 'Port B (IXP / IIX)', col: '#00e5ff' },
+        { y: 245, lbl: 'Port C (Gerbang Global)', col: '#f59e0b' }
+      ];
+      demoCtx.strokeStyle = 'rgba(148,163,184,0.45)';
+      demoCtx.beginPath(); demoCtx.moveTo(60, 155); demoCtx.lineTo(320, 155); demoCtx.stroke();
+      outs.forEach(o => {
+        demoCtx.strokeStyle = o.col;
+        demoCtx.beginPath(); demoCtx.moveTo(480, 155); demoCtx.lineTo(680, o.y); demoCtx.stroke();
+        demoCtx.fillStyle = o.col;
+        demoCtx.font = 'bold 12px Inter';
+        demoCtx.fillText(o.lbl, 595, o.y - 10);
+      });
+
+      // Paket masuk & diarahkan
+      const cycle = (demoTime * 0.5) % 3;
+      const targetIdx = Math.floor(cycle);
+      const frac = cycle - targetIdx;
+      const col = outs[targetIdx].col;
+      let px, py;
+      if (frac < 0.45) {
+        const k = frac / 0.45;
+        px = 60 + k * 260; py = 155;
+      } else {
+        const k = (frac - 0.45) / 0.55;
+        px = 480 + k * 200; py = 155 + k * (outs[targetIdx].y - 155);
+      }
+      demoCtx.fillStyle = col;
+      demoCtx.beginPath(); demoCtx.arc(px, py, 8, 0, Math.PI * 2); demoCtx.fill();
+    }
+    else if (state.activeDemo === 'dns') {
+      const boxes = [
+        { x: 60, y: 115, w: 150, h: 75, t: 'Browser Pengguna', sub: 'ketik: belajar.id', col: '#38bdf8' },
+        { x: 325, y: 40, w: 150, h: 75, t: 'DNS Resolver', sub: 'Cari IP belajar.id', col: '#a855f7' },
+        { x: 590, y: 115, w: 150, h: 75, t: 'Server Website', sub: 'IP: 103.45.12.8', col: '#10b981' }
+      ];
+      boxes.forEach(b => {
+        demoCtx.fillStyle = '#0f172a';
+        demoCtx.strokeStyle = b.col;
+        demoCtx.lineWidth = 2;
+        demoCtx.fillRect(b.x, b.y, b.w, b.h);
+        demoCtx.strokeRect(b.x, b.y, b.w, b.h);
+        demoCtx.fillStyle = '#fff'; demoCtx.font = 'bold 13px Inter';
+        demoCtx.fillText(b.t, b.x + 12, b.y + 30);
+        demoCtx.fillStyle = b.col; demoCtx.font = '11px Inter';
+        demoCtx.fillText(b.sub, b.x + 12, b.y + 52);
+      });
+
+      const step = (demoTime * 0.45) % 3;
+      demoCtx.font = 'bold 12px Inter';
+      if (step < 1) {
+        const px = 210 + step * 115, py = 140 - step * 60;
+        demoCtx.fillStyle = '#f59e0b';
+        demoCtx.beginPath(); demoCtx.arc(px, py, 7, 0, Math.PI * 2); demoCtx.fill();
+        demoCtx.fillText('1. Tanya IP belajar.id?', 220, 250);
+      } else if (step < 2) {
+        const k = step - 1;
+        const px = 325 - k * 115, py = 80 + k * 60;
+        demoCtx.fillStyle = '#a855f7';
+        demoCtx.beginPath(); demoCtx.arc(px, py, 7, 0, Math.PI * 2); demoCtx.fill();
+        demoCtx.fillText('2. Jawaban DNS: IP-nya adalah 103.45.12.8', 220, 250);
+      } else {
+        const k = step - 2;
+        const px = 210 + k * 380, py = 152;
+        demoCtx.fillStyle = '#10b981';
+        demoCtx.beginPath(); demoCtx.arc(px, py, 7, 0, Math.PI * 2); demoCtx.fill();
+        demoCtx.fillText('3. Browser terhubung langsung ke Server 103.45.12.8!', 220, 250);
+      }
+    }
+    else if (state.activeDemo === 'wifi') {
+      const rx = 140, ry = 155;
+      demoCtx.fillStyle = '#0f172a';
+      demoCtx.strokeStyle = '#a855f7';
+      demoCtx.lineWidth = 2;
+      demoCtx.fillRect(rx - 30, ry - 20, 60, 40);
+      demoCtx.strokeRect(rx - 30, ry - 20, 60, 40);
+      demoCtx.fillStyle = '#fff'; demoCtx.font = 'bold 12px Inter';
+      demoCtx.fillText('Router', rx - 20, ry + 4);
+
+      const maxR = state.wifiFreq === '2.4ghz' ? 520 : 350;
+      const spd = state.wifiFreq === '2.4ghz' ? 1.1 : 1.9;
+      for (let i = 0; i < 4; i++) {
+        const r = ((demoTime * 90 * spd + i * (maxR / 4)) % maxR);
+        let alpha = 1 - r / maxR;
+        if (state.wifiWall && rx + r > 390) alpha *= 0.25;
+        demoCtx.strokeStyle = `rgba(168, 85, 247, ${alpha})`;
+        demoCtx.lineWidth = 3;
+        demoCtx.beginPath();
+        demoCtx.arc(rx, ry, r, -0.7, 0.7);
+        demoCtx.stroke();
+      }
+
+      if (state.wifiWall) {
+        demoCtx.fillStyle = '#64748b';
+        demoCtx.fillRect(390, 45, 18, 220);
+        demoCtx.fillStyle = '#fff'; demoCtx.font = 'bold 11px Inter';
+        demoCtx.fillText('Dinding Beton (Melemahkan Sinyal)', 325, 34);
+      }
+
+      demoCtx.fillStyle = '#38bdf8';
+      demoCtx.fillRect(580, 125, 90, 60);
+      demoCtx.fillStyle = '#050b18'; demoCtx.font = 'bold 12px Inter';
+      demoCtx.fillText('Laptop', 604, 159);
+      const strength = state.wifiWall ? (state.wifiFreq === '2.4ghz' ? 'Sedang' : 'Lemah') : (state.wifiFreq === '2.4ghz' ? 'Kuat' : 'Sangat Cepat');
+      demoCtx.fillStyle = '#e2e8f0';
+      demoCtx.fillText(`Sinyal (${state.wifiFreq.toUpperCase()}): ${strength}`, 535, 212);
+    }
+    else if (state.activeDemo === 'dlul') {
+      // Jalur Download (Atas) & Upload (Bawah)
+      demoCtx.fillStyle = '#10b981'; demoCtx.font = 'bold 13px Inter';
+      demoCtx.fillText('DOWNLOAD (Dari Internet → Perangkat Kamu)', 240, 82);
+      demoCtx.strokeStyle = 'rgba(16, 185, 129, 0.4)'; demoCtx.lineWidth = 10;
+      demoCtx.beginPath(); demoCtx.moveTo(120, 105); demoCtx.lineTo(680, 105); demoCtx.stroke();
+
+      demoCtx.fillStyle = '#f59e0b';
+      demoCtx.fillText('UPLOAD (Dari Perangkat Kamu → Internet)', 250, 200);
+      demoCtx.strokeStyle = 'rgba(245, 158, 11, 0.4)'; demoCtx.lineWidth = 10;
+      demoCtx.beginPath(); demoCtx.moveTo(120, 225); demoCtx.lineTo(680, 225); demoCtx.stroke();
+
+      for (let i = 0; i < 6; i++) {
+        const dx = 120 + ((demoTime * 160 + i * 95) % 560);
+        demoCtx.fillStyle = '#10b981';
+        demoCtx.beginPath(); demoCtx.arc(dx, 105, 7, 0, Math.PI * 2); demoCtx.fill();
+
+        const ux = 680 - ((demoTime * 115 + i * 110) % 560);
+        demoCtx.fillStyle = '#f59e0b';
+        demoCtx.beginPath(); demoCtx.arc(ux, 225, 6, 0, Math.PI * 2); demoCtx.fill();
+      }
+      demoCtx.fillStyle = '#fff'; demoCtx.font = 'bold 13px Inter';
+      demoCtx.fillText('SERVER', 45, 170);
+      demoCtx.fillText('RUMAH', 705, 170);
+    }
+
+    if (document.getElementById('modal-lab').classList.contains('open')) {
+      demoAnimId = requestAnimationFrame(renderDemoFrame);
+    }
+  }
+
+  /* =========================================================================
+     10. GLOSARIUM & KUIS EDUKATIF
+     ========================================================================= */
+  function renderGlossary(filter = '') {
+    const list = document.getElementById('glossary-list');
+    const q = filter.trim().toLowerCase();
+    const items = GLOSSARY.filter(g => g.term.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q));
+    list.innerHTML = items.length
+      ? items.map(g => `<div class="glossary-item"><div class="glossary-term">${g.term}</div><div style="font-size:12px;color:#cbd5e1;">${g.desc}</div></div>`).join('')
+      : `<p style="color:var(--text-muted);">Istilah tidak ditemukan.</p>`;
+  }
+
+  function renderQuiz() {
+    const container = document.getElementById('quiz-container');
+    if (state.quizIndex >= QUIZ_DATA.length) {
+      container.innerHTML = `
+        <div style="text-align:center; padding: 16px;">
+          <h3 style="font-size:20px; color:var(--cyan); margin-bottom:8px;">Kuis Selesai!</h3>
+          <p style="font-size:15px; margin-bottom:14px;">Skor kamu: <strong>${state.quizScore} dari ${QUIZ_DATA.length}</strong></p>
+          <button class="btn btn-primary" id="btn-retry-quiz">Ulangi Kuis</button>
+        </div>
+      `;
+      document.getElementById('btn-retry-quiz').onclick = () => {
+        state.quizIndex = 0; state.quizScore = 0; state.quizAnswered = false;
+        renderQuiz();
+      };
+      return;
+    }
+
+    const q = QUIZ_DATA[state.quizIndex];
+    container.innerHTML = `
+      <div style="font-size:12px; color:var(--cyan); margin-bottom:6px;">Pertanyaan ${state.quizIndex + 1} dari ${QUIZ_DATA.length} • Skor: ${state.quizScore}</div>
+      <h3 style="font-size:15px; margin-bottom:12px;">${q.q}</h3>
+      <div id="quiz-opts"></div>
+      <div id="quiz-feedback" style="margin-top:10px; font-size:12.5px;"></div>
+    `;
+    const optsEl = document.getElementById('quiz-opts');
+    q.opts.forEach((opt, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'quiz-option';
+      btn.textContent = opt;
+      btn.onclick = () => {
+        if (state.quizAnswered) return;
+        state.quizAnswered = true;
+        state.quizDoneCount = Math.max(state.quizDoneCount, state.quizIndex + 1);
+        const isCorrect = i === q.ans;
+        if (isCorrect) state.quizScore++;
+        btn.classList.add(isCorrect ? 'correct' : 'wrong');
+        if (!isCorrect) optsEl.children[q.ans].classList.add('correct');
+
+        document.getElementById('quiz-feedback').innerHTML = `
+          <div class="info-box" style="margin-bottom:10px;">
+            <strong>${isCorrect ? '✅ Benar!' : '❌ Kurang Tepat.'}</strong> ${q.exp}
+          </div>
+          <button class="btn btn-primary" id="btn-next-q">${state.quizIndex === QUIZ_DATA.length - 1 ? 'Lihat Hasil' : 'Pertanyaan Berikutnya ▶'}</button>
+        `;
+        updateProgressUI();
+        document.getElementById('btn-next-q').onclick = () => {
+          state.quizIndex++; state.quizAnswered = false; renderQuiz();
+        };
+      };
+      optsEl.appendChild(btn);
+    });
+  }
+
+  /* =========================================================================
+     11. EVENT LISTENERS KONTROL UI
+     ========================================================================= */
+  document.getElementById('mode-simple').onclick = () => {
+    state.explanationMode = 'simple';
+    document.getElementById('mode-simple').classList.add('active');
+    document.getElementById('mode-tech').classList.remove('active');
+    renderRightPanel();
+  };
+  document.getElementById('mode-tech').onclick = () => {
+    state.explanationMode = 'tech';
+    document.getElementById('mode-tech').classList.add('active');
+    document.getElementById('mode-simple').classList.remove('active');
+    renderRightPanel();
+  };
+
+  document.getElementById('btn-play-pause').onclick = (e) => {
+    state.isPlaying = !state.isPlaying;
+    e.currentTarget.textContent = state.isPlaying ? '⏸ Jeda' : '▶ Lanjutkan';
+  };
+  document.getElementById('btn-restart').onclick = () => goToStage(0);
+  document.getElementById('btn-prev').onclick = () => goToStage(state.currentStage - 1);
+  document.getElementById('btn-next').onclick = () => goToStage(state.currentStage + 1);
+  document.getElementById('btn-back-to-stage').onclick = () => {
+    state.selectedObjectKey = null; highlightObject(null); renderRightPanel();
+  };
+
+  document.getElementById('speed-select').onchange = (e) => { state.speed = parseFloat(e.target.value); };
+
+  document.getElementById('btn-toggle-packets').onclick = (e) => {
+    state.showPackets = !state.showPackets;
+    packetMesh.visible = state.showPackets;
+    e.currentTarget.classList.toggle('active', state.showPackets);
+  };
+  document.getElementById('btn-toggle-labels').onclick = (e) => {
+    state.showLabels = !state.showLabels;
+    e.currentTarget.classList.toggle('active', state.showLabels);
+  };
+  document.getElementById('btn-toggle-lines').onclick = (e) => {
+    state.showLines = !state.showLines;
+    lineGroup.visible = state.showLines;
+    e.currentTarget.classList.toggle('active', state.showLines);
+  };
+
+  document.getElementById('quality-select').onchange = (e) => {
+    const q = e.target.value;
+    state.quality = q;
+    if (q === 'low') {
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = false;
+      activePacketCount = 45;
+    } else if (q === 'medium') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.shadowMap.enabled = true;
+      activePacketCount = 90;
+    } else {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      activePacketCount = MAX_PACKETS;
+    }
+    packetMesh.count = activePacketCount;
+  };
+
+  document.getElementById('btn-fullscreen').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  };
+
+  document.querySelectorAll('.sim-btn').forEach(btn => {
+    btn.addEventListener('click', () => runDataSimulation(btn.dataset.sim));
+  });
+  document.getElementById('btn-close-narration').onclick = () => {
+    if (state.activeSimTimer) clearInterval(state.activeSimTimer);
+    document.getElementById('narration-banner').classList.remove('show');
+    document.querySelectorAll('.sim-btn').forEach(b => b.classList.remove('running'));
+  };
+
+  // Modal Triggers
+  document.getElementById('btn-open-lab').onclick = () => {
+    document.getElementById('modal-lab').classList.add('open');
+    setupDemo(state.activeDemo);
+    if (demoAnimId) cancelAnimationFrame(demoAnimId);
+    renderDemoFrame();
+  };
+  document.querySelectorAll('#demo-tabs button').forEach(b => {
+    b.onclick = () => setupDemo(b.dataset.demo);
+  });
+
+  document.getElementById('btn-open-glossary').onclick = () => {
+    renderGlossary('');
+    document.getElementById('modal-glossary').classList.add('open');
+  };
+  document.getElementById('glossary-search').oninput = (e) => renderGlossary(e.target.value);
+
+  document.getElementById('btn-open-quiz').onclick = () => {
+    renderQuiz();
+    document.getElementById('modal-quiz').classList.add('open');
+  };
+
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.onclick = () => document.getElementById(btn.dataset.close).classList.remove('open');
+  });
+
+  // Mobile sidebar toggles
+  document.getElementById('btn-toggle-left').onclick = () => {
+    document.getElementById('left-sidebar').classList.toggle('open');
+    document.getElementById('right-sidebar').classList.remove('open');
+  };
+  document.getElementById('btn-toggle-right').onclick = () => {
+    document.getElementById('right-sidebar').classList.toggle('open');
+    document.getElementById('left-sidebar').classList.remove('open');
+  };
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  /* =========================================================================
+     12. LOOP ANIMASI UTAMA
+     ========================================================================= */
+  const clock = new THREE.Clock();
+  const ptPos = new THREE.Vector3();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const elapsed = clock.getElapsedTime();
+
+    // Rotasi perlahan Globe
+    if (state.isPlaying && globeObj) {
+      globeObj.rotation.y += dt * 0.12 * state.speed;
+    }
+
+    // Transisi Kamera Halus
+    if (camAnim) {
+      camAnim.progress += dt * 1.35;
+      const t = Math.min(camAnim.progress, 1);
+      const ease = 1 - Math.pow(1 - t, 3);
+      camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+      controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+      if (t >= 1) camAnim = null;
+    }
+
+    // Update Paket Data InstancedMesh
+    if (state.isPlaying && state.showPackets) {
+      for (let i = 0; i < activePacketCount; i++) {
+        const p = packetData[i];
+        p.t = (p.t + p.speed * dt * state.speed + 1) % 1;
+        p.curve.getPointAt(p.t, ptPos);
+        dummy.position.copy(ptPos);
+        const pulse = 0.85 + Math.sin(elapsed * 6 + i) * 0.25;
+        dummy.scale.setScalar(pulse);
+        dummy.updateMatrix();
+        packetMesh.setMatrixAt(i, dummy.matrix);
+      }
+      packetMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Animasi Gelombang Wi-Fi di Zona 5
+    if (state.isPlaying) {
+      wifiWaveMeshes.forEach(w => {
+        const ph = (elapsed * 0.45 * state.speed + w.userData.phase) % 1;
+        const sc = 0.6 + ph * 6.5;
+        w.scale.set(sc, sc, 1);
+        w.material.opacity = (1 - ph) * 0.6;
+      });
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+    updateFloatingLabels();
+    drawMiniTopology(elapsed);
+  }
+
+  // Mulai Aplikasi setelah window siap
+  window.addEventListener('load', () => {
+    packetMesh.count = activePacketCount;
+    initUILists();
+    goToStage(0);
+    animate();
+  });
+})();
+</script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

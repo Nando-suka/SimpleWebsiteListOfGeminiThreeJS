@@ -1,0 +1,2034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Magical Sky Journey — Cinematic 3D Hot Air Balloon</title>
+
+  <!-- Cinematic Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r164 ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(14, 18, 28, 0.56);
+      --glass-border: rgba(255, 226, 173, 0.18);
+      --glass-hover: rgba(255, 226, 173, 0.12);
+      --gold: #f5c97a;
+      --gold-soft: rgba(245, 201, 122, 0.35);
+      --text-main: #f7f4ee;
+      --text-muted: rgba(247, 244, 238, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d1628;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Glassmorphic HUD Layer */
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(14px, 2.2vw, 26px);
+      transition: opacity 0.45s ease;
+    }
+
+    .hud-layer.hud-hidden .hud-collapsible {
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none !important;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    /* Scene Info Card */
+    .scene-card {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      max-width: 390px;
+      width: 100%;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .brand-eyebrow {
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 10px var(--gold);
+    }
+
+    .scene-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(15px, 1.5vw, 18px);
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .scene-desc {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      min-height: 36px;
+    }
+
+    /* Scrubbable Timeline Bar */
+    .timeline-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .timeline-track {
+      position: relative;
+      height: 6px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .timeline-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f3b562, #f7d996);
+      border-radius: 999px;
+      box-shadow: 0 0 10px rgba(245, 201, 122, 0.6);
+      pointer-events: none;
+    }
+
+    .timeline-markers {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: rgba(247, 244, 238, 0.52);
+    }
+
+    .timeline-markers span {
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+
+    .timeline-markers span:hover,
+    .timeline-markers span.active {
+      color: var(--gold);
+      background: rgba(245, 201, 122, 0.12);
+    }
+
+    /* Hide/Show UI Toggle Button */
+    .hud-toggle-btn {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      border-radius: 12px;
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .hud-toggle-btn:hover {
+      background: var(--glass-hover);
+      border-color: var(--gold-soft);
+    }
+
+    .hud-toggle-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Subtle Interaction Hint */
+    .orbit-hint {
+      position: fixed;
+      bottom: 92px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      pointer-events: none;
+      background: rgba(14, 18, 28, 0.48);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 226, 173, 0.16);
+      color: rgba(247, 244, 238, 0.85);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 7px 14px;
+      border-radius: 999px;
+      opacity: 1;
+      transition: opacity 1.2s ease;
+      white-space: nowrap;
+    }
+
+    .orbit-hint.fade-out {
+      opacity: 0;
+    }
+
+    /* Bottom Control Bar */
+    .hud-bottom {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .control-bar {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 8px 12px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      max-width: 100%;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      background: var(--glass-hover);
+      border-color: var(--gold-soft);
+      color: #fff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(245, 201, 122, 0.2);
+      border-color: rgba(245, 201, 122, 0.55);
+      color: var(--gold);
+    }
+
+    .ctrl-select {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      height: 36px;
+      padding: 0 28px 0 12px;
+      border-radius: 11px;
+      cursor: pointer;
+      outline: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f5c97a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .ctrl-select:hover, .ctrl-select:focus {
+      border-color: var(--gold-soft);
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .ctrl-select option {
+      background: #141a26;
+      color: var(--text-main);
+    }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 0 2px;
+    }
+
+    .icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* WebGL Fallback */
+    #webgl-fallback {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      place-items: center;
+      background: radial-gradient(circle at top, #1f355c, #0c1220);
+      padding: 24px;
+      text-align: center;
+    }
+
+    .fallback-box {
+      max-width: 440px;
+      background: rgba(15, 20, 32, 0.85);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 28px;
+    }
+
+    .fallback-box h1 {
+      font-family: 'Cinzel', serif;
+      color: var(--gold);
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+
+    .fallback-box p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 680px) {
+      .scene-card {
+        max-width: calc(100% - 52px);
+        padding: 11px 14px;
+      }
+      .scene-desc {
+        font-size: 11.5px;
+        min-height: auto;
+        margin-bottom: 8px;
+      }
+      .ctrl-divider {
+        display: none;
+      }
+      .ctrl-btn span.btn-label {
+        display: none;
+      }
+      .ctrl-btn {
+        padding: 0 10px;
+      }
+      .orbit-hint {
+        bottom: 118px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Subtle Orbit Hint -->
+  <div id="orbit-hint" class="orbit-hint">Drag to orbit · Scroll to zoom</div>
+
+  <!-- Minimal Glassmorphic HUD -->
+  <div id="hud-layer" class="hud-layer">
+    <div class="hud-top">
+      <!-- Scene Information Card -->
+      <div class="scene-card hud-collapsible">
+        <div class="brand-eyebrow">
+          <span class="brand-dot"></span>
+          The Magical Sky Journey
+        </div>
+        <div id="scene-title" class="scene-title">Scene A — Wide Establishing Shot</div>
+        <div id="scene-desc" class="scene-desc">
+          A boundless sunlit sky opens wide as a solitary colorful balloon drifts gently into view.
+        </div>
+        <div class="timeline-wrap">
+          <div id="timeline-track" class="timeline-track" title="Click or drag to scrub journey">
+            <div id="timeline-fill" class="timeline-fill"></div>
+          </div>
+          <div id="timeline-markers" class="timeline-markers">
+            <span data-scene="0" class="active">A</span>
+            <span data-scene="1">B</span>
+            <span data-scene="2">C</span>
+            <span data-scene="3">D</span>
+            <span data-scene="4">E</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapse/Hide HUD Button -->
+      <button id="btn-toggle-hud" class="hud-toggle-btn" title="Hide / Show Interface" aria-label="Hide or show interface">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="hud-bottom">
+      <div class="control-bar hud-collapsible">
+        <!-- Play / Pause -->
+        <button id="btn-play" class="ctrl-btn active" title="Play / Pause Animation">
+          <svg id="icon-play" class="icon" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+          <svg id="icon-pause" class="icon" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+          <span id="label-play" class="btn-label">Pause</span>
+        </button>
+
+        <!-- Restart -->
+        <button id="btn-restart" class="ctrl-btn" title="Restart Journey">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+          <span class="btn-label">Restart</span>
+        </button>
+
+        <div class="ctrl-divider"></div>
+
+        <!-- Camera Mode Selector -->
+        <select id="select-camera" class="ctrl-select" title="Camera Mode">
+          <option value="auto">Auto Cinematic</option>
+          <option value="scene0">Scene A — Wide Establishing</option>
+          <option value="scene1">Scene B — Hero Shot</option>
+          <option value="scene2">Scene C — Side Tracking</option>
+          <option value="scene3">Scene D — Aerial Perspective</option>
+          <option value="scene4">Scene E — Sunset Pullback</option>
+          <option value="free">Free Orbit</option>
+        </select>
+
+        <!-- Speed Control -->
+        <select id="select-speed" class="ctrl-select" title="Animation Speed">
+          <option value="0.5">0.5× Speed</option>
+          <option value="1" selected>1× Speed</option>
+          <option value="1.5">1.5× Speed</option>
+          <option value="2">2× Speed</option>
+        </select>
+
+        <div class="ctrl-divider"></div>
+
+        <!-- Sound Toggle (OFF by default) -->
+        <button id="btn-sound" class="ctrl-btn" title="Toggle Ambient Soundscape">
+          <svg id="icon-sound-off" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <svg id="icon-sound-on" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span id="label-sound" class="btn-label">Sound Off</span>
+        </button>
+
+        <!-- Fullscreen -->
+        <button id="btn-fullscreen" class="ctrl-btn" title="Toggle Fullscreen">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WebGL Fallback -->
+  <div id="webgl-fallback">
+    <div class="fallback-box">
+      <h1>WebGL Unavailable</h1>
+      <p>
+        Your browser or device does not currently support WebGL hardware acceleration.
+        Please enable WebGL or open this experience in a modern desktop or mobile browser.
+      </p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. WEBGL CHECK & RENDERER INITIALIZATION
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: false
+      });
+    } catch (e) {
+      document.getElementById('webgl-fallback').style.display = 'grid';
+      throw e;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x9ec8e8, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.25, 1600);
+    camera.position.set(28, 12, 46);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 7;
+    controls.maxDistance = 120;
+    controls.maxPolarAngle = Math.PI * 0.88;
+    controls.target.set(0, 5.2, 0);
+
+    // =========================================================================
+    // 2. PROCEDURAL TEXTURES (ENVELOPE FABRIC & WOVEN WICKER)
+    // =========================================================================
+    function createEnvelopeTextures(palette) {
+      const w = 1024;
+      const h = 512;
+
+      // Albedo Canvas
+      const albedoCanvas = document.createElement('canvas');
+      albedoCanvas.width = w;
+      albedoCanvas.height = h;
+      const ctx = albedoCanvas.getContext('2d');
+
+      // Bump Canvas
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = w;
+      bumpCanvas.height = h;
+      const bctx = bumpCanvas.getContext('2d');
+
+      const goreCount = 18;
+      const goreWidth = w / goreCount;
+
+      // Base fill
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < goreCount; i++) {
+        const x0 = i * goreWidth;
+        const baseColor = palette[i % palette.length];
+
+        // Vertical gore panel with subtle horizontal shading for pillowed look
+        const grad = ctx.createLinearGradient(x0, 0, x0 + goreWidth, 0);
+        grad.addColorStop(0.0, shadeHex(baseColor, -22));
+        grad.addColorStop(0.14, baseColor);
+        grad.addColorStop(0.5, shadeHex(baseColor, 12));
+        grad.addColorStop(0.86, baseColor);
+        grad.addColorStop(1.0, shadeHex(baseColor, -22));
+        ctx.fillStyle = grad;
+        ctx.fillRect(x0, 0, goreWidth + 1, h);
+
+        // Decorative equatorial chevron/band accents for handcrafted adventure charm
+        ctx.fillStyle = palette[(i + 2) % palette.length];
+        ctx.globalAlpha = 0.88;
+        ctx.fillRect(x0 + 2, h * 0.44, goreWidth - 4, h * 0.075);
+        ctx.globalAlpha = 1.0;
+
+        // Warm ivory trim stripes around the band
+        ctx.fillStyle = '#f8f0df';
+        ctx.fillRect(x0 + 1, h * 0.432, goreWidth - 2, 4);
+        ctx.fillRect(x0 + 1, h * 0.515, goreWidth - 2, 4);
+
+        // Vertical load-tape seam
+        ctx.fillStyle = 'rgba(30, 22, 18, 0.34)';
+        ctx.fillRect(x0, 0, 2.5, h);
+        bctx.fillStyle = '#262626';
+        bctx.fillRect(x0, 0, 3, h);
+      }
+
+      // Horizontal load-tape stitching panels
+      const hPanels = 10;
+      for (let j = 1; j < hPanels; j++) {
+        const y = (j / hPanels) * h;
+        ctx.fillStyle = 'rgba(25, 20, 18, 0.2)';
+        ctx.fillRect(0, y, w, 2);
+        bctx.fillStyle = '#4a4a4a';
+        bctx.fillRect(0, y, w, 2);
+
+        // Dashed stitch line
+        ctx.strokeStyle = 'rgba(255, 248, 232, 0.25)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, y + 3);
+        ctx.lineTo(w, y + 3);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Subtle ripstop nylon cross-hatch weave
+      bctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+      bctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 8) {
+        bctx.beginPath();
+        bctx.moveTo(x, 0);
+        bctx.lineTo(x, h);
+        bctx.stroke();
+      }
+      for (let y = 0; y < h; y += 8) {
+        bctx.beginPath();
+        bctx.moveTo(0, y);
+        bctx.lineTo(w, y);
+        bctx.stroke();
+      }
+
+      const albedo = new THREE.CanvasTexture(albedoCanvas);
+      albedo.colorSpace = THREE.SRGBColorSpace;
+      albedo.wrapS = THREE.RepeatWrapping;
+      albedo.wrapT = THREE.ClampToEdgeWrapping;
+      albedo.anisotropy = 4;
+
+      const bump = new THREE.CanvasTexture(bumpCanvas);
+      bump.wrapS = THREE.RepeatWrapping;
+      bump.wrapT = THREE.ClampToEdgeWrapping;
+
+      return { albedo, bump };
+    }
+
+    function createWickerTextures() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+
+      const b = document.createElement('canvas');
+      b.width = size;
+      b.height = size;
+      const bctx = b.getContext('2d');
+
+      ctx.fillStyle = '#6f4b2a';
+      ctx.fillRect(0, 0, size, size);
+      bctx.fillStyle = '#303030';
+      bctx.fillRect(0, 0, size, size);
+
+      const step = 16;
+      for (let y = 0; y < size; y += step) {
+        for (let x = 0; x < size; x += step) {
+          const odd = ((x / step) + (y / step)) % 2 === 0;
+          if (odd) {
+            // Horizontal reed
+            const g = ctx.createLinearGradient(x, y, x, y + step);
+            g.addColorStop(0, '#5a3a1e');
+            g.addColorStop(0.5, '#b6834e');
+            g.addColorStop(1, '#5a3a1e');
+            ctx.fillStyle = g;
+            ctx.fillRect(x, y + 2, step, step - 4);
+
+            bctx.fillStyle = '#d4d4d4';
+            bctx.fillRect(x + 1, y + 2, step - 2, step - 4);
+          } else {
+            // Vertical reed
+            const g = ctx.createLinearGradient(x, y, x + step, y);
+            g.addColorStop(0, '#4e3118');
+            g.addColorStop(0.5, '#9d6c3b');
+            g.addColorStop(1, '#4e3118');
+            ctx.fillStyle = g;
+            ctx.fillRect(x + 2, y, step - 4, step);
+
+            bctx.fillStyle = '#a8a8a8';
+            bctx.fillRect(x + 2, y + 1, step - 4, step - 2);
+          }
+        }
+      }
+
+      const albedo = new THREE.CanvasTexture(c);
+      albedo.colorSpace = THREE.SRGBColorSpace;
+      albedo.wrapS = THREE.RepeatWrapping;
+      albedo.wrapT = THREE.RepeatWrapping;
+      albedo.repeat.set(3, 2);
+
+      const bump = new THREE.CanvasTexture(b);
+      bump.wrapS = THREE.RepeatWrapping;
+      bump.wrapT = THREE.RepeatWrapping;
+      bump.repeat.set(3, 2);
+
+      return { albedo, bump };
+    }
+
+    function shadeHex(hex, percent) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      const r = Math.min(255, Math.max(0, (num >> 16) + percent));
+      const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00ff) + percent));
+      const b = Math.min(255, Math.max(0, (num & 0x0000ff) + percent));
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL HOT AIR BALLOON BUILDER
+    // =========================================================================
+    function createBalloonEnvelopeGeometry(goreCount = 18, radialSegs = 108, heightSegs = 44, scale = 1.0) {
+      const geo = new THREE.BufferGeometry();
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      // Classic hot air balloon teardrop profile R(t), Y(t) for t in [0, 1]
+      // t = 0 is bottom open throat, t = 1 is top apex crown
+      function profile(t) {
+        const height = 10.6 * scale;
+        const y = t * height;
+        let r;
+        if (t < 0.08) {
+          // Open throat / skirt lip
+          r = (1.12 + t * 2.2) * scale;
+        } else {
+          // Smooth bulbous teardrop curve
+          const u = (t - 0.08) / 0.92;
+          // Combine spherical top with tapered lower cone
+          const bulb = Math.sin(Math.pow(u, 0.72) * Math.PI);
+          const taper = 1.18 * (1.0 - u) + 0.15;
+          r = (Math.pow(bulb, 0.85) * 4.55 + taper * (1.0 - Math.sin(u * Math.PI)) * 0.95) * scale;
+          if (t > 0.995) r = 0.02 * scale;
+        }
+        return { r, y };
+      }
+
+      for (let iy = 0; iy <= heightSegs; iy++) {
+        const t = iy / heightSegs;
+        const { r: baseR, y } = profile(t);
+        // Gore pillowing fades gently at apex and throat
+        const goreAmp = Math.sin(t * Math.PI) * 0.055;
+
+        for (let ix = 0; ix <= radialSegs; ix++) {
+          const u = ix / radialSegs;
+          const theta = u * Math.PI * 2;
+          const goreWave = Math.abs(Math.sin(theta * (goreCount * 0.5)));
+          const r = baseR * (1.0 + goreAmp * Math.pow(goreWave, 0.75));
+
+          const x = Math.cos(theta) * r;
+          const z = Math.sin(theta) * r;
+          positions.push(x, y, z);
+          uvs.push(u, 1.0 - t);
+        }
+      }
+
+      const stride = radialSegs + 1;
+      for (let iy = 0; iy < heightSegs; iy++) {
+        for (let ix = 0; ix < radialSegs; ix++) {
+          const a = iy * stride + ix;
+          const b = a + 1;
+          const c = (iy + 1) * stride + ix;
+          const d = c + 1;
+          indices.push(a, c, b);
+          indices.push(b, c, d);
+        }
+      }
+
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const HERO_PALETTE = [
+      '#d94646', // Coral Crimson
+      '#f4b942', // Saffron Gold
+      '#2a8c9e', // Cerulean Teal
+      '#ef7b38', // Tangerine Orange
+      '#f6eedc', // Warm Ivory
+      '#a64d79'  // Plum Rose
+    ];
+
+    const wickerTextures = createWickerTextures();
+
+    function buildHeroBalloon() {
+      const root = new THREE.Group();
+
+      // Envelope Group (rotates/sways with wind)
+      const envelopeGroup = new THREE.Group();
+      envelopeGroup.position.y = 3.2; // Throat sits at y = 3.2 above basket center
+      root.add(envelopeGroup);
+
+      const { albedo, bump } = createEnvelopeTextures(HERO_PALETTE);
+      const envGeo = createBalloonEnvelopeGeometry(18, 108, 44, 1.0);
+
+      const envMat = new THREE.MeshStandardMaterial({
+        map: albedo,
+        bumpMap: bump,
+        bumpScale: 0.04,
+        roughness: 0.62,
+        metalness: 0.04,
+        emissive: new THREE.Color(0xff7a22),
+        emissiveIntensity: 0.04,
+        side: THREE.FrontSide
+      });
+
+      const envelopeMesh = new THREE.Mesh(envGeo, envMat);
+      envelopeMesh.castShadow = true;
+      envelopeMesh.receiveShadow = true;
+      envelopeGroup.add(envelopeMesh);
+
+      // Inner dark-to-warm lining so looking up into the throat feels hollow & illuminated
+      const innerMat = new THREE.MeshStandardMaterial({
+        color: 0x3a2418,
+        roughness: 0.9,
+        metalness: 0.0,
+        emissive: new THREE.Color(0xff6b1a),
+        emissiveIntensity: 0.12,
+        side: THREE.BackSide
+      });
+      const innerMesh = new THREE.Mesh(envGeo, innerMat);
+      innerMesh.scale.set(0.985, 0.992, 0.985);
+      envelopeGroup.add(innerMesh);
+
+      // Crown Ring at Apex
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: 0xd4a455,
+        roughness: 0.32,
+        metalness: 0.82
+      });
+      const darkMetalMat = new THREE.MeshStandardMaterial({
+        color: 0x2c3038,
+        roughness: 0.45,
+        metalness: 0.78
+      });
+
+      const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 12, 24), brassMat);
+      crownRing.rotation.x = Math.PI / 2;
+      crownRing.position.y = 10.56;
+      envelopeGroup.add(crownRing);
+
+      // Load Ring at Throat
+      const loadRing = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.055, 12, 32), darkMetalMat);
+      loadRing.rotation.x = Math.PI / 2;
+      loadRing.position.y = 0.05;
+      envelopeGroup.add(loadRing);
+
+      // Basket & Rigging Pivot (for damped pendulum swing relative to envelope)
+      const basketPivot = new THREE.Group();
+      basketPivot.position.y = 3.2; // Pivots from load ring
+      root.add(basketPivot);
+
+      // Burner Assembly (suspended ~0.65m below throat)
+      const burnerGroup = new THREE.Group();
+      burnerGroup.position.y = -0.68;
+      basketPivot.add(burnerGroup);
+
+      // Burner Frame
+      const burnerFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.92), darkMetalMat);
+      burnerGroup.add(burnerFrame);
+
+      // Twin-coil propane burner units
+      const coilMat = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.28, metalness: 0.88 });
+      [-0.22, 0.22].forEach((bx) => {
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.24, 16), coilMat);
+        cyl.position.set(bx, 0.14, 0);
+        burnerGroup.add(cyl);
+
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.025, 8, 20), brassMat);
+        coil.rotation.x = Math.PI / 2;
+        coil.position.set(bx, 0.25, 0);
+        burnerGroup.add(coil);
+      });
+
+      // Dynamic Burner Flame (Outer Amber Cone + Inner White-Blue Core)
+      const flameGroup = new THREE.Group();
+      flameGroup.position.set(0, 0.28, 0);
+      burnerGroup.add(flameGroup);
+
+      const outerFlameGeo = new THREE.ConeGeometry(0.32, 1.45, 16, 1, true);
+      outerFlameGeo.translate(0, 0.72, 0);
+      const outerFlameMat = new THREE.MeshBasicMaterial({
+        color: 0xff8c24,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const outerFlame = new THREE.Mesh(outerFlameGeo, outerFlameMat);
+      flameGroup.add(outerFlame);
+
+      const innerFlameGeo = new THREE.ConeGeometry(0.16, 0.85, 14, 1, true);
+      innerFlameGeo.translate(0, 0.42, 0);
+      const innerFlameMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3c4,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const innerFlame = new THREE.Mesh(innerFlameGeo, innerFlameMat);
+      flameGroup.add(innerFlame);
+
+      // Warm Interior Burner PointLight
+      const burnerLight = new THREE.PointLight(0xff8e2e, 0.8, 16, 1.5);
+      burnerLight.position.set(0, 1.2, 0);
+      burnerGroup.add(burnerLight);
+
+      // Woven Wicker Basket (sits ~2.3m below throat)
+      const basketGroup = new THREE.Group();
+      basketGroup.position.y = -2.35;
+      basketPivot.add(basketGroup);
+
+      const wickerMat = new THREE.MeshStandardMaterial({
+        map: wickerTextures.albedo,
+        bumpMap: wickerTextures.bump,
+        bumpScale: 0.05,
+        roughness: 0.86,
+        metalness: 0.02
+      });
+
+      const leatherMat = new THREE.MeshStandardMaterial({
+        color: 0x422416,
+        roughness: 0.55,
+        metalness: 0.08
+      });
+
+      const woodMat = new THREE.MeshStandardMaterial({
+        color: 0x5c3a21,
+        roughness: 0.78
+      });
+
+      // Basket Walls (hollow rounded-box feel built from 4 beveled-style walls + floor)
+      const bw = 1.65;
+      const bd = 1.45;
+      const bh = 1.32;
+      const wallThick = 0.1;
+
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.12, bd), woodMat);
+      floor.position.y = -bh / 2;
+      floor.castShadow = true;
+      floor.receiveShadow = true;
+      basketGroup.add(floor);
+
+      const wallConfigs = [
+        [bw, bh, wallThick, 0, 0, bd / 2 - wallThick / 2],
+        [bw, bh, wallThick, 0, 0, -bd / 2 + wallThick / 2],
+        [wallThick, bh, bd - wallThick * 2, bw / 2 - wallThick / 2, 0, 0],
+        [wallThick, bh, bd - wallThick * 2, -bw / 2 + wallThick / 2, 0, 0]
+      ];
+      wallConfigs.forEach(([w, h, d, x, y, z]) => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wickerMat);
+        wall.position.set(x, y, z);
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        basketGroup.add(wall);
+      });
+
+      // Leather-wrapped Top Rim
+      const rimConfigs = [
+        [bw + 0.08, 0.13, 0.15, 0, bh / 2, bd / 2 - 0.04],
+        [bw + 0.08, 0.13, 0.15, 0, bh / 2, -bd / 2 + 0.04],
+        [0.15, 0.13, bd + 0.08, bw / 2 - 0.04, bh / 2, 0],
+        [0.15, 0.13, bd + 0.08, -bw / 2 + 0.04, bh / 2, 0]
+      ];
+      rimConfigs.forEach(([w, h, d, x, y, z]) => {
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), leatherMat);
+        rim.position.set(x, y, z);
+        rim.castShadow = true;
+        basketGroup.add(rim);
+      });
+
+      // Brass Corner Trim
+      const cornerPositions = [
+        [bw / 2, 0, bd / 2],
+        [-bw / 2, 0, bd / 2],
+        [bw / 2, 0, -bd / 2],
+        [-bw / 2, 0, -bd / 2]
+      ];
+      cornerPositions.forEach(([cx, cy, cz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, bh + 0.06, 10), brassMat);
+        post.position.set(cx, cy, cz);
+        basketGroup.add(post);
+      });
+
+      // Internal Propane Cylinders
+      const tankMat = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.35, metalness: 0.72 });
+      [-0.45, 0.45].forEach((tx) => {
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.92, 14), tankMat);
+        tank.position.set(tx, -0.14, -0.35);
+        basketGroup.add(tank);
+      });
+
+      // Four Structural Burner Uprights (from basket corners to burner frame)
+      const uprightMat = new THREE.MeshStandardMaterial({ color: 0x3b3f47, roughness: 0.45, metalness: 0.75 });
+      const uprightCorners = [
+        [0.68, 0.58, 0.42, 0.42],
+        [-0.68, 0.58, -0.42, 0.42],
+        [0.68, -0.58, 0.42, -0.42],
+        [-0.68, -0.58, -0.42, -0.42]
+      ];
+      uprightCorners.forEach(([bx, bz, tx, tz]) => {
+        const p1 = new THREE.Vector3(bx, -2.35 + bh / 2, bz);
+        const p2 = new THREE.Vector3(tx, -0.68, tz);
+        const dir = new THREE.Vector3().subVectors(p2, p1);
+        const len = dir.length();
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, len, 8), uprightMat);
+        rod.position.copy(p1).addScaledVector(dir, 0.5);
+        rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        basketPivot.add(rod);
+      });
+
+      // 8 Braided Suspension Cables from Basket Rim up to Load Ring
+      const ropeMat = new THREE.MeshStandardMaterial({ color: 0xc9b38c, roughness: 0.92 });
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const topX = Math.cos(angle) * 1.12;
+        const topZ = Math.sin(angle) * 1.12;
+        const botX = Math.max(-0.74, Math.min(0.74, Math.cos(angle) * 0.98));
+        const botZ = Math.max(-0.64, Math.min(0.64, Math.sin(angle) * 0.88));
+
+        const p1 = new THREE.Vector3(botX, -2.35 + bh / 2, botZ);
+        const p2 = new THREE.Vector3(topX, 0.02, topZ);
+        const dir = new THREE.Vector3().subVectors(p2, p1);
+        const len = dir.length();
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 6), ropeMat);
+        rope.position.copy(p1).addScaledVector(dir, 0.5);
+        rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        basketPivot.add(rope);
+      }
+
+      // Two Miniature Hanging Sandbags on Basket Sides
+      const sandbagMat = new THREE.MeshStandardMaterial({ color: 0xbda37c, roughness: 0.95 });
+      const sandbags = [];
+      [-1, 1].forEach((side) => {
+        const bagPivot = new THREE.Group();
+        bagPivot.position.set(side * (bw / 2 + 0.08), bh / 2 - 0.12, 0.18 * side);
+        basketGroup.add(bagPivot);
+
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6), ropeMat);
+        cord.position.y = -0.14;
+        bagPivot.add(cord);
+
+        const bag = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), sandbagMat);
+        bag.scale.set(0.85, 1.25, 0.85);
+        bag.position.y = -0.36;
+        bag.castShadow = true;
+        bagPivot.add(bag);
+
+        sandbags.push(bagPivot);
+      });
+
+      // Rising Ember Sparks (InstancedMesh)
+      const emberCount = 24;
+      const emberGeo = new THREE.SphereGeometry(0.032, 6, 6);
+      const emberMat = new THREE.MeshBasicMaterial({
+        color: 0xffc864,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const emberMesh = new THREE.InstancedMesh(emberGeo, emberMat, emberCount);
+      burnerGroup.add(emberMesh);
+
+      const emberData = [];
+      for (let i = 0; i < emberCount; i++) {
+        emberData.push({
+          age: Math.random(),
+          speed: 0.7 + Math.random() * 0.9,
+          rx: (Math.random() - 0.5) * 0.45,
+          rz: (Math.random() - 0.5) * 0.45,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      return {
+        root,
+        envelopeGroup,
+        envMat,
+        innerMat,
+        basketPivot,
+        outerFlame,
+        outerFlameMat,
+        innerFlame,
+        innerFlameMat,
+        burnerLight,
+        sandbags,
+        emberMesh,
+        emberData
+      };
+    }
+
+    const heroBalloon = buildHeroBalloon();
+    heroBalloon.root.position.set(0, 0, 0);
+    scene.add(heroBalloon.root);
+
+    // =========================================================================
+    // 4. DISTANT COMPANION BALLOONS (SCALE & STORYTELLING)
+    // =========================================================================
+    const companionPalettes = [
+      ['#e55959', '#f7d060', '#ffffff'],
+      ['#3b9ab2', '#f2ad00', '#ebcc2a'],
+      ['#d67236', '#f1bb7b', '#5b1a18'],
+      ['#56a3a6', '#e3b505', '#db504a'],
+      ['#9b5de5', '#f15bb5', '#fee440']
+    ];
+
+    const companionBalloons = [];
+    const companionGeo = createBalloonEnvelopeGeometry(14, 42, 22, 0.55);
+
+    companionPalettes.forEach((pal, idx) => {
+      const group = new THREE.Group();
+      const { albedo } = createEnvelopeTextures(pal);
+      const mat = new THREE.MeshStandardMaterial({
+        map: albedo,
+        roughness: 0.7,
+        metalness: 0.02
+      });
+      const env = new THREE.Mesh(companionGeo, mat);
+      env.position.y = 1.8;
+      group.add(env);
+
+      const bsk = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.75, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0x7c5432, roughness: 0.9 })
+      );
+      bsk.position.y = 0.5;
+      group.add(bsk);
+
+      // Spread across the sky at varying distances and elevations
+      const positions = [
+        [-48, 18, -85],
+        [62, 26, -120],
+        [-82, -6, -150],
+        [44, -10, -68],
+        [-22, 34, -175]
+      ];
+      const [x, y, z] = positions[idx];
+      group.position.set(x, y, z);
+      scene.add(group);
+
+      companionBalloons.push({
+        group,
+        baseY: y,
+        baseX: x,
+        speedZ: 0.45 + idx * 0.14,
+        phase: idx * 1.45
+      });
+    });
+
+    // =========================================================================
+    // 5. DYNAMIC PROCEDURAL SKY DOME (DAYLIGHT -> GOLDEN-HOUR SUNSET SHADER)
+    // =========================================================================
+    const skyUniforms = {
+      uSunDir: { value: new THREE.Vector3(0.65, 0.38, -0.65).normalize() },
+      uSunset: { value: 0.0 }, // 0.0 = bright cerulean daylight, 1.0 = golden-rose sunset
+      uTime: { value: 0.0 }
+    };
+
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSunDir;
+        uniform float uSunset;
+        uniform float uTime;
+        varying vec3 vWorldPos;
+
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = clamp(dir.y, -0.25, 1.0);
+
+          // Daylight palette (crisp cerulean zenith, airy sunlit horizon)
+          vec3 dayZenith  = vec3(0.13, 0.42, 0.82);
+          vec3 dayMid     = vec3(0.42, 0.72, 0.94);
+          vec3 dayHorizon = vec3(0.84, 0.92, 0.98);
+
+          // Sunset palette (lavender-violet zenith, coral-rose mid, molten gold horizon)
+          vec3 setZenith  = vec3(0.18, 0.16, 0.42);
+          vec3 setMid     = vec3(0.86, 0.43, 0.46);
+          vec3 setHorizon = vec3(1.00, 0.76, 0.44);
+
+          vec3 zenith  = mix(dayZenith, setZenith, uSunset);
+          vec3 mid     = mix(dayMid, setMid, uSunset);
+          vec3 horizon = mix(dayHorizon, setHorizon, uSunset);
+
+          // Vertical sky gradient
+          float t1 = smoothstep(-0.08, 0.28, h);
+          float t2 = smoothstep(0.22, 0.88, h);
+          vec3 col = mix(horizon, mid, t1);
+          col = mix(col, zenith, t2);
+
+          // Sun disc + Mie-like solar halo
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          float sunHalo = pow(sunDot, 6.0) * (0.35 + 0.35 * uSunset);
+          float sunGlow = pow(sunDot, 64.0) * 0.65;
+          float sunDisc = smoothstep(0.9985, 0.9996, sunDot) * 2.2;
+
+          vec3 sunColor = mix(vec3(1.0, 0.96, 0.84), vec3(1.0, 0.68, 0.32), uSunset);
+          col += sunColor * (sunHalo + sunGlow + sunDisc);
+
+          // Subtle crepuscular sun-ray shafts radiating near sun
+          float rayAngle = atan(dir.y - uSunDir.y, dir.x - uSunDir.x);
+          float rays = sin(rayAngle * 14.0 + uTime * 0.08) * 0.5 + 0.5;
+          rays *= sin(rayAngle * 7.0 - uTime * 0.05) * 0.5 + 0.5;
+          float rayMask = pow(sunDot, 5.0) * (1.0 - smoothstep(0.996, 0.999, sunDot));
+          col += sunColor * rays * rayMask * (0.14 + 0.12 * uSunset);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(950, 48, 32), skyMat);
+    scene.add(skyDome);
+
+    // =========================================================================
+    // 6. LIGHTING SYSTEM (SUN, HEMISPHERE, ATMOSPHERIC FILL)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xbfe4ff, 0x6c7fa3, 0.95);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
+    sunLight.position.set(60, 42, -55);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 180;
+    sunLight.shadow.camera.left = -22;
+    sunLight.shadow.camera.right = 22;
+    sunLight.shadow.camera.top = 24;
+    sunLight.shadow.camera.bottom = -16;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x9bc4ff, 0.45);
+    rimLight.position.set(-40, 12, 45);
+    scene.add(rimLight);
+
+    // =========================================================================
+    // 7. VOLUMETRIC-LOOKING MULTI-LAYERED CLOUDSCAPE
+    // =========================================================================
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.94,
+      metalness: 0.0,
+      emissive: new THREE.Color(0x2a354d),
+      emissiveIntensity: 0.12
+    });
+
+    const puffGeo = new THREE.SphereGeometry(1, 14, 12);
+
+    function createCloudCluster(scaleMin, scaleMax, puffCount) {
+      const group = new THREE.Group();
+      for (let i = 0; i < puffCount; i++) {
+        const puff = new THREE.Mesh(puffGeo, cloudMat);
+        const s = scaleMin + Math.random() * (scaleMax - scaleMin);
+        puff.scale.set(s * (1.1 + Math.random() * 0.45), s * (0.62 + Math.random() * 0.25), s * (0.95 + Math.random() * 0.4));
+        const angle = (i / puffCount) * Math.PI * 2 + Math.random() * 0.6;
+        const dist = (i === 0 ? 0 : (0.5 + Math.random() * 1.15) * scaleMax);
+        puff.position.set(
+          Math.cos(angle) * dist * 1.35,
+          (Math.random() - 0.35) * scaleMin * 0.55,
+          Math.sin(angle) * dist
+        );
+        group.add(puff);
+      }
+      return group;
+    }
+
+    const clouds = [];
+
+    // Layer 1: Mid-altitude & foreground drifting cumulus
+    for (let i = 0; i < 28; i++) {
+      const c = createCloudCluster(2.6, 5.4, 7);
+      let x = (Math.random() - 0.5) * 240;
+      // Keep immediate center corridor clear so balloon isn't obscured
+      if (Math.abs(x) < 16) x += x >= 0 ? 18 : -18;
+      const y = -16 + Math.random() * 52;
+      const z = -220 + Math.random() * 340;
+      c.position.set(x, y, z);
+      scene.add(c);
+      clouds.push({
+        mesh: c,
+        speedZ: 3.4 + Math.random() * 2.8,
+        driftX: (Math.random() - 0.5) * 0.45,
+        zMin: -230,
+        zMax: 130
+      });
+    }
+
+    // Layer 2: Vast lower cloud sea
+    for (let i = 0; i < 26; i++) {
+      const c = createCloudCluster(8.5, 16.0, 6);
+      const x = (Math.random() - 0.5) * 420;
+      const y = -48 + Math.random() * 14;
+      const z = -320 + Math.random() * 480;
+      c.position.set(x, y, z);
+      scene.add(c);
+      clouds.push({
+        mesh: c,
+        speedZ: 1.8 + Math.random() * 1.2,
+        driftX: (Math.random() - 0.5) * 0.15,
+        zMin: -330,
+        zMax: 170
+      });
+    }
+
+    // =========================================================================
+    // 8. DISTANT PROCEDURAL MOUNTAIN RANGE
+    // =========================================================================
+    function createMountainRange() {
+      const size = 900;
+      const segs = 96;
+      const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+      geo.rotateX(-Math.PI / 2);
+
+      const pos = geo.attributes.position;
+      const colors = [];
+      const cLow = new THREE.Color(0x3a4d63);
+      const cMid = new THREE.Color(0x566b80);
+      const cSnow = new THREE.Color(0xeef4fa);
+      const tmpC = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+
+        // Layered trigonometric mountain ridges
+        const n1 = Math.sin(x * 0.012 + 0.5) * Math.cos(z * 0.011) * 34;
+        const n2 = Math.sin(x * 0.028 - z * 0.021) * 18;
+        const n3 = Math.abs(Math.sin(x * 0.055 + z * 0.048)) * 9;
+        let h = n1 + n2 + n3;
+
+        // Emphasize dramatic peaks
+        h = Math.max(-18, h);
+        pos.setY(i, h);
+
+        if (h > 26) {
+          tmpC.copy(cMid).lerp(cSnow, Math.min(1, (h - 26) / 18));
+        } else {
+          tmpC.copy(cLow).lerp(cMid, Math.max(0, (h + 18) / 44));
+        }
+        colors.push(tmpC.r, tmpC.g, tmpC.b);
+      }
+
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.95,
+        metalness: 0.02
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = -115;
+      return mesh;
+    }
+
+    const mountains = createMountainRange();
+    scene.add(mountains);
+
+    // =========================================================================
+    // 9. FLOATING SUNLIGHT PARTICLES (INSTANCED MESH)
+    // =========================================================================
+    const moteCount = 160;
+    const moteGeo = new THREE.SphereGeometry(0.065, 6, 6);
+    const moteMat = new THREE.MeshBasicMaterial({
+      color: 0xffe9b0,
+      transparent: true,
+      opacity: 0.68,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const moteMesh = new THREE.InstancedMesh(moteGeo, moteMat, moteCount);
+    scene.add(moteMesh);
+
+    const moteData = [];
+    for (let i = 0; i < moteCount; i++) {
+      moteData.push({
+        x: (Math.random() - 0.5) * 65,
+        y: -8 + Math.random() * 34,
+        z: (Math.random() - 0.5) * 65,
+        speed: 0.4 + Math.random() * 0.9,
+        phase: Math.random() * Math.PI * 2,
+        scale: 0.5 + Math.random() * 1.1
+      });
+    }
+
+    // =========================================================================
+    // 10. PROCEDURAL WEB AUDIO API SOUNDSCAPE (OFF BY DEFAULT)
+    // =========================================================================
+    class SkyAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = false;
+        this.masterGain = null;
+        this.burnerGain = null;
+        this.musicTimer = null;
+        this.chordIdx = 0;
+      }
+
+      init() {
+        if (this.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.0001;
+        this.masterGain.connect(this.ctx.destination);
+
+        // 1. Gentle Wind Ambience (LFO-modulated filtered pink-ish noise)
+        const bufSize = this.ctx.sampleRate * 3;
+        const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < bufSize; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.03 * white) / 1.03;
+          data[i] = last * 3.2;
+        }
+
+        const windSrc = this.ctx.createBufferSource();
+        windSrc.buffer = noiseBuf;
+        windSrc.loop = true;
+
+        const windFilter = this.ctx.createBiquadFilter();
+        windFilter.type = 'bandpass';
+        windFilter.frequency.value = 260;
+        windFilter.Q.value = 1.4;
+
+        const windLfo = this.ctx.createOscillator();
+        windLfo.frequency.value = 0.11;
+        const windLfoGain = this.ctx.createGain();
+        windLfoGain.gain.value = 120;
+        windLfo.connect(windLfoGain);
+        windLfoGain.connect(windFilter.frequency);
+        windLfo.start();
+
+        const windGain = this.ctx.createGain();
+        windGain.gain.value = 0.22;
+
+        windSrc.connect(windFilter);
+        windFilter.connect(windGain);
+        windGain.connect(this.masterGain);
+        windSrc.start();
+
+        // 2. Synchronized Burner Whoosh (Bandpass noise roar + low rumble)
+        const burnerSrc = this.ctx.createBufferSource();
+        burnerSrc.buffer = noiseBuf;
+        burnerSrc.loop = true;
+
+        const burnerFilter = this.ctx.createBiquadFilter();
+        burnerFilter.type = 'bandpass';
+        burnerFilter.frequency.value = 420;
+        burnerFilter.Q.value = 0.9;
+
+        this.burnerGain = this.ctx.createGain();
+        this.burnerGain.gain.value = 0.0;
+
+        burnerSrc.connect(burnerFilter);
+        burnerFilter.connect(this.burnerGain);
+        this.burnerGain.connect(this.masterGain);
+        burnerSrc.start();
+
+        // 3. Soft Atmospheric Lydian Pad & Harp Arpeggio
+        this.delayNode = this.ctx.createDelay();
+        this.delayNode.delayTime.value = 0.42;
+        const delayFb = this.ctx.createGain();
+        delayFb.gain.value = 0.35;
+        this.delayNode.connect(delayFb);
+        delayFb.connect(this.delayNode);
+        this.delayNode.connect(this.masterGain);
+
+        this.startMusicLoop();
+      }
+
+      startMusicLoop() {
+        // Original nostalgic F-Lydian / C-major-pentatonic progression
+        const chords = [
+          [174.61, 220.00, 261.63, 329.63], // Fmaj7
+          [196.00, 246.94, 293.66, 392.00], // G6
+          [164.81, 196.00, 246.94, 329.63], // Em7
+          [146.83, 220.00, 261.63, 329.63]  // Dm9
+        ];
+
+        const playChord = () => {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const freqs = chords[this.chordIdx % chords.length];
+          this.chordIdx++;
+
+          // Warm slow-swell pad
+          freqs.forEach((f) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = f;
+
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.exponentialRampToValueAtTime(0.032, now + 2.2);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 7.2);
+
+            osc.connect(g);
+            g.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 7.4);
+          });
+
+          // Delicate plucked harp/bell arpeggio
+          freqs.forEach((f, idx) => {
+            const t = now + 0.6 + idx * 0.85;
+            const osc = this.ctx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.value = f * 2;
+
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(0.025, t + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
+
+            osc.connect(g);
+            g.connect(this.masterGain);
+            g.connect(this.delayNode);
+            osc.start(t);
+            osc.stop(t + 2.2);
+          });
+        };
+
+        playChord();
+        this.musicTimer = setInterval(playChord, 6800);
+      }
+
+      setBurnerLevel(level) {
+        if (!this.enabled || !this.burnerGain || !this.ctx) return;
+        this.burnerGain.gain.setTargetAtTime(level * 0.24, this.ctx.currentTime, 0.08);
+      }
+
+      toggle() {
+        if (!this.ctx) this.init();
+        if (!this.ctx) return false;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        this.enabled = !this.enabled;
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(this.enabled ? 0.65 : 0.0001, now, 0.25);
+        return this.enabled;
+      }
+    }
+
+    const audioEngine = new SkyAudioEngine();
+
+    // =========================================================================
+    // 11. CINEMATIC CAMERA SYSTEM (5 CHOREOGRAPHED SEQUENCES)
+    // =========================================================================
+    const JOURNEY_DURATION = 80; // seconds for full 5-scene cycle
+
+    const SCENES = [
+      {
+        title: 'Scene A — Wide Establishing Shot',
+        desc: 'A boundless sunlit sky opens wide as a solitary colorful balloon drifts gently into view.',
+        posStart: new THREE.Vector3(38, 15, 58),
+        posEnd: new THREE.Vector3(20, 9.5, 30),
+        targetStart: new THREE.Vector3(0, 6.2, 0),
+        targetEnd: new THREE.Vector3(0, 6.8, 0)
+      },
+      {
+        title: 'Scene B — Hero Shot',
+        desc: 'Warm sunlight kisses the scalloped fabric gores as the burner glows softly above the wicker basket.',
+        posStart: new THREE.Vector3(14, 2.2, 18),
+        posEnd: new THREE.Vector3(-12, 4.8, 17),
+        targetStart: new THREE.Vector3(0, 6.0, 0),
+        targetEnd: new THREE.Vector3(0, 7.2, 0)
+      },
+      {
+        title: 'Scene C — Side Tracking Shot',
+        desc: 'Gliding smoothly alongside the balloon while billowing clouds drift past in the golden breeze.',
+        posStart: new THREE.Vector3(-23, 7.5, 6),
+        posEnd: new THREE.Vector3(-21, 9.2, -10),
+        targetStart: new THREE.Vector3(0, 6.8, 0),
+        targetEnd: new THREE.Vector3(0, 7.0, 0)
+      },
+      {
+        title: 'Scene D — Aerial Perspective',
+        desc: 'Rising above the crown to reveal distant snow-dusted ridges and an endless sea of sunlit clouds below.',
+        posStart: new THREE.Vector3(-15, 21, -24),
+        posEnd: new THREE.Vector3(16, 22, -26),
+        targetStart: new THREE.Vector3(0, 3.5, 4),
+        targetEnd: new THREE.Vector3(0, 1.5, 6)
+      },
+      {
+        title: 'Scene E — Final Cinematic Shot',
+        desc: 'The sky deepens into molten amber and lavender-rose as the balloon drifts peacefully toward the horizon.',
+        posStart: new THREE.Vector3(16, 11, 24),
+        posEnd: new THREE.Vector3(34, 15, 68),
+        targetStart: new THREE.Vector3(0, 6.5, 0),
+        targetEnd: new THREE.Vector3(0, 8.0, -8)
+      }
+    ];
+
+    function smoothstep(t) {
+      const c = Math.max(0, Math.min(1, t));
+      return c * c * (3 - 2 * c);
+    }
+
+    // =========================================================================
+    // 12. STATE & UI CONTROLS
+    // =========================================================================
+    const state = {
+      playing: true,
+      speed: 1.0,
+      cameraMode: 'auto', // 'auto' | 'scene0'..'scene4' | 'free'
+      journeyTime: 0,
+      elapsed: 0,
+      currentSceneIdx: 0
+    };
+
+    const uiTitle = document.getElementById('scene-title');
+    const uiDesc = document.getElementById('scene-desc');
+    const uiFill = document.getElementById('timeline-fill');
+    const uiMarkers = document.querySelectorAll('#timeline-markers span');
+    const btnPlay = document.getElementById('btn-play');
+    const iconPlay = document.getElementById('icon-play');
+    const iconPause = document.getElementById('icon-pause');
+    const labelPlay = document.getElementById('label-play');
+    const btnRestart = document.getElementById('btn-restart');
+    const selectCamera = document.getElementById('select-camera');
+    const selectSpeed = document.getElementById('select-speed');
+    const btnSound = document.getElementById('btn-sound');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+    const iconSoundOn = document.getElementById('icon-sound-on');
+    const labelSound = document.getElementById('label-sound');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const btnToggleHud = document.getElementById('btn-toggle-hud');
+    const hudLayer = document.getElementById('hud-layer');
+    const timelineTrack = document.getElementById('timeline-track');
+    const orbitHint = document.getElementById('orbit-hint');
+
+    // Fade orbit hint after 6 seconds
+    setTimeout(() => orbitHint.classList.add('fade-out'), 6000);
+
+    function updateSceneUI(idx) {
+      if (state.cameraMode === 'free') {
+        uiTitle.textContent = 'Free Orbit Camera';
+        uiDesc.textContent = 'Drag to orbit around the balloon and scroll to zoom freely through the sky.';
+      } else {
+        const s = SCENES[idx];
+        uiTitle.textContent = s.title;
+        uiDesc.textContent = s.desc;
+      }
+      uiMarkers.forEach((el, i) => {
+        el.classList.toggle('active', i === idx && state.cameraMode !== 'free');
+      });
+    }
+
+    btnPlay.addEventListener('click', () => {
+      state.playing = !state.playing;
+      btnPlay.classList.toggle('active', state.playing);
+      iconPlay.style.display = state.playing ? 'none' : 'block';
+      iconPause.style.display = state.playing ? 'block' : 'none';
+      labelPlay.textContent = state.playing ? 'Pause' : 'Play';
+    });
+
+    btnRestart.addEventListener('click', () => {
+      state.journeyTime = 0;
+      if (state.cameraMode === 'free') {
+        state.cameraMode = 'auto';
+        selectCamera.value = 'auto';
+      }
+      state.playing = true;
+      btnPlay.classList.add('active');
+      iconPlay.style.display = 'none';
+      iconPause.style.display = 'block';
+      labelPlay.textContent = 'Pause';
+      updateSceneUI(0);
+    });
+
+    selectCamera.addEventListener('change', (e) => {
+      state.cameraMode = e.target.value;
+      if (state.cameraMode.startsWith('scene')) {
+        const idx = parseInt(state.cameraMode.replace('scene', ''), 10);
+        state.journeyTime = (idx / SCENES.length) * JOURNEY_DURATION + 0.01;
+        updateSceneUI(idx);
+      } else {
+        updateSceneUI(state.currentSceneIdx);
+      }
+    });
+
+    selectSpeed.addEventListener('change', (e) => {
+      state.speed = parseFloat(e.target.value);
+    });
+
+    btnSound.addEventListener('click', () => {
+      const on = audioEngine.toggle();
+      btnSound.classList.toggle('active', on);
+      iconSoundOff.style.display = on ? 'none' : 'block';
+      iconSoundOn.style.display = on ? 'block' : 'none';
+      labelSound.textContent = on ? 'Sound On' : 'Sound Off';
+    });
+
+    btnFullscreen.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+
+    btnToggleHud.addEventListener('click', () => {
+      hudLayer.classList.toggle('hud-hidden');
+    });
+
+    // Clickable / Scrubbable Timeline
+    function scrubTimeline(clientX) {
+      const rect = timelineTrack.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      state.journeyTime = pct * JOURNEY_DURATION;
+      if (state.cameraMode === 'free') {
+        state.cameraMode = 'auto';
+        selectCamera.value = 'auto';
+      }
+    }
+
+    let isScrubbing = false;
+    timelineTrack.addEventListener('pointerdown', (e) => {
+      isScrubbing = true;
+      scrubTimeline(e.clientX);
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (isScrubbing) scrubTimeline(e.clientX);
+    });
+    window.addEventListener('pointerup', () => {
+      isScrubbing = false;
+    });
+
+    uiMarkers.forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = parseInt(el.dataset.scene, 10);
+        state.journeyTime = (idx / SCENES.length) * JOURNEY_DURATION + 0.01;
+        state.cameraMode = 'auto';
+        selectCamera.value = 'auto';
+        updateSceneUI(idx);
+      });
+    });
+
+    // Seamless switch to Free Orbit when user manually drags/zooms
+    controls.addEventListener('start', () => {
+      if (state.cameraMode !== 'free') {
+        state.cameraMode = 'free';
+        selectCamera.value = 'free';
+        updateSceneUI(state.currentSceneIdx);
+      }
+    });
+
+    // Responsive Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 13. MAIN ANIMATION LOOP (ZERO PER-FRAME ALLOCATIONS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const tmpPos = new THREE.Vector3();
+    const tmpTarget = new THREE.Vector3();
+    const tmpMatrix = new THREE.Matrix4();
+    const tmpScale = new THREE.Vector3();
+    const tmpQuat = new THREE.Quaternion();
+    const tmpFogDay = new THREE.Color(0x9ec8e8);
+    const tmpFogSunset = new THREE.Color(0xd98a64);
+    const tmpSunDay = new THREE.Color(0xfff1d6);
+    const tmpSunSunset = new THREE.Color(0xff9c52);
+    const tmpCloudDay = new THREE.Color(0xffffff);
+    const tmpCloudSunset = new THREE.Color(0xffd2b3);
+
+    let buoyancyOffset = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      const dt = state.playing ? rawDt * state.speed : 0;
+
+      state.elapsed += dt;
+      state.journeyTime = (state.journeyTime + dt) % JOURNEY_DURATION;
+
+      const t = state.elapsed;
+      const progress = state.journeyTime / JOURNEY_DURATION;
+      uiFill.style.width = `${(progress * 100).toFixed(2)}%`;
+
+      // Determine active scene index
+      const sceneFloat = progress * SCENES.length;
+      const sceneIdx = Math.min(SCENES.length - 1, Math.floor(sceneFloat));
+      const sceneLocalT = sceneFloat - sceneIdx;
+
+      if (sceneIdx !== state.currentSceneIdx) {
+        state.currentSceneIdx = sceneIdx;
+        updateSceneUI(sceneIdx);
+      }
+
+      // -----------------------------------------------------------------------
+      // A. SKY & GOLDEN-HOUR LIGHTING PROGRESSION
+      // -----------------------------------------------------------------------
+      // Smoothly transitions from bright daylight (Scene A-C) to rich sunset (Scene D-E)
+      const sunsetFactor = smoothstep((progress - 0.52) / 0.44);
+      skyUniforms.uSunset.value = sunsetFactor;
+      skyUniforms.uTime.value = t;
+
+      // Sun descends gently toward horizon during golden hour
+      const sunElev = 0.42 - sunsetFactor * 0.34;
+      skyUniforms.uSunDir.value.set(0.66, sunElev, -0.64).normalize();
+      sunLight.position.copy(skyUniforms.uSunDir.value).multiplyScalar(90);
+
+      sunLight.color.copy(tmpSunDay).lerp(tmpSunSunset, sunsetFactor);
+      sunLight.intensity = 2.2 - sunsetFactor * 0.35;
+
+      scene.fog.color.copy(tmpFogDay).lerp(tmpFogSunset, sunsetFactor);
+      cloudMat.color.copy(tmpCloudDay).lerp(tmpCloudSunset, sunsetFactor * 0.85);
+
+      // -----------------------------------------------------------------------
+      // B. BURNER BURST CYCLE & BUOYANCY
+      // -----------------------------------------------------------------------
+      // Realistic periodic burner bursts every ~7.5 seconds
+      const cycle = (t % 7.5) / 7.5;
+      let burnerIntensity = 0.0;
+      if (cycle > 0.15 && cycle < 0.36) {
+        const local = (cycle - 0.15) / 0.21;
+        burnerIntensity = Math.sin(local * Math.PI);
+        burnerIntensity *= 0.82 + 0.18 * Math.sin(t * 42.0) * Math.cos(t * 27.0);
+      }
+
+      audioEngine.setBurnerLevel(burnerIntensity);
+
+      // Visual flame cones & warm interior glow
+      heroBalloon.outerFlameMat.opacity = burnerIntensity * 0.88;
+      heroBalloon.innerFlameMat.opacity = burnerIntensity * 0.96;
+      const flameStretch = 0.75 + burnerIntensity * 0.65 + Math.sin(t * 36.0) * 0.08;
+      heroBalloon.outerFlame.scale.set(0.85 + burnerIntensity * 0.25, flameStretch, 0.85 + burnerIntensity * 0.25);
+      heroBalloon.innerFlame.scale.set(0.8 + burnerIntensity * 0.2, flameStretch * 0.9, 0.8 + burnerIntensity * 0.2);
+
+      heroBalloon.burnerLight.intensity = 0.7 + burnerIntensity * 6.5;
+      heroBalloon.envMat.emissiveIntensity = 0.03 + burnerIntensity * 0.28;
+      heroBalloon.innerMat.emissiveIntensity = 0.1 + burnerIntensity * 0.85;
+
+      // Update rising ember sparks
+      for (let i = 0; i < heroBalloon.emberData.length; i++) {
+        const e = heroBalloon.emberData[i];
+        e.age += dt * e.speed * (0.4 + burnerIntensity * 1.4);
+        if (e.age > 1.0) e.age -= 1.0;
+
+        const visibleScale = burnerIntensity > 0.05 ? (1.0 - e.age) * burnerIntensity : 0.0001;
+        tmpPos.set(
+          e.rx + Math.sin(t * 3.0 + e.phase) * 0.14,
+          0.35 + e.age * 2.4,
+          e.rz + Math.cos(t * 2.6 + e.phase) * 0.14
+        );
+        tmpScale.setScalar(visibleScale);
+        tmpMatrix.compose(tmpPos, tmpQuat, tmpScale);
+        heroBalloon.emberMesh.setMatrixAt(i, tmpMatrix);
+      }
+      heroBalloon.emberMesh.instanceMatrix.needsUpdate = true;
+
+      // -----------------------------------------------------------------------
+      // C. HERO BALLOON NATURAL PHYSICS & MOTION
+      // -----------------------------------------------------------------------
+      buoyancyOffset += (burnerIntensity * 0.85 - buoyancyOffset * 0.45) * dt;
+
+      const bobY =
+        Math.sin(t * 0.55) * 0.62 +
+        Math.sin(t * 0.23 + 1.1) * 0.45 +
+        buoyancyOffset;
+
+      const swayX = Math.sin(t * 0.34) * 0.75 + Math.cos(t * 0.17) * 0.4;
+      const swayZ = Math.cos(t * 0.28) * 0.45;
+
+      heroBalloon.root.position.set(swayX, bobY, swayZ);
+
+      // Slow natural yaw rotation & subtle tilt
+      heroBalloon.root.rotation.y = Math.sin(t * 0.14) * 0.45 + t * 0.045;
+      heroBalloon.root.rotation.z = Math.cos(t * 0.34) * 0.032;
+      heroBalloon.root.rotation.x = Math.sin(t * 0.28) * 0.022;
+
+      // Damped pendulum swing of basket & sandbags
+      heroBalloon.basketPivot.rotation.z = -Math.cos(t * 0.34 - 0.5) * 0.045;
+      heroBalloon.basketPivot.rotation.x = -Math.sin(t * 0.28 - 0.4) * 0.035;
+
+      heroBalloon.sandbags.forEach((bag, i) => {
+        bag.rotation.z = Math.sin(t * 1.6 + i * 2.1) * 0.09;
+        bag.rotation.x = Math.cos(t * 1.3 + i) * 0.06;
+      });
+
+      // -----------------------------------------------------------------------
+      // D. COMPANION BALLOONS, CLOUDS, MOUNTAINS & SUNLIGHT MOTES
+      // -----------------------------------------------------------------------
+      for (let i = 0; i < companionBalloons.length; i++) {
+        const cb = companionBalloons[i];
+        cb.group.position.z += dt * cb.speedZ;
+        if (cb.group.position.z > 90) cb.group.position.z = -210;
+        cb.group.position.y = cb.baseY + Math.sin(t * 0.45 + cb.phase) * 1.3;
+        cb.group.position.x = cb.baseX + Math.cos(t * 0.22 + cb.phase) * 2.2;
+        cb.group.rotation.y = t * 0.06 + cb.phase;
+      }
+
+      for (let i = 0; i < clouds.length; i++) {
+        const cl = clouds[i];
+        cl.mesh.position.z += dt * cl.speedZ;
+        cl.mesh.position.x += dt * cl.driftX;
+        if (cl.mesh.position.z > cl.zMax) {
+          cl.mesh.position.z = cl.zMin;
+        }
+      }
+
+      // Gentle scrolling of distant mountain range
+      mountains.position.z = ((t * 1.6) % 180) - 90;
+
+      // Floating sunlight dust motes
+      for (let i = 0; i < moteCount; i++) {
+        const m = moteData[i];
+        m.z += dt * m.speed * 2.4;
+        if (m.z > 32) m.z = -32;
+        tmpPos.set(
+          m.x + Math.sin(t * 0.6 + m.phase) * 0.8,
+          m.y + Math.cos(t * 0.5 + m.phase) * 0.6,
+          m.z
+        );
+        const pulse = m.scale * (0.75 + 0.25 * Math.sin(t * 2.2 + m.phase));
+        tmpScale.setScalar(pulse);
+        tmpMatrix.compose(tmpPos, tmpQuat, tmpScale);
+        moteMesh.setMatrixAt(i, tmpMatrix);
+      }
+      moteMesh.instanceMatrix.needsUpdate = true;
+
+      // -----------------------------------------------------------------------
+      // E. CINEMATIC CAMERA CHOREOGRAPHY OR FREE ORBIT
+      // -----------------------------------------------------------------------
+      if (state.cameraMode !== 'free') {
+        const activeIdx = state.cameraMode === 'auto'
+          ? sceneIdx
+          : parseInt(state.cameraMode.replace('scene', ''), 10);
+
+        const localT = state.cameraMode === 'auto'
+          ? smoothstep(sceneLocalT)
+          : smoothstep((Math.sin(t * 0.22) * 0.5 + 0.5));
+
+        const s = SCENES[activeIdx];
+        tmpPos.copy(s.posStart).lerp(s.posEnd, localT);
+        tmpTarget.copy(s.targetStart).lerp(s.targetEnd, localT);
+
+        // Track hero balloon gently
+        tmpPos.x += heroBalloon.root.position.x * 0.35;
+        tmpPos.y += heroBalloon.root.position.y * 0.35;
+        tmpTarget.x += heroBalloon.root.position.x * 0.7;
+        tmpTarget.y += heroBalloon.root.position.y * 0.7;
+
+        const lerpAlpha = 1.0 - Math.exp(-rawDt * 2.6);
+        camera.position.lerp(tmpPos, lerpAlpha);
+        controls.target.lerp(tmpTarget, lerpAlpha);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Initialize UI & start animation loop on load
+    window.addEventListener('load', () => {
+      updateSceneUI(0);
+      animate();
+    });
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

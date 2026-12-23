@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kiki's Delivery Service – Cinematic Flight over Koriko</title>
+<style>
+  :root {
+    --ui-bg: rgba(15, 20, 35, 0.78);
+    --ui-border: rgba(255, 255, 255, 0.12);
+    --accent: #e85d4c;
+    --accent2: #f0c14b;
+    --text: #f5f0e6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #0a1220;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--text);
+  }
+  #canvas-container {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  #ui {
+    position: fixed;
+    top: 16px; left: 16px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 280px;
+    pointer-events: none;
+  }
+  #ui > * { pointer-events: auto; }
+  .panel {
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+  }
+  .title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--accent2);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  button, .cam-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid var(--ui-border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover, .cam-btn:hover {
+    background: rgba(255,255,255,0.16);
+  }
+  button.active, .cam-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    margin: 6px 0 2px;
+    gap: 10px;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    height: 4px;
+  }
+  .hint {
+    font-size: 11px;
+    opacity: 0.65;
+    line-height: 1.35;
+    margin-top: 6px;
+  }
+  #fps {
+    position: fixed;
+    bottom: 12px; right: 14px;
+    font-size: 11px;
+    opacity: 0.55;
+    z-index: 20;
+    font-variant-numeric: tabular-nums;
+  }
+  #loading {
+    position: fixed; inset: 0;
+    background: #0a1220;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    transition: opacity 0.6s ease;
+  }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  #loading h1 {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+  #loading p { font-size: 13px; opacity: 0.7; }
+</style>
+</head>
+<body>
+  <div id="loading">
+    <h1>Kiki's Delivery Service</h1>
+    <p>Building Koriko…</p>
+  </div>
+  <div id="canvas-container"></div>
+  <div id="ui">
+    <div class="panel">
+      <div class="title">Playback</div>
+      <div class="btn-row">
+        <button id="btn-play" class="active">Pause</button>
+        <button id="btn-restart">Restart</button>
+      </div>
+      <label>Speed <input type="range" id="speed" min="0.2" max="2.5" step="0.05" value="1"></label>
+      <label>Sun <input type="range" id="sun" min="0.3" max="1.8" step="0.05" value="1"></label>
+    </div>
+    <div class="panel">
+      <div class="title">Camera</div>
+      <div class="btn-row" id="cam-btns">
+        <button class="cam-btn active" data-cam="0">Wide</button>
+        <button class="cam-btn" data-cam="1">Side</button>
+        <button class="cam-btn" data-cam="2">Rear</button>
+        <button class="cam-btn" data-cam="3">Front</button>
+        <button class="cam-btn" data-cam="4">Aerial</button>
+        <button class="cam-btn" data-cam="5">Free</button>
+      </div>
+      <div class="hint">Drag to orbit · Scroll to zoom (Free mode)</div>
+    </div>
+    <div class="panel">
+      <div class="title">Effects</div>
+      <div class="btn-row">
+        <button id="btn-fx" class="active">Env FX On</button>
+        <button id="btn-cine" class="active">Cinematic</button>
+      </div>
+    </div>
+  </div>
+  <div id="fps">– fps</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================
+   Kiki's Delivery Service – Cinematic Flight over Koriko
+   Procedural real-time Three.js experience
+   ============================================================ */
+
+const container = document.getElementById('canvas-container');
+const loadingEl = document.getElementById('loading');
+const fpsEl = document.getElementById('fps');
+
+// ---------- Renderer ----------
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance'
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+// ---------- Scene ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b8e0);
+scene.fog = new THREE.FogExp2(0xa8c8e8, 0.00115);
+
+// ---------- Clock & State ----------
+const clock = new THREE.Clock();
+let playing = true;
+let flightSpeed = 1.0;
+let sunIntensity = 1.0;
+let envFX = true;
+let cinematic = true;
+let currentCam = 0;
+let flightT = 0;          // 0..1 progress along path
+const FLIGHT_DURATION = 95; // seconds for full loop at speed 1
+
+// ---------- Cameras ----------
+const cameras = [];
+const camWide = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.5, 2500);
+const camSide = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.3, 2000);
+const camRear = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 2000);
+const camFront = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 2000);
+const camAerial = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 1, 3000);
+const camFree = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 3000);
+cameras.push(camWide, camSide, camRear, camFront, camAerial, camFree);
+
+const controls = new OrbitControls(camFree, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI * 0.48;
+controls.minDistance = 8;
+controls.maxDistance = 600;
+controls.target.set(0, 40, 0);
+camFree.position.set(80, 70, 140);
+
+// ---------- Lighting ----------
+const hemi = new THREE.HemisphereLight(0xfff0d8, 0x4a6a8a, 0.55);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xffe6b8, 1.35);
+sun.position.set(180, 220, 120);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 20;
+sun.shadow.camera.far = 700;
+sun.shadow.camera.left = -280;
+sun.shadow.camera.right = 280;
+sun.shadow.camera.top = 220;
+sun.shadow.camera.bottom = -220;
+sun.shadow.bias = -0.00025;
+scene.add(sun);
+
+const sunHelperTarget = new THREE.Object3D();
+scene.add(sunHelperTarget);
+sun.target = sunHelperTarget;
+
+const fill = new THREE.DirectionalLight(0xa0c8ff, 0.25);
+fill.position.set(-120, 80, -80);
+scene.add(fill);
+
+// Soft sun disc (sprite)
+const sunCanvas = document.createElement('canvas');
+sunCanvas.width = sunCanvas.height = 128;
+const sctx = sunCanvas.getContext('2d');
+const grad = sctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+grad.addColorStop(0, 'rgba(255,248,220,1)');
+grad.addColorStop(0.25, 'rgba(255,220,140,0.85)');
+grad.addColorStop(0.55, 'rgba(255,180,80,0.25)');
+grad.addColorStop(1, 'rgba(255,160,60,0)');
+sctx.fillStyle = grad;
+sctx.fillRect(0, 0, 128, 128);
+const sunTex = new THREE.CanvasTexture(sunCanvas);
+const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: sunTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+}));
+sunSprite.scale.set(90, 90, 1);
+sunSprite.position.copy(sun.position).multiplyScalar(1.8);
+scene.add(sunSprite);
+
+// ---------- Materials ----------
+const matRoofOrange = new THREE.MeshStandardMaterial({ color: 0xc45a2a, roughness: 0.82, metalness: 0.05 });
+const matRoofRed = new THREE.MeshStandardMaterial({ color: 0xa83228, roughness: 0.8, metalness: 0.04 });
+const matRoofBrown = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.85, metalness: 0.03 });
+const matRoofCream = new THREE.MeshStandardMaterial({ color: 0xd4b896, roughness: 0.78, metalness: 0.02 });
+const roofMats = [matRoofOrange, matRoofRed, matRoofBrown, matRoofCream];
+
+const matWallCream = new THREE.MeshStandardMaterial({ color: 0xf0e6d2, roughness: 0.9 });
+const matWallOchre = new THREE.MeshStandardMaterial({ color: 0xe8c99a, roughness: 0.88 });
+const matWallPink = new THREE.MeshStandardMaterial({ color: 0xe8c4b8, roughness: 0.9 });
+const matWallWhite = new THREE.MeshStandardMaterial({ color: 0xf5f0e8, roughness: 0.92 });
+const matWallStone = new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.95 });
+const wallMats = [matWallCream, matWallOchre, matWallPink, matWallWhite, matWallStone];
+
+const matWindow = new THREE.MeshStandardMaterial({
+  color: 0x3a5a78, roughness: 0.35, metalness: 0.4, emissive: 0x1a3048, emissiveIntensity: 0.15
+});
+const matWood = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.85 });
+const matChimney = new THREE.MeshStandardMaterial({ color: 0x6a5040, roughness: 0.9 });
+const matGround = new THREE.MeshStandardMaterial({ color: 0x7a9a5a, roughness: 0.95 });
+const matSand = new THREE.MeshStandardMaterial({ color: 0xd8c9a0, roughness: 0.92 });
+const matDock = new THREE.MeshStandardMaterial({ color: 0x8a6a40, roughness: 0.85 });
+const matBoat = new THREE.MeshStandardMaterial({ color: 0xf5f0e0, roughness: 0.7 });
+const matSail = new THREE.MeshStandardMaterial({ color: 0xf8f4e8, roughness: 0.9, side: THREE.DoubleSide });
+const matLighthouse = new THREE.MeshStandardMaterial({ color: 0xf0ebe0, roughness: 0.8 });
+const matLighthouseStripe = new THREE.MeshStandardMaterial({ color: 0xc04030, roughness: 0.75 });
+
+// ---------- Ground & Ocean ----------
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(420, 64),
+  matGround
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.05;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Coastal strip
+const coast = new THREE.Mesh(
+  new THREE.PlaneGeometry(520, 90),
+  matSand
+);
+coast.rotation.x = -Math.PI / 2;
+coast.position.set(40, 0.02, 210);
+coast.receiveShadow = true;
+scene.add(coast);
+
+// Ocean – large animated plane
+const oceanGeo = new THREE.PlaneGeometry(900, 700, 80, 60);
+const oceanPos = oceanGeo.attributes.position;
+const oceanBase = new Float32Array(oceanPos.count * 3);
+for (let i = 0; i < oceanPos.count; i++) {
+  oceanBase[i * 3] = oceanPos.getX(i);
+  oceanBase[i * 3 + 1] = oceanPos.getY(i);
+  oceanBase[i * 3 + 2] = oceanPos.getZ(i);
+}
+const oceanMat = new THREE.MeshStandardMaterial({
+  color: 0x1a6a9a,
+  roughness: 0.25,
+  metalness: 0.35,
+  transparent: true,
+  opacity: 0.92
+});
+const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+ocean.rotation.x = -Math.PI / 2;
+ocean.position.set(30, -0.8, 420);
+ocean.receiveShadow = true;
+scene.add(ocean);
+
+// ---------- City Generation ----------
+const cityGroup = new THREE.Group();
+scene.add(cityGroup);
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function choice(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function createBuilding(w, d, h, wallMat, roofMat) {
+  const g = new THREE.Group();
+
+  // Main body
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+  body.position.y = h / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  // Roof – simple pitched
+  const roofH = rand(1.2, 2.8);
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(Math.max(w, d) * 0.72, roofH, 4),
+    roofMat
+  );
+  roof.position.y = h + roofH * 0.45;
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  g.add(roof);
+
+  // Windows
+  const winW = Math.min(0.7, w * 0.22);
+  const winH = Math.min(0.9, h * 0.18);
+  const floors = Math.max(1, Math.floor(h / 3.2));
+  const cols = Math.max(1, Math.floor(w / 2.4));
+  for (let f = 0; f < floors; f++) {
+    for (let c = 0; c < cols; c++) {
+      if (Math.random() < 0.15) continue;
+      const wx = -w / 2 + 1.1 + c * ((w - 2.2) / Math.max(1, cols - 1));
+      const wy = 1.4 + f * (h - 2.2) / Math.max(1, floors);
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), matWindow);
+      front.position.set(wx, wy, d / 2 + 0.02);
+      g.add(front);
+      if (Math.random() > 0.4) {
+        const back = front.clone();
+        back.position.z = -d / 2 - 0.02;
+        back.rotation.y = Math.PI;
+        g.add(back);
+      }
+    }
+  }
+
+  // Chimney
+  if (Math.random() > 0.45) {
+    const ch = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, rand(1.4, 2.6), 0.55),
+      matChimney
+    );
+    ch.position.set(rand(-w * 0.25, w * 0.25), h + roofH * 0.3 + 0.8, rand(-d * 0.2, d * 0.2));
+    ch.castShadow = true;
+    g.add(ch);
+  }
+
+  // Balcony hint
+  if (h > 6 && Math.random() > 0.6) {
+    const bal = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.5, 0.12, 0.7),
+      matWood
+    );
+    bal.position.set(0, h * 0.55, d / 2 + 0.35);
+    g.add(bal);
+  }
+
+  return g;
+}
+
+// Dense organic city blocks
+const cityBounds = { minX: -160, maxX: 160, minZ: -80, maxZ: 170 };
+const occupied = [];
+
+function overlaps(x, z, w, d, margin = 1.4) {
+  for (const o of occupied) {
+    if (Math.abs(x - o.x) < (w + o.w) / 2 + margin &&
+        Math.abs(z - o.z) < (d + o.d) / 2 + margin) return true;
+  }
+  return false;
+}
+
+// Generate buildings
+const buildingCount = 280;
+for (let i = 0; i < buildingCount; i++) {
+  let x, z, w, d, tries = 0;
+  do {
+    x = rand(cityBounds.minX, cityBounds.maxX);
+    z = rand(cityBounds.minZ, cityBounds.maxZ);
+    // Keep a harbor corridor clearer
+    if (z > 120 && Math.abs(x - 40) < 55) { tries++; continue; }
+    w = rand(3.5, 9);
+    d = rand(3.5, 9);
+    tries++;
+  } while (overlaps(x, z, w, d) && tries < 40);
+
+  if (tries >= 40) continue;
+  occupied.push({ x, z, w, d });
+
+  const h = rand(4, 16) * (z < 40 ? 1.15 : 1); // taller inland-ish
+  const b = createBuilding(w, d, h, choice(wallMats), choice(roofMats));
+  b.position.set(x, 0, z);
+  b.rotation.y = rand(-0.12, 0.12);
+  cityGroup.add(b);
+}
+
+// Streets – simple darker strips
+const streetMat = new THREE.MeshStandardMaterial({ color: 0x5a5850, roughness: 0.95 });
+for (let i = -3; i <= 3; i++) {
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(8, 280), streetMat);
+  s.rotation.x = -Math.PI / 2;
+  s.position.set(i * 42, 0.03, 40);
+  scene.add(s);
+}
+for (let i = -2; i <= 3; i++) {
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(320, 7), streetMat);
+  s.rotation.x = -Math.PI / 2;
+  s.position.set(0, 0.04, i * 45);
+  scene.add(s);
+}
+
+// ---------- Harbor & Boats ----------
+const harborGroup = new THREE.Group();
+scene.add(harborGroup);
+
+// Piers
+for (let i = 0; i < 5; i++) {
+  const pier = new THREE.Mesh(
+    new THREE.BoxGeometry(rand(14, 22), 0.5, 3.2),
+    matDock
+  );
+  pier.position.set(10 + i * 28 + rand(-4, 4), 0.3, 195 + rand(-8, 12));
+  pier.castShadow = true;
+  pier.receiveShadow = true;
+  harborGroup.add(pier);
+}
+
+// Boats
+const boats = [];
+function createBoat() {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.4, 2.2), matBoat);
+  hull.position.y = 0.5;
+  g.add(hull);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6), matWood);
+  mast.position.y = 3.5;
+  g.add(mast);
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.2), matSail);
+  sail.position.set(0.9, 3.8, 0);
+  g.add(sail);
+  return g;
+}
+for (let i = 0; i < 9; i++) {
+  const boat = createBoat();
+  const bx = 5 + i * 22 + rand(-5, 5);
+  const bz = 210 + rand(8, 35);
+  boat.position.set(bx, 0, bz);
+  boat.rotation.y = rand(-0.4, 0.4);
+  boat.userData.baseX = bx;
+  boat.userData.baseZ = bz;
+  boat.userData.phase = rand(0, Math.PI * 2);
+  boats.push(boat);
+  harborGroup.add(boat);
+}
+
+// Lighthouse
+const lighthouse = new THREE.Group();
+const lhBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.8, 4, 12), matLighthouse);
+lhBase.position.y = 2;
+lhBase.castShadow = true;
+lighthouse.add(lhBase);
+const lhMid = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.0, 10, 12), matLighthouse);
+lhMid.position.y = 9;
+lhMid.castShadow = true;
+lighthouse.add(lhMid);
+const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.42, 2.95, 2.2, 12), matLighthouseStripe);
+stripe.position.y = 9;
+lighthouse.add(stripe);
+const lhTop = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.4, 2.5, 12), matLighthouse);
+lhTop.position.y = 15.2;
+lighthouse.add(lhTop);
+const lhLight = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.6, 1.6, 1.8, 10),
+  new THREE.MeshStandardMaterial({ color: 0xfff5c0, emissive: 0xffcc66, emissiveIntensity: 0.6 })
+);
+lhLight.position.y = 17.2;
+lighthouse.add(lhLight);
+const lhCap = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2, 8), matRoofRed);
+lhCap.position.y = 19;
+lighthouse.add(lhCap);
+lighthouse.position.set(95, 0, 235);
+scene.add(lighthouse);
+
+// Distant hills
+const hillMat = new THREE.MeshStandardMaterial({ color: 0x6a8a55, roughness: 0.95 });
+for (let i = 0; i < 6; i++) {
+  const hill = new THREE.Mesh(
+    new THREE.SphereGeometry(rand(40, 80), 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    hillMat
+  );
+  hill.scale.y = rand(0.35, 0.6);
+  hill.position.set(rand(-280, 280), -5, rand(-220, -140));
+  hill.receiveShadow = true;
+  scene.add(hill);
+}
+
+// ---------- Clouds ----------
+const cloudGroup = new THREE.Group();
+scene.add(cloudGroup);
+const cloudMat = new THREE.MeshStandardMaterial({
+  color: 0xf8f4ee,
+  roughness: 1,
+  transparent: true,
+  opacity: 0.88,
+  depthWrite: false
+});
+
+function createCloud() {
+  const g = new THREE.Group();
+  const n = 4 + Math.floor(Math.random() * 5);
+  for (let i = 0; i < n; i++) {
+    const s = new THREE.Mesh(
+      new THREE.SphereGeometry(rand(4, 9), 7, 6),
+      cloudMat
+    );
+    s.position.set(rand(-10, 10), rand(-2, 3), rand(-6, 6));
+    s.scale.y = rand(0.55, 0.85);
+    g.add(s);
+  }
+  return g;
+}
+const clouds = [];
+for (let i = 0; i < 28; i++) {
+  const c = createCloud();
+  c.position.set(rand(-350, 350), rand(55, 110), rand(-250, 280));
+  c.userData.speed = rand(0.8, 2.2);
+  c.userData.baseY = c.position.y;
+  clouds.push(c);
+  cloudGroup.add(c);
+}
+
+// ---------- Smoke particles from chimneys (simple) ----------
+const smokeGroup = new THREE.Group();
+scene.add(smokeGroup);
+const smokeMat = new THREE.MeshBasicMaterial({
+  color: 0xcccccc, transparent: true, opacity: 0.25, depthWrite: false
+});
+const smokes = [];
+for (let i = 0; i < 18; i++) {
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.6, 5, 4), smokeMat.clone());
+  s.material.opacity = 0.15 + Math.random() * 0.2;
+  const b = occupied[Math.floor(Math.random() * occupied.length)];
+  if (!b) continue;
+  s.position.set(b.x + rand(-1, 1), 12 + rand(0, 6), b.z + rand(-1, 1));
+  s.userData.base = s.position.clone();
+  s.userData.phase = rand(0, 10);
+  smokes.push(s);
+  smokeGroup.add(s);
+}
+
+// ---------- Atmospheric particles (wind) ----------
+const windCount = 120;
+const windGeo = new THREE.BufferGeometry();
+const windPos = new Float32Array(windCount * 3);
+for (let i = 0; i < windCount; i++) {
+  windPos[i * 3] = rand(-200, 200);
+  windPos[i * 3 + 1] = rand(5, 80);
+  windPos[i * 3 + 2] = rand(-100, 250);
+}
+windGeo.setAttribute('position', new THREE.BufferAttribute(windPos, 3));
+const windMat = new THREE.PointsMaterial({
+  color: 0xffffff, size: 0.35, transparent: true, opacity: 0.35, depthWrite: false
+});
+const windPoints = new THREE.Points(windGeo, windMat);
+scene.add(windPoints);
+
+// ---------- Character: Broom + Kiki + Jiji ----------
+const ride = new THREE.Group(); // master flight group
+scene.add(ride);
+
+// Broom
+const broom = new THREE.Group();
+const stick = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.07, 0.09, 4.2, 8),
+  new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.75 })
+);
+stick.rotation.z = Math.PI / 2;
+stick.position.x = 0.3;
+broom.add(stick);
+
+// Bristles
+const bristleMat = new THREE.MeshStandardMaterial({ color: 0xc4a35a, roughness: 0.9 });
+for (let i = 0; i < 18; i++) {
+  const br = new THREE.Mesh(
+    new THREE.ConeGeometry(0.12, 1.1, 5),
+    bristleMat
+  );
+  const a = (i / 18) * Math.PI * 2;
+  br.position.set(-1.85 + rand(-0.1, 0.1), Math.cos(a) * 0.15, Math.sin(a) * 0.15);
+  br.rotation.z = Math.PI / 2 + rand(-0.2, 0.2);
+  br.rotation.y = a;
+  broom.add(br);
+}
+ride.add(broom);
+
+// Kiki
+const kiki = new THREE.Group();
+ride.add(kiki);
+
+// Body proportions ~ young teen
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c8a8, roughness: 0.75 });
+const dressMat = new THREE.MeshStandardMaterial({ color: 0x1a2a4a, roughness: 0.7 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.85 });
+const bowMat = new THREE.MeshStandardMaterial({ color: 0xc03028, roughness: 0.55 });
+const shoeMat = new THREE.MeshStandardMaterial({ color: 0x3a2820, roughness: 0.8 });
+
+// Torso / dress
+const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.85, 10), dressMat);
+torso.position.y = 0.15;
+kiki.add(torso);
+const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.55, 10), dressMat);
+skirt.position.y = -0.35;
+kiki.add(skirt);
+
+// Head
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), skinMat);
+head.position.y = 0.85;
+kiki.add(head);
+
+// Hair
+const hair = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), hairMat);
+hair.position.y = 0.9;
+hair.scale.set(1.05, 0.95, 1.1);
+kiki.add(hair);
+// Bang
+const bang = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), hairMat);
+bang.position.set(0, 0.95, 0.18);
+bang.scale.set(1.3, 0.6, 0.7);
+kiki.add(bang);
+
+// Red bow
+const bow = new THREE.Group();
+const bowL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), bowMat);
+bowL.scale.set(1.3, 0.7, 0.5);
+bowL.position.x = -0.12;
+const bowR = bowL.clone();
+bowR.position.x = 0.12;
+const bowC = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), bowMat);
+bow.add(bowL, bowR, bowC);
+bow.position.set(0, 1.15, 0.05);
+kiki.add(bow);
+
+// Arms
+const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.55, 6), skinMat);
+armL.position.set(-0.38, 0.25, 0.05);
+armL.rotation.z = 0.6;
+armL.rotation.x = -0.5;
+kiki.add(armL);
+const armR = armL.clone();
+armR.position.x = 0.38;
+armR.rotation.z = -0.6;
+kiki.add(armR);
+
+// Hands gripping
+const handL = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), skinMat);
+handL.position.set(-0.55, 0.05, 0.25);
+kiki.add(handL);
+const handR = handL.clone();
+handR.position.x = 0.55;
+kiki.add(handR);
+
+// Legs
+const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.55, 6), skinMat);
+legL.position.set(-0.14, -0.75, 0.05);
+legL.rotation.x = 0.35;
+kiki.add(legL);
+const legR = legL.clone();
+legR.position.x = 0.14;
+legR.rotation.x = 0.55;
+kiki.add(legR);
+
+// Shoes
+const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.22), shoeMat);
+shoeL.position.set(-0.14, -1.05, 0.12);
+kiki.add(shoeL);
+const shoeR = shoeL.clone();
+shoeR.position.x = 0.14;
+shoeR.position.z = 0.18;
+kiki.add(shoeR);
+
+// Position Kiki sitting on broom
+kiki.position.set(0.35, 0.35, 0);
+kiki.rotation.x = 0.15; // slight lean forward
+
+// Jiji the cat
+const jiji = new THREE.Group();
+ride.add(jiji);
+
+const furMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 });
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0xf0d040, roughness: 0.3, emissive: 0x443300, emissiveIntensity: 0.2 });
+const noseMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 });
+
+// Body
+const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), furMat);
+catBody.scale.set(1.1, 0.85, 1.3);
+jiji.add(catBody);
+
+// Head
+const catHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), furMat);
+catHead.position.set(0.22, 0.12, 0);
+jiji.add(catHead);
+
+// Ears
+const earL = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 5), furMat);
+earL.position.set(0.18, 0.28, 0.08);
+earL.rotation.x = -0.3;
+jiji.add(earL);
+const earR = earL.clone();
+earR.position.z = -0.08;
+jiji.add(earR);
+
+// Eyes
+const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), eyeMat);
+eyeL.position.set(0.32, 0.14, 0.07);
+jiji.add(eyeL);
+const eyeR = eyeL.clone();
+eyeR.position.z = -0.07;
+jiji.add(eyeR);
+
+// Nose
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.025, 5, 4), noseMat);
+nose.position.set(0.36, 0.1, 0);
+jiji.add(nose);
+
+// Whiskers (thin boxes)
+const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xeeeeee });
+for (let side of [-1, 1]) {
+  for (let i = 0; i < 3; i++) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.008, 0.008), whiskerMat);
+    w.position.set(0.28, 0.1 + i * 0.03, side * 0.12);
+    w.rotation.y = side * 0.5;
+    jiji.add(w);
+  }
+}
+
+// Tail
+const tail = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.03, 0.05, 0.55, 6),
+  furMat
+);
+tail.position.set(-0.25, 0.05, 0);
+tail.rotation.z = 0.8;
+jiji.add(tail);
+jiji.userData.tail = tail;
+jiji.userData.earL = earL;
+jiji.userData.earR = earR;
+jiji.userData.head = catHead;
+
+// Place Jiji behind Kiki on broom
+jiji.position.set(-0.55, 0.45, 0.05);
+jiji.rotation.y = 0.15;
+jiji.scale.setScalar(0.95);
+
+// ---------- Flight Path ----------
+// Smooth closed-ish loop over city & coast
+const pathPoints = [
+  new THREE.Vector3(-40, 28, 30),
+  new THREE.Vector3(20, 32, -20),
+  new THREE.Vector3(90, 38, 20),
+  new THREE.Vector3(130, 42, 90),
+  new THREE.Vector3(100, 36, 160),
+  new THREE.Vector3(40, 30, 190),
+  new THREE.Vector3(-20, 34, 170),
+  new THREE.Vector3(-80, 40, 100),
+  new THREE.Vector3(-110, 36, 40),
+  new THREE.Vector3(-70, 30, -10),
+  new THREE.Vector3(-40, 28, 30)
+];
+const flightCurve = new THREE.CatmullRomCurve3(pathPoints, true, 'catmullrom', 0.45);
+
+// Temporary objects for orientation
+const _look = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+const _pos = new THREE.Vector3();
+const _tan = new THREE.Vector3();
+const _bank = new THREE.Quaternion();
+const _targetQuat = new THREE.Quaternion();
+const _dummy = new THREE.Object3D();
+
+// Camera transition state
+let camBlend = 1;
+let prevCamPos = new THREE.Vector3();
+let prevCamQuat = new THREE.Quaternion();
+let camTransition = false;
+
+// ---------- UI wiring ----------
+const btnPlay = document.getElementById('btn-play');
+const btnRestart = document.getElementById('btn-restart');
+const speedSlider = document.getElementById('speed');
+const sunSlider = document.getElementById('sun');
+const btnFx = document.getElementById('btn-fx');
+const btnCine = document.getElementById('btn-cine');
+const camBtns = document.querySelectorAll('.cam-btn');
+
+btnPlay.addEventListener('click', () => {
+  playing = !playing;
+  btnPlay.textContent = playing ? 'Pause' : 'Play';
+  btnPlay.classList.toggle('active', playing);
+});
+btnRestart.addEventListener('click', () => {
+  flightT = 0;
+  playing = true;
+  btnPlay.textContent = 'Pause';
+  btnPlay.classList.add('active');
+});
+speedSlider.addEventListener('input', () => { flightSpeed = parseFloat(speedSlider.value); });
+sunSlider.addEventListener('input', () => {
+  sunIntensity = parseFloat(sunSlider.value);
+  sun.intensity = 1.35 * sunIntensity;
+  hemi.intensity = 0.55 * (0.7 + 0.3 * sunIntensity);
+  renderer.toneMappingExposure = 0.9 + 0.25 * sunIntensity;
+});
+btnFx.addEventListener('click', () => {
+  envFX = !envFX;
+  btnFx.textContent = envFX ? 'Env FX On' : 'Env FX Off';
+  btnFx.classList.toggle('active', envFX);
+  smokeGroup.visible = envFX;
+  windPoints.visible = envFX;
+});
+btnCine.addEventListener('click', () => {
+  cinematic = !cinematic;
+  btnCine.textContent = cinematic ? 'Cinematic' : 'Manual';
+  btnCine.classList.toggle('active', cinematic);
+});
+
+camBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const idx = parseInt(btn.dataset.cam, 10);
+    if (idx === currentCam) return;
+    // capture current view for blend
+    const active = cameras[currentCam];
+    prevCamPos.copy(active.position);
+    prevCamQuat.copy(active.quaternion);
+    camBlend = 0;
+    camTransition = true;
+    currentCam = idx;
+    camBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    controls.enabled = (currentCam === 5);
+  });
+});
+
+// ---------- Resize ----------
+window.addEventListener('resize', () => {
+  const w = innerWidth, h = innerHeight;
+  cameras.forEach(c => {
+    c.aspect = w / h;
+    c.updateProjectionMatrix();
+  });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+});
+
+// ---------- Animation helpers ----------
+function updateOcean(t) {
+  const pos = ocean.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const ox = oceanBase[i * 3];
+    const oz = oceanBase[i * 3 + 1]; // plane local y becomes world z after rot
+    const wave =
+      Math.sin(ox * 0.08 + t * 1.4) * 0.35 +
+      Math.sin(oz * 0.11 + t * 1.1) * 0.28 +
+      Math.sin((ox + oz) * 0.05 + t * 0.7) * 0.2;
+    pos.setZ(i, wave);
+  }
+  pos.needsUpdate = true;
+  ocean.geometry.computeVertexNormals();
+}
+
+function updateClouds(dt, t) {
+  for (const c of clouds) {
+    c.position.x += c.userData.speed * dt * 1.5;
+    if (c.position.x > 380) c.position.x = -380;
+    c.position.y = c.userData.baseY + Math.sin(t * 0.3 + c.position.x * 0.01) * 1.5;
+  }
+}
+
+function updateBoats(t) {
+  for (const b of boats) {
+    b.position.x = b.userData.baseX + Math.sin(t * 0.4 + b.userData.phase) * 1.8;
+    b.position.z = b.userData.baseZ + Math.cos(t * 0.3 + b.userData.phase) * 1.2;
+    b.position.y = Math.sin(t * 1.5 + b.userData.phase) * 0.15;
+    b.rotation.z = Math.sin(t * 1.2 + b.userData.phase) * 0.04;
+  }
+}
+
+function updateSmoke(t) {
+  if (!envFX) return;
+  for (const s of smokes) {
+    const p = (t * 0.35 + s.userData.phase) % 4;
+    s.position.y = s.userData.base.y + p * 2.2;
+    s.position.x = s.userData.base.x + Math.sin(t + s.userData.phase) * 0.6;
+    s.scale.setScalar(0.6 + p * 0.5);
+    s.material.opacity = 0.28 * (1 - p / 4);
+  }
+}
+
+function updateWind(dt) {
+  if (!envFX) return;
+  const arr = windPoints.geometry.attributes.position.array;
+  for (let i = 0; i < windCount; i++) {
+    arr[i * 3] += 12 * dt;
+    arr[i * 3 + 1] += Math.sin(performance.now() * 0.001 + i) * 0.02;
+    if (arr[i * 3] > 220) {
+      arr[i * 3] = -220;
+      arr[i * 3 + 1] = rand(5, 80);
+      arr[i * 3 + 2] = rand(-100, 250);
+    }
+  }
+  windPoints.geometry.attributes.position.needsUpdate = true;
+}
+
+function updateCharacters(t, speedFactor) {
+  // Subtle Kiki motion
+  kiki.rotation.x = 0.12 + Math.sin(t * 2.2) * 0.03;
+  kiki.position.y = 0.35 + Math.sin(t * 3.1) * 0.02;
+  bow.rotation.z = Math.sin(t * 4) * 0.12;
+  bow.rotation.x = Math.sin(t * 3.2) * 0.08;
+  head.rotation.y = Math.sin(t * 0.7) * 0.08;
+
+  // Legs slight swing
+  legL.rotation.x = 0.35 + Math.sin(t * 2.5) * 0.06;
+  legR.rotation.x = 0.55 + Math.sin(t * 2.5 + 1) * 0.05;
+
+  // Jiji
+  const tail = jiji.userData.tail;
+  tail.rotation.z = 0.7 + Math.sin(t * 3.5) * 0.35;
+  tail.rotation.y = Math.sin(t * 2.8) * 0.25;
+  jiji.userData.earL.rotation.z = Math.sin(t * 5) * 0.15;
+  jiji.userData.earR.rotation.z = Math.sin(t * 5 + 1) * 0.12;
+  jiji.userData.head.rotation.y = Math.sin(t * 0.9) * 0.25;
+  jiji.position.y = 0.45 + Math.sin(t * 3.5) * 0.015;
+
+  // Blink occasionally
+  const blink = (Math.sin(t * 0.8) > 0.97) ? 0.15 : 1;
+  eyeL.scale.y = blink;
+  eyeR.scale.y = blink;
+
+  // Broom vibration
+  broom.rotation.z = Math.sin(t * 18) * 0.008 * speedFactor;
+  broom.rotation.x = Math.sin(t * 14) * 0.006 * speedFactor;
+}
+
+function updateFlight(dt) {
+  if (playing) {
+    flightT += (dt * flightSpeed) / FLIGHT_DURATION;
+    if (flightT > 1) flightT -= 1;
+  }
+
+  const t = flightT;
+  flightCurve.getPointAt(t, _pos);
+  flightCurve.getTangentAt(t, _tan).normalize();
+
+  // Gentle altitude oscillation
+  _pos.y += Math.sin(t * Math.PI * 8) * 1.8 + Math.sin(t * Math.PI * 3) * 0.9;
+
+  ride.position.copy(_pos);
+
+  // Look ahead a bit
+  const lookT = (t + 0.012) % 1;
+  flightCurve.getPointAt(lookT, _look);
+  _look.y = _pos.y;
+
+  _dummy.position.copy(_pos);
+  _dummy.lookAt(_look);
+
+  // Banking from curvature approx
+  const bankAmount = -_tan.x * 0.45 + Math.sin(t * Math.PI * 6) * 0.08;
+  _dummy.rotation.z = THREE.MathUtils.clamp(bankAmount, -0.55, 0.55);
+
+  // Pitch
+  _dummy.rotation.x += Math.sin(t * Math.PI * 4) * 0.06;
+
+  ride.quaternion.slerp(_dummy.quaternion, 0.08);
+}
+
+function setCameraForMode(camIndex, t) {
+  const cam = cameras[camIndex];
+  const pos = ride.position;
+  const tan = _tan;
+
+  switch (camIndex) {
+    case 0: // Wide establishing
+      cam.position.set(
+        pos.x - 90 + Math.sin(t * 2) * 10,
+        pos.y + 35,
+        pos.z + 70
+      );
+      cam.lookAt(pos.x, pos.y - 5, pos.z);
+      break;
+    case 1: // Side tracking
+      {
+        const side = new THREE.Vector3().crossVectors(tan, _up).normalize();
+        cam.position.copy(pos).addScaledVector(side, 9).add(new THREE.Vector3(0, 1.5, 0));
+        cam.lookAt(pos.x, pos.y + 0.5, pos.z);
+      }
+      break;
+    case 2: // Rear tracking
+      cam.position.copy(pos).addScaledVector(tan, -11).add(new THREE.Vector3(0, 3.5, 0));
+      cam.lookAt(pos.x + tan.x * 8, pos.y + 0.5, pos.z + tan.z * 8);
+      break;
+    case 3: // Front cinematic
+      cam.position.copy(pos).addScaledVector(tan, 10).add(new THREE.Vector3(0, 1.2, 0));
+      cam.lookAt(pos.x - tan.x * 2, pos.y + 0.3, pos.z - tan.z * 2);
+      break;
+    case 4: // Aerial top-down
+      cam.position.set(pos.x - 20, pos.y + 55, pos.z + 25);
+      cam.lookAt(pos.x, 5, pos.z);
+      break;
+    case 5: // Free – controlled by OrbitControls
+      // keep controls updating target near ride when cinematic off
+      if (!cinematic) {
+        controls.target.lerp(pos, 0.02);
+      }
+      break;
+  }
+}
+
+// ---------- Storyboard phase influence on default camera ----------
+function autoCameraStory(t) {
+  // Phases roughly along the loop
+  // 0.00–0.18 Departure (wide)
+  // 0.18–0.42 City flight (side)
+  // 0.42–0.58 Harbor (rear)
+  // 0.58–0.78 Coastal (side / front)
+  // 0.78–1.00 Finale (aerial / wide)
+  if (!cinematic || currentCam === 5) return;
+  let desired = currentCam;
+  if (t < 0.18) desired = 0;
+  else if (t < 0.40) desired = 1;
+  else if (t < 0.55) desired = 2;
+  else if (t < 0.72) desired = 1;
+  else if (t < 0.88) desired = 3;
+  else desired = 4;
+
+  if (desired !== currentCam && camBlend >= 1) {
+    prevCamPos.copy(cameras[currentCam].position);
+    prevCamQuat.copy(cameras[currentCam].quaternion);
+    currentCam = desired;
+    camBlend = 0;
+    camTransition = true;
+    camBtns.forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.cam, 10) === currentCam);
+    });
+  }
+}
+
+// ---------- Main loop ----------
+let frameCount = 0;
+let fpsTime = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  updateFlight(dt);
+  updateCharacters(t, flightSpeed);
+  updateOcean(t);
+  updateClouds(dt, t);
+  updateBoats(t);
+  updateSmoke(t);
+  updateWind(dt);
+
+  // Auto storyboard camera changes when cinematic
+  autoCameraStory(flightT);
+
+  // Update active camera
+  if (currentCam !== 5) {
+    setCameraForMode(currentCam, t);
+  } else {
+    controls.update();
+  }
+
+  // Smooth camera transition
+  let renderCam = cameras[currentCam];
+  if (camTransition && camBlend < 1) {
+    camBlend = Math.min(1, camBlend + dt * 0.55);
+    const eased = camBlend * camBlend * (3 - 2 * camBlend);
+    // Temporary blend camera
+    if (!window._blendCam) {
+      window._blendCam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.3, 2500);
+    }
+    const bc = window._blendCam;
+    bc.position.lerpVectors(prevCamPos, renderCam.position, eased);
+    bc.quaternion.slerpQuaternions(prevCamQuat, renderCam.quaternion, eased);
+    bc.fov = THREE.MathUtils.lerp(cameras[0].fov, renderCam.fov, eased);
+    bc.updateProjectionMatrix();
+    renderCam = bc;
+    if (camBlend >= 1) camTransition = false;
+  }
+
+  // Sun follows a gentle arc
+  const sunAngle = t * 0.02;
+  sun.position.x = 180 * Math.cos(sunAngle * 0.3);
+  sun.position.z = 120 * Math.sin(sunAngle * 0.3);
+  sunSprite.position.copy(sun.position).multiplyScalar(1.7);
+
+  renderer.render(scene, renderCam);
+
+  // FPS
+  frameCount++;
+  fpsTime += dt;
+  if (fpsTime >= 0.5) {
+    fpsEl.textContent = Math.round(frameCount / fpsTime) + ' fps';
+    frameCount = 0;
+    fpsTime = 0;
+  }
+}
+
+// Start
+loadingEl.classList.add('hide');
+setTimeout(() => loadingEl.remove(), 700);
+animate();
+
+// Initial free cam target near start of path
+flightCurve.getPointAt(0, controls.target);
+controls.target.y = 25;
+</script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

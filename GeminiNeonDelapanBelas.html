@@ -1,0 +1,2650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INSIDE THE LAPTOP FACTORY — Complete 3D Manufacturing & Assembly Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-dark: #0b0e14;
+      --bg-panel: rgba(18, 23, 33, 0.86);
+      --bg-panel-solid: #121721;
+      --bg-card: rgba(27, 34, 48, 0.85);
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --border-accent: rgba(0, 229, 255, 0.45);
+      --cyan: #00e5ff;
+      --cyan-dim: rgba(0, 229, 255, 0.16);
+      --orange: #ff8a00;
+      --orange-dim: rgba(255, 138, 0, 0.16);
+      --green: #10b981;
+      --red: #ef4444;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --radius: 10px;
+      --topbar-h: 56px;
+      --bottombar-h: 72px;
+      --sidebar-w: 288px;
+      --rightbar-w: 320px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-dark); color: var(--text-main);
+      font-family: var(--font-sans); font-size: 13px;
+      user-select: none; -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout Shell */
+    #app {
+      position: relative; width: 100vw; height: 100vh; overflow: hidden;
+    }
+
+    #canvas-container {
+      position: absolute; inset: 0; z-index: 1;
+      background: radial-gradient(circle at 50% 40%, #171e2b 0%, #0b0e14 80%);
+    }
+    #canvas-container canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+    /* 3D Projected Labels Layer */
+    #labels-layer {
+      position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden;
+    }
+    .label-3d {
+      position: absolute; transform: translate(-50%, -100%);
+      background: rgba(11, 14, 20, 0.85); backdrop-filter: blur(6px);
+      border: 1px solid rgba(0, 229, 255, 0.4); border-radius: 6px;
+      padding: 3px 8px; font-size: 11px; font-family: var(--font-mono);
+      color: #e2e8f0; white-space: nowrap; pointer-events: auto; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.2s, transform 0.15s, background 0.2s;
+    }
+    .label-3d:hover {
+      border-color: var(--orange); background: rgba(255, 138, 0, 0.2);
+      transform: translate(-50%, -110%) scale(1.04);
+    }
+    .label-3d::after {
+      content: ''; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
+      border-left: 4px solid transparent; border-right: 4px solid transparent;
+      border-top: 5px solid rgba(0, 229, 255, 0.6);
+    }
+
+    /* Glass Panels */
+    .glass {
+      background: var(--bg-panel); backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* TOP BAR */
+    #top-bar {
+      position: absolute; top: 0; left: 0; right: 0; height: var(--topbar-h);
+      z-index: 20; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; gap: 12px; border-bottom: 1px solid var(--border-subtle);
+      background: rgba(12, 16, 24, 0.92); backdrop-filter: blur(14px);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon {
+      width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--cyan), #0077ff);
+      display: grid; place-items: center; font-weight: 700; color: #050a12;
+      font-family: var(--font-mono); font-size: 14px;
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+    }
+    .brand-title { font-weight: 700; font-size: 13.5px; letter-spacing: 0.05em; white-space: nowrap; }
+    .brand-sub { font-size: 10.5px; color: var(--cyan); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+
+    .top-center {
+      display: flex; align-items: center; gap: 12px; flex: 1; justify-content: center; min-width: 0;
+    }
+    .stage-pill {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+      border-radius: 999px; padding: 5px 12px; max-width: 360px;
+    }
+    .stage-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 8px var(--orange); flex-shrink: 0; }
+    .stage-pill-text { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .progress-wrap { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+    .progress-track { width: 90px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 9%; background: linear-gradient(90deg, var(--cyan), var(--orange)); transition: width 0.35s ease; }
+    .progress-pct { font-family: var(--font-mono); font-size: 11px; color: var(--cyan); min-width: 32px; }
+
+    .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Buttons & Selects */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 6px 10px; border-radius: 7px; border: 1px solid var(--border-subtle);
+      background: rgba(30, 41, 59, 0.7); color: var(--text-main);
+      font-family: var(--font-sans); font-size: 11.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.18s ease; white-space: nowrap;
+    }
+    .btn:hover { background: rgba(51, 65, 85, 0.85); border-color: rgba(148, 163, 184, 0.45); }
+    .btn.active, .btn.primary {
+      background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan);
+    }
+    .btn.orange { background: var(--orange-dim); border-color: var(--orange); color: var(--orange); }
+    .btn.icon-only { padding: 6px 8px; }
+    select.btn { appearance: auto; background: #1e293b; }
+
+    /* SIDEBARS */
+    .sidebar {
+      position: absolute; top: calc(var(--topbar-h) + 10px);
+      bottom: calc(var(--bottombar-h) + 10px); z-index: 15;
+      border-radius: var(--radius); display: flex; flex-direction: column;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s;
+      overflow: hidden;
+    }
+    #left-sidebar { left: 10px; width: var(--sidebar-w); }
+    #left-sidebar.collapsed { transform: translateX(calc(-100% - 16px)); opacity: 0; pointer-events: none; }
+    #right-sidebar { right: 10px; width: var(--rightbar-w); }
+    #right-sidebar.collapsed { transform: translateX(calc(100% + 16px)); opacity: 0; pointer-events: none; }
+
+    .sidebar-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-bottom: 1px solid var(--border-subtle);
+      background: rgba(15, 20, 30, 0.65);
+    }
+    .sidebar-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); font-family: var(--font-mono); }
+    .sidebar-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .sidebar-body::-webkit-scrollbar { width: 5px; }
+    .sidebar-body::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.25); border-radius: 99px; }
+
+    /* Stage List */
+    .stage-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 9px;
+      border-radius: 7px; border: 1px solid transparent; cursor: pointer;
+      transition: all 0.16s; background: rgba(255,255,255,0.02);
+    }
+    .stage-item:hover { background: rgba(255,255,255,0.06); border-color: var(--border-subtle); }
+    .stage-item.active { background: var(--cyan-dim); border-color: var(--cyan); }
+    .stage-num {
+      width: 22px; height: 22px; border-radius: 6px; font-family: var(--font-mono);
+      font-size: 10.5px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0;
+      background: rgba(255,255,255,0.08); color: var(--text-muted);
+    }
+    .stage-item.active .stage-num { background: var(--cyan); color: #050a12; }
+    .stage-item.completed .stage-num { background: rgba(16, 185, 129, 0.25); color: var(--green); border: 1px solid var(--green); }
+    .stage-name { font-size: 12px; font-weight: 500; line-height: 1.25; flex: 1; }
+    .stage-check { font-size: 11px; color: var(--green); }
+
+    /* Sub-steps */
+    .substep-box {
+      background: rgba(10, 14, 22, 0.55); border: 1px solid var(--border-subtle);
+      border-radius: 8px; padding: 8px;
+    }
+    .substep-title { font-size: 10.5px; font-family: var(--font-mono); color: var(--orange); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .substep-item {
+      font-size: 11.5px; padding: 4px 6px; border-radius: 5px; cursor: pointer;
+      color: var(--text-muted); display: flex; align-items: center; gap: 6px;
+    }
+    .substep-item:hover { background: rgba(255,255,255,0.05); color: var(--text-main); }
+    .substep-item.active { background: var(--orange-dim); color: #fff; font-weight: 600; }
+
+    /* Toggles Grid */
+    .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .toggle-btn {
+      font-size: 11px; padding: 6px 7px; border-radius: 6px; text-align: center;
+      border: 1px solid var(--border-subtle); background: rgba(255,255,255,0.03);
+      color: var(--text-muted); cursor: pointer; transition: all 0.15s;
+    }
+    .toggle-btn.on { background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan); font-weight: 600; }
+
+    /* Right Sidebar Education Cards */
+    .edu-card {
+      background: rgba(15, 21, 32, 0.72); border: 1px solid var(--border-subtle);
+      border-radius: 8px; padding: 10px;
+    }
+    .edu-badge {
+      display: inline-block; font-family: var(--font-mono); font-size: 10px;
+      padding: 2px 7px; border-radius: 4px; margin-bottom: 6px;
+      background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(0,229,255,0.3);
+    }
+    .edu-badge.orange { background: var(--orange-dim); color: var(--orange); border-color: rgba(255,138,0,0.35); }
+    .edu-h3 { font-size: 14px; font-weight: 700; margin-bottom: 5px; color: #fff; }
+    .edu-p { font-size: 12px; line-height: 1.5; color: #cbd5e1; margin-bottom: 6px; }
+    .edu-kv { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+    .edu-row { font-size: 11.5px; line-height: 1.4; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 5px; }
+    .edu-row strong { color: var(--cyan); font-family: var(--font-mono); font-size: 10.5px; display: block; margin-bottom: 1px; text-transform: uppercase; }
+    .supply-note {
+      font-size: 11px; line-height: 1.4; padding: 8px; border-radius: 7px;
+      background: rgba(255, 138, 0, 0.1); border-left: 3px solid var(--orange); color: #fed7aa;
+    }
+
+    /* Floating Stage Sub-View Toolbar (Center Top) */
+    #subview-bar {
+      position: absolute; top: calc(var(--topbar-h) + 12px); left: 50%; transform: translateX(-50%);
+      z-index: 14; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;
+      padding: 5px 8px; border-radius: 999px; max-width: calc(100vw - 640px);
+    }
+    #subview-bar:empty { display: none; }
+
+    /* QA Dashboard Overlay */
+    #qa-dashboard {
+      position: absolute; bottom: calc(var(--bottombar-h) + 16px); left: 50%; transform: translateX(-50%);
+      z-index: 16; width: min(560px, 92vw); border-radius: var(--radius); padding: 12px;
+      display: none;
+    }
+    #qa-dashboard.visible { display: block; }
+    .qa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+    .qa-cell {
+      background: rgba(10, 14, 22, 0.75); border: 1px solid var(--border-subtle);
+      border-radius: 6px; padding: 7px 9px;
+    }
+    .qa-label { font-size: 10px; font-family: var(--font-mono); color: var(--text-muted); }
+    .qa-val { font-size: 13px; font-weight: 700; font-family: var(--font-mono); color: var(--green); margin-top: 2px; }
+    .qa-disclaimer { font-size: 10px; color: var(--orange); margin-top: 6px; font-family: var(--font-mono); }
+
+    /* Inspector Floating Controls */
+    .inspector-slider-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .inspector-slider-row label { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+    .part-check-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
+    .part-check {
+      display: flex; align-items: center; gap: 5px; font-size: 11px;
+      background: rgba(255,255,255,0.03); padding: 4px 6px; border-radius: 5px; cursor: pointer;
+    }
+
+    /* BOTTOM BAR */
+    #bottom-bar {
+      position: absolute; bottom: 0; left: 0; right: 0; height: var(--bottombar-h);
+      z-index: 20; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; gap: 14px; border-top: 1px solid var(--border-subtle);
+      background: rgba(12, 16, 24, 0.94); backdrop-filter: blur(14px);
+    }
+    .transport-controls { display: flex; align-items: center; gap: 6px; }
+    .timeline-wrap { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+    .timeline-meta { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
+    .bottom-right { display: flex; align-items: center; gap: 6px; }
+
+    /* Sidebar Collapse Floating Re-open Buttons */
+    .reopen-btn {
+      position: absolute; top: calc(var(--topbar-h) + 14px); z-index: 14;
+      display: none;
+    }
+    #reopen-left { left: 10px; }
+    #reopen-right { right: 10px; }
+    .reopen-btn.visible { display: inline-flex; }
+
+    /* Modal (Architecture Config & Error) */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(5, 8, 14, 0.78);
+      backdrop-filter: blur(8px); display: none; place-items: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal-card {
+      width: min(460px, 100%); background: #141a26; border: 1px solid var(--border-accent);
+      border-radius: 12px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    .modal-title { font-size: 15px; font-weight: 700; color: var(--cyan); margin-bottom: 4px; }
+    .modal-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
+    .config-group { margin-bottom: 12px; }
+    .config-label { font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); margin-bottom: 5px; display: block; text-transform: uppercase; }
+    .config-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .config-opt {
+      padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border-subtle);
+      background: rgba(255,255,255,0.03); cursor: pointer; text-align: left; color: var(--text-main);
+    }
+    .config-opt.selected { border-color: var(--cyan); background: var(--cyan-dim); }
+    .config-opt strong { display: block; font-size: 12px; }
+    .config-opt span { font-size: 10.5px; color: var(--text-muted); }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: calc(var(--bottombar-h) + 16px); right: 16px; z-index: 60;
+      background: rgba(15, 23, 42, 0.95); border: 1px solid var(--cyan); color: #fff;
+      padding: 8px 14px; border-radius: 8px; font-size: 12px; opacity: 0; pointer-events: none;
+      transform: translateY(10px); transition: all 0.25s;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Responsive adjustments */
+    @media (max-width: 1024px) {
+      :root { --sidebar-w: 245px; --rightbar-w: 265px; }
+      .brand-sub, .progress-wrap { display: none; }
+      #subview-bar { max-width: 90vw; }
+    }
+    @media (max-width: 768px) {
+      .top-center { display: none; }
+      #bottom-bar { flex-wrap: wrap; height: auto; padding: 8px 10px; }
+      .timeline-wrap { order: -1; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 3D Viewport & Projected Labels -->
+    <div id="canvas-container"></div>
+    <div id="labels-layer"></div>
+
+    <!-- TOP BAR -->
+    <header id="top-bar">
+      <div class="brand">
+        <div class="brand-icon">LF</div>
+        <div>
+          <div class="brand-title">INSIDE THE LAPTOP FACTORY</div>
+          <div class="brand-sub">3D Industrial Manufacturing & Assembly Lab</div>
+        </div>
+      </div>
+
+      <div class="top-center">
+        <div class="stage-pill">
+          <span class="stage-dot" id="status-dot"></span>
+          <span class="stage-pill-text" id="top-stage-label">Phase 1: Raw Materials & Processing</span>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track"><div class="progress-fill" id="overall-progress-fill"></div></div>
+          <span class="progress-pct" id="overall-progress-pct">9%</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn" id="btn-arch-config" title="Configure Laptop Architecture">⚙ Config</button>
+        <button class="btn active" id="btn-edu-mode" title="Toggle Beginner / Engineering Explanations">Mode: Beginner</button>
+        <select class="btn" id="select-quality" title="Graphics Quality">
+          <option value="low">Low GFX</option>
+          <option value="medium" selected>Med GFX</option>
+          <option value="high">High GFX</option>
+        </select>
+        <button class="btn orange" id="btn-exploded-mode" title="Dedicated Exploded-View Inspector">✦ Exploded View</button>
+        <button class="btn icon-only" id="btn-fullscreen" title="Toggle Fullscreen">⛶</button>
+      </div>
+    </header>
+
+    <!-- Floating Sub-view Buttons (Stage-Specific Interactive Views) -->
+    <div id="subview-bar" class="glass"></div>
+
+    <!-- Sidebar Re-open Buttons -->
+    <button class="btn glass reopen-btn" id="reopen-left">☰ Stages</button>
+    <button class="btn glass reopen-btn" id="reopen-right">ℹ Inspector</button>
+
+    <!-- LEFT SIDEBAR: Stages & Scene Toggles -->
+    <aside id="left-sidebar" class="sidebar glass">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Production Lifecycle</span>
+        <button class="btn icon-only" id="close-left" title="Collapse Sidebar">✕</button>
+      </div>
+      <div class="sidebar-body">
+        <div id="stage-list"></div>
+
+        <div class="substep-box" id="substep-container">
+          <div class="substep-title">Current Stage Steps</div>
+          <div id="substep-list"></div>
+        </div>
+
+        <div class="substep-box">
+          <div class="substep-title">Viewport Overlays</div>
+          <div class="toggle-grid">
+            <button class="toggle-btn on" id="toggle-labels">3D Labels</button>
+            <button class="toggle-btn on" id="toggle-machines">Machines</button>
+            <button class="toggle-btn on" id="toggle-annotations">Tech Notes</button>
+            <button class="toggle-btn" id="toggle-wiring">Internal Wiring</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT SIDEBAR: Education & Component Inspector -->
+    <aside id="right-sidebar" class="sidebar glass">
+      <div class="sidebar-header">
+        <span class="sidebar-title" id="right-panel-title">Engineering Brief</span>
+        <button class="btn icon-only" id="close-right" title="Collapse Panel">✕</button>
+      </div>
+      <div class="sidebar-body" id="right-panel-body">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+
+    <!-- QA DASHBOARD OVERLAY (Phase 10) -->
+    <div id="qa-dashboard" class="glass">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="sidebar-title">Live Quality Assurance Telemetry</span>
+        <span class="edu-badge" style="margin:0;">ALL SYSTEMS PASS</span>
+      </div>
+      <div class="qa-grid" id="qa-grid"></div>
+      <div class="qa-disclaimer">⚠ Simulated Illustrative Test Data — Not Official Factory Certification</div>
+    </div>
+
+    <!-- BOTTOM CONTROL BAR -->
+    <footer id="bottom-bar">
+      <div class="transport-controls">
+        <button class="btn" id="btn-prev-stage" title="Previous Stage">⏮</button>
+        <button class="btn primary" id="btn-play-pause" title="Play / Pause Production">▶ Play</button>
+        <button class="btn" id="btn-next-stage" title="Next Stage">⏭</button>
+        <button class="btn" id="btn-reset" title="Reset Current Stage">↺ Reset</button>
+      </div>
+
+      <div class="timeline-wrap">
+        <div class="timeline-meta">
+          <span id="timeline-substep-label">Step 1 / 6: Aluminum Processing</span>
+          <span id="timeline-pct">0%</span>
+        </div>
+        <input type="range" id="timeline-scrubber" min="0" max="100" value="0" />
+      </div>
+
+      <div class="bottom-right">
+        <button class="btn" id="btn-speed" title="Cycle Animation Speed">1.0x</button>
+        <button class="btn" id="btn-assemble-toggle" title="Assemble / Disassemble Laptop">Assemble</button>
+        <button class="btn" id="btn-camera-reset" title="Reset Camera Angle">⌖ Cam</button>
+      </div>
+    </footer>
+
+    <!-- ARCHITECTURE CONFIG MODAL -->
+    <div class="modal-backdrop" id="config-modal">
+      <div class="modal-card">
+        <div class="modal-title">Configurable Laptop Architecture</div>
+        <div class="modal-sub">Modern laptops are not universal. Customize this reference build to update 3D components and engineering explanations.</div>
+
+        <div class="config-group">
+          <span class="config-label">Chassis Material</span>
+          <div class="config-options" data-cfg="chassis">
+            <button class="config-opt selected" data-val="aluminum"><strong>CNC Aluminum</strong><span>Anodized unibody billet</span></button>
+            <button class="config-opt" data-val="polymer"><strong>Reinforced Polymer</strong><span>Injection-molded PC/ABS</span></button>
+          </div>
+        </div>
+
+        <div class="config-group">
+          <span class="config-label">Memory Architecture</span>
+          <div class="config-options" data-cfg="memory">
+            <button class="config-opt selected" data-val="sodimm"><strong>Removable SO-DIMM</strong><span>Dual upgradeable slots</span></button>
+            <button class="config-opt" data-val="soldered"><strong>Soldered LPDDR5X</strong><span>Compact BGA packages</span></button>
+          </div>
+        </div>
+
+        <div class="config-group">
+          <span class="config-label">Display Technology</span>
+          <div class="config-options" data-cfg="display">
+            <button class="config-opt selected" data-val="lcd"><strong>IPS LCD</strong><span>LED backlight + LC cell</span></button>
+            <button class="config-opt" data-val="oled"><strong>Self-Emissive OLED</strong><span>Organic RGB subpixels</span></button>
+          </div>
+        </div>
+
+        <div class="config-group">
+          <span class="config-label">Graphics Subsystem</span>
+          <div class="config-options" data-cfg="gpu">
+            <button class="config-opt selected" data-val="igpu"><strong>Integrated GPU</strong><span>On-die CPU graphics</span></button>
+            <button class="config-opt" data-val="dgpu"><strong>Integrated + dGPU</strong><span>Dedicated GPU + VRAM</span></button>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+          <button class="btn primary" id="btn-close-config">Apply & Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FALLBACK ERROR MODAL -->
+    <div class="modal-backdrop" id="error-modal">
+      <div class="modal-card">
+        <div class="modal-title" style="color:var(--red);">WebGL / Engine Initialization Error</div>
+        <div class="modal-sub" id="error-msg">Unable to initialize 3D WebGL context. Please ensure hardware acceleration is enabled in a modern browser.</div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* ============================================================================
+       1. EDUCATION DATABASE (11 Stages + Clickable Components + Supply-Chain Notes)
+       ============================================================================ */
+    const EducationDatabase = {
+      stages: [
+        {
+          id: 1, short: 'Raw Materials', title: 'Phase 1: Raw Materials & Material Processing',
+          envName: 'Industrial Material Processing Plant',
+          supplyNote: 'Supply-Chain Note: Laptop assembly factories do not mine ore or refine raw silicon. Upstream metallurgical, chemical, and glass suppliers process raw materials into ingots, resin pellets, copper foils, and wafers.',
+          beginner: 'Before a single microchip or laptop shell exists, raw earth resources must be refined into usable industrial stock: lightweight aluminum, moldable plastics, conductive copper, ultra-pure silicon, tough cover glass, and battery-grade lithium compounds.',
+          engineering: 'Upstream material refining establishes mechanical modulus, thermal conductivity (Cu ~401 W/m·K, Al ~205 W/m·K), dielectric purity, and 9N–11N electronic-grade polysilicon (99.9999999%+) via Siemens/Czochralski processes.',
+          substeps: [
+            'Aluminum: Ingot → Casting → Rolling → CNC Billet',
+            'Plastics: Polymer Pellets → Hopper → Injection Molding',
+            'Copper: Rods → Wire Drawing, PCB Foil & Heat Pipes',
+            'Silicon: Polysilicon → Czochralski Ingot → Wafer Slicing',
+            'Glass: Aluminosilicate Sheet → Cutting & Chemical Strengthening',
+            'Li-Ion Materials: Active Powders, Cu/Al Foils & Separator'
+          ]
+        },
+        {
+          id: 2, short: 'Semiconductors', title: 'Phase 2: Semiconductor & IC Manufacturing',
+          envName: 'ISO Class-1 Semiconductor Cleanroom Fab',
+          supplyNote: 'Supply-Chain Note: CPUs, DRAM, and NAND flash are fabricated in multi-billion-dollar specialized semiconductor foundries (e.g., TSMC, Intel, Samsung, SK Hynix)—never on a laptop assembly line.',
+          beginner: 'Inside ultra-clean rooms, microscopic circuits are printed onto silicon wafers using ultraviolet light. Billions of tiny electronic switches (transistors) are layered together, cut into chips, and packaged into CPUs, RAM, and SSDs.',
+          engineering: 'Simplified 12-step front-end/back-end fab sequence: wafer clean, EUV/DUV photolithography, plasma etch, ion implantation, CVD/ALD deposition, dual-damascene Cu interconnects, wafer probe, dicing, and flip-chip BGA packaging.',
+          substeps: [
+            'CPU: Wafer Prep, Cleaning & UV Photolithography',
+            'CPU: Etching, Ion Implantation & Interconnect Deposition',
+            'CPU: Wafer Probing, Die Dicing & BGA Packaging',
+            'RAM: DRAM Dies → Soldered LPDDR vs Removable SO-DIMM',
+            'SSD: M.2 NVMe NAND Flash, Controller & PCIe Interface',
+            'GPU & Supporting ICs: iGPU/dGPU, PMIC, Wi-Fi, Audio, EC'
+          ]
+        },
+        {
+          id: 3, short: 'Motherboard & SMT', title: 'Phase 3: Motherboard PCB & SMT Line',
+          envName: 'Multilayer PCB Fab & Automated SMT Line',
+          supplyNote: 'Supply-Chain Note: Bare multilayer PCBs are etched and laminated at specialized PCB fabs, then shipped to Surface Mount Technology (SMT) lines where high-speed robots populate hundreds of components.',
+          beginner: 'The motherboard is the laptop’s nervous system. First, thin sheets of fiberglass and copper are etched into microscopic roads and pressed together. Then, robotic pick-and-place machines place tiny components onto solder paste and bake them in an oven.',
+          engineering: '8-to-12-layer HDI FR-4 stackup with microvias, controlled-impedance differential pairs (PCIe/DDR/USB), ENIG finish, followed by solder-paste stencil printing, 3D SPI, high-speed gantry placement, multi-zone reflow soldering, AOI, and X-ray BGA inspection.',
+          substeps: [
+            'PCB Fab: Copper Laminate, Patterning & Chemical Etching',
+            'PCB Fab: Microvia Drilling, Lamination & Solder Mask/ENIG',
+            'SMT Line: Solder Paste Printing & 3D SPI Inspection',
+            'SMT Line: High-Speed Pick-and-Place Component Population',
+            'SMT Line: Multi-Zone Reflow Oven Soldering',
+            'SMT QA: Automated Optical (AOI), X-Ray & ICT Testing'
+          ]
+        },
+        {
+          id: 4, short: 'Chassis Mfg', title: 'Phase 4: Laptop Chassis Manufacturing',
+          envName: 'CNC Machining & Injection Molding Workshop',
+          supplyNote: 'Supply-Chain Note: Mechanical enclosure suppliers specialize in high-precision 5-axis CNC milling for aluminum unibodies or multi-cavity injection molding for reinforced polymer shells.',
+          beginner: 'The outer body protects delicate electronics. Metal laptops are carved from solid blocks of aluminum by robotic milling heads, while plastic laptops are formed by injecting hot melted resin into steel molds.',
+          engineering: '5-axis CNC machining achieves ±0.03 mm tolerances on boss standoffs, intake vents, and hinge pockets, followed by bead-blasting and anodizing. Polymer shells use glass-fiber-reinforced PC/ABS with ultrasonic brass inserts.',
+          substeps: [
+            'Bottom Case: Raw Billet / Polymer Entry & Fixturing',
+            'Bottom Case: 5-Axis CNC Pocket Milling / Molding',
+            'Bottom Case: Screw Bosses & Thermal Intake Vents',
+            'Top Case & Lid: Structural Ribs & Hinge Mounts',
+            'Surface Finishing: Anodizing, Logo Etching & CMM Check'
+          ]
+        },
+        {
+          id: 5, short: 'Display Mfg', title: 'Phase 5: Display Panel Manufacturing',
+          envName: 'Flat-Panel Display Cleanroom',
+          supplyNote: 'Supply-Chain Note: Display panels are built in specialized Gen-6/Gen-8 display fabs. LCD and OLED use fundamentally different light-generation architectures.',
+          beginner: 'Screens are made of millions of tiny red, green, and blue dots called subpixels. LCD screens shine a bright backlight through liquid crystal shutters, while OLED screens use tiny organic pixels that glow all by themselves.',
+          engineering: 'LCD path: TFT backplane → LC cell → RGB color filter → crossed polarizers → LED backlight & prism films. OLED path: LTPS/LTPO TFT backplane → FMM organic RGB evaporation → thin-film encapsulation (TFE) → T-CON/COF driver bonding.',
+          substeps: [
+            'Glass Substrate Cleaning & TFT Backplane Fabrication',
+            'Active Layer: Liquid Crystal Cell (LCD) vs Organic Deposition (OLED)',
+            'Optical Stack: Color Filters & Polarizers / Encapsulation',
+            'Backlight Unit (LCD) & T-CON Driver IC Integration',
+            'Display Module Assembly & Optical Pixel Inspection'
+          ]
+        },
+        {
+          id: 6, short: 'Keyboard & Input', title: 'Phase 6: Keyboard, Trackpad & Input Devices',
+          envName: 'Input Module Precision Assembly Line',
+          supplyNote: 'Supply-Chain Note: Keyboard scissor mechanisms, membrane matrices, and capacitive glass trackpads are pre-assembled as tested modules before final laptop integration.',
+          beginner: 'Every key sits on a tiny scissor-shaped hinge above a rubber dome. When you press a key, it bridges an electrical circuit underneath. The trackpad senses the tiny electrical field of your fingertip through smooth glass.',
+          engineering: 'Scissor-switch actuation (1.0–1.5 mm travel) closes a multiplexed row/column PET membrane matrix scanned by the Embedded Controller (EC). Trackpads use mutual-capacitance X/Y electrode grids under chemically strengthened glass.',
+          substeps: [
+            'Membrane Matrix & Backlight Diffuser Assembly',
+            'Scissor-Switch Hinges & Silicone Dome Placement',
+            'Laser-Etched Keycap Seating & Travel Check',
+            'Capacitive Glass Trackpad & Controller IC Bonding',
+            'FPC Ribbon Cable Attachment & Key-Matrix Test'
+          ]
+        },
+        {
+          id: 7, short: 'Battery & Cooling', title: 'Phase 7: Battery & Cooling System Production',
+          envName: 'Controlled Dry-Room & Thermal Engineering Lab',
+          supplyNote: 'Safety & Supply-Chain Note: Lithium-ion cells are manufactured in ultra-low-humidity dry rooms under strict industrial safety protocols to prevent moisture reactions and thermal runaway.',
+          beginner: 'The battery stores energy by moving lithium ions back and forth inside sealed pouches managed by a safety chip. The cooling system pulls heat away from the hot CPU using copper heat pipes and blows it out through metal fins.',
+          engineering: 'Li-ion pouch cells (NMC/LCO cathode, graphite anode, microporous separator, LiPF6 electrolyte) undergo formation/aging before BMS integration. Thermal module uses two-phase sintered-wick copper heat pipes (k_eff > 5000 W/m·K) bonded to stamped Al fins and dual centrifugal blowers.',
+          substeps: [
+            'Battery: Electrode Slurry Coating, Drying & Slitting',
+            'Battery: Cell Stacking, Separator & Electrolyte Filling',
+            'Battery: Pouch Sealing, Formation Aging & BMS Pack',
+            'Cooling: Copper Heat Pipes & Cold-Plate Brazing',
+            'Cooling: Aluminum Fin Stack, Blower Fans & Thermal Flow'
+          ]
+        },
+        {
+          id: 8, short: 'Final Assembly', title: 'Phase 8: Complete Laptop Assembly',
+          envName: 'ODM/OEM Precision Final Assembly Workstation',
+          supplyNote: 'Supply-Chain Note: This is the final assembly (FATP) line where all supplier modules—chassis, motherboard, battery, display, keyboard, and cooling—converge into a finished laptop.',
+          beginner: 'Now all the pieces come together! Starting from the bottom shell, technicians and automated screwdrivers install the motherboard, memory, SSD, cooling pipes, battery, speakers, cables, keyboard deck, and screen.',
+          engineering: 'Chronological 11-step FATP sequence with torque-controlled electric drivers, ESD wrist/bench grounding, ZIF FPC ribbon latching, coaxial Wi-Fi routing, and precision hinge torque calibration.',
+          substeps: [
+            'Step 1: Bottom Chassis Fixturing',
+            'Step 2: Motherboard Alignment & Standoff Screws',
+            'Step 3: CPU Verification & RAM Installation',
+            'Step 4: M.2 NVMe SSD Insertion & Retention Screw',
+            'Step 5: Thermal Paste & Cooling System Mounting',
+            'Step 6: Battery Pack Seating & Power Header',
+            'Step 7: Speakers & Internal Cable Routing',
+            'Step 8: Keyboard Deck & Trackpad Integration',
+            'Step 9: Display Assembly & Hinge Fastening',
+            'Step 10: Final Enclosure Closure & Torx Screws',
+            'Step 11: Final Laptop Reveal & Power-On Boot'
+          ]
+        },
+        {
+          id: 9, short: 'Firmware & OS', title: 'Phase 9: Firmware, Software & Provisioning',
+          envName: 'ESD Software Provisioning & Diagnostics Bench',
+          supplyNote: 'Engineering Distinction: Firmware (UEFI/BIOS) and the Operating System are digital software images flashed onto flash memory/SSD—they are not physically manufactured hardware parts.',
+          beginner: 'Hardware alone cannot think. At the software station, the laptop wakes up for the first time, verifies its memory and storage, receives its operating system and drivers, and gets ready for its future owner.',
+          engineering: 'SPI flash UEFI/EC verification, POST memory training, NVMe SMART enumeration, automated PXE/USB-C OS image deployment, signed hardware driver injection, and OOBE audit-mode sealing.',
+          substeps: [
+            'UEFI / BIOS & Embedded Controller Verification',
+            'POST Hardware Enumeration (CPU, RAM, NVMe)',
+            'Operating System Image Deployment',
+            'Chipset, GPU, Audio & Wireless Driver Injection',
+            'OOBE Factory Seal & Provisioning Complete'
+          ]
+        },
+        {
+          id: 10, short: 'QA & Testing', title: 'Phase 10: Quality Assurance & Testing',
+          envName: 'Automated Quality Control & Burn-In Laboratory',
+          supplyNote: 'Illustrative Data Notice: All telemetry metrics shown in the QA Dashboard are simulated educational values, not official factory certification records.',
+          beginner: 'Every laptop undergoes strict health checks: robotic arms test the hinges and keys, thermal cameras check cooling under heavy load, wireless chambers test Wi-Fi, and cameras inspect the screen for dead pixels.',
+          engineering: 'Multi-domain QA validation: mechanical hinge torque & key actuation, power-rail ripple & USB-PD negotiation, sustained thermal throttling burn-in, RF chamber Wi-Fi 6E/BT throughput, and optical display uniformity/dead-pixel inspection.',
+          substeps: [
+            'Physical Testing: Robotic Hinge, Chassis & Keystrokes',
+            'Electrical Testing: Power Rails, USB-PD & Battery Health',
+            'Performance & Thermal Stress: CPU/GPU Load & Fan RPM',
+            'Wireless RF Chamber: Wi-Fi 6E & Bluetooth Signal Test',
+            'Display Optical QA: RGB Pixel, Brightness & Refresh Check'
+          ]
+        },
+        {
+          id: 11, short: 'Packaging & Ship', title: 'Phase 11: Final Packaging & Distribution',
+          envName: 'Automated Packaging & Logistics Warehouse',
+          supplyNote: 'Supply-Chain Note: Finished units are cleaned, wrapped in protective films, boxed with region-specific chargers, barcode-tracked for warranty/serialization, and palletized for global logistics.',
+          beginner: 'The tested laptop is polished, wrapped in a protective sleeve, nestled into a recyclable tray alongside its charger and manual, sealed inside its retail box, scanned, and prepared for delivery.',
+          engineering: 'Automated clean-wipe, protective PET screen film, molded-pulp shock-absorbing cradle, accessory kitting, GS1 serial/IMEI laser barcode verification, tamper-evident sealing, and palletized warehouse dispatch.',
+          substeps: [
+            'Surface Cleaning, Protective Film & Sleeve',
+            'Molded Pulp Tray, USB-C Charger & Manual Kitting',
+            'Retail Box Closure, Spec Label & Laser Barcode Scan',
+            'Tamper-Evident Sealing & Warehouse Palletizing',
+            'Cinematic Finale: Ready for Customer Delivery'
+          ]
+        }
+      ],
+
+      components: {
+        cpu: {
+          name: 'Central Processing Unit (CPU)',
+          function: 'Executes program instructions, manages system memory, and coordinates all computational tasks.',
+          materials: 'Monocrystalline silicon die, copper interconnects, fiberglass/BT package substrate, solder BGA balls.',
+          process: 'EUV/DUV photolithography, etching, ion implantation, metallization, wafer dicing, and flip-chip BGA packaging.',
+          behavior: 'Contains billions of FinFET/GAA transistors switching at GHz frequencies; dynamically scales voltage and clock speed (DVFS).',
+          connections: 'Directly wired to RAM channels, PCIe lanes (SSD/dGPU), VRM power rails, and PCH/I/O controllers.',
+          failures: 'Thermal throttling from dried TIM, BGA solder fatigue under extreme thermal cycling, electromigration.',
+          engineering: 'Typical mobile TDP 15W–45W; requires low-impedance multi-phase VRM delivery and direct-die heat-pipe contact.'
+        },
+        gpu: {
+          name: 'Graphics Processing Unit (GPU)',
+          function: 'Accelerates 3D rendering, video encode/decode, display output, and parallel AI/compute workloads.',
+          materials: 'Silicon die, copper micro-bumps, GDDR6 VRAM packages (on dGPU), BGA substrate.',
+          process: 'Advanced semiconductor foundry lithography and high-density BGA packaging.',
+          behavior: 'Thousands of parallel shader cores executing SIMD operations simultaneously.',
+          connections: 'Integrated GPU shares CPU die & system RAM; Dedicated dGPU connects via PCIe x8/x16 lanes and dedicated GDDR6.',
+          failures: 'VRAM overheating, solder joint cracking, power-delivery MOSFET failure.',
+          engineering: 'Dedicated GPUs add 35W–100W+ thermal load, requiring shared or dedicated heat pipes and higher-wattage USB-PD/DC adapters.'
+        },
+        ram: {
+          name: 'System Memory (RAM)',
+          function: 'Provides ultra-fast volatile working memory for active operating system processes and open applications.',
+          materials: 'Silicon DRAM dies, epoxy molding compound, 8-layer mini-PCB, ENIG gold edge contacts (SO-DIMM).',
+          process: 'DRAM wafer fabrication, wire-bond/flip-chip packaging, SMT assembly onto SO-DIMM or directly onto motherboard.',
+          behavior: 'Stores bits as electrical charges in microscopic 1T1C capacitor cells refreshed every few milliseconds.',
+          connections: 'Dual-channel 64-bit/128-bit high-speed parallel bus directly to the CPU memory controller.',
+          failures: 'Bit flips, oxidized SO-DIMM contacts, ESD damage during manual upgrades.',
+          engineering: 'Removable SO-DIMM enables user upgrades; Soldered LPDDR5X shortens trace lengths for higher bandwidth and lower power.'
+        },
+        ssd: {
+          name: 'M.2 NVMe Solid-State Drive (SSD)',
+          function: 'Provides high-speed non-volatile storage for the OS, applications, and user files.',
+          materials: '3D NAND flash dies, multi-core controller IC, DRAM cache, FR-4 M.2 2280 PCB, gold M-key pins.',
+          process: 'NAND/controller wafer fab + high-density SMT placement onto a 22×80 mm form-factor board.',
+          behavior: 'Traps electrons in charge-trap/floating-gate cells; communicates via PCIe Gen4 x4 using the low-latency NVMe protocol.',
+          connections: 'Plugs into the motherboard M.2 M-key socket and is secured by a single M2 retention screw.',
+          failures: 'NAND write-endurance wear-out, controller overheating, firmware corruption.',
+          engineering: 'Sequential speeds exceed 5,000–7,000 MB/s; thermal pads often couple the controller to the chassis.'
+        },
+        motherboard: {
+          name: 'Main Logic Board (Motherboard)',
+          function: 'Interconnects every electronic component, distributes regulated power, and hosts external I/O ports.',
+          materials: '8-to-12-layer FR-4 fiberglass, etched copper planes, matte-black solder mask, ENIG gold pads, SMD passives.',
+          process: 'Multilayer PCB lamination, microvia drilling, SMT pick-and-place, and multi-zone reflow soldering.',
+          behavior: 'Routes gigahertz differential signals with controlled impedance while stepping 20V adapter input down to ~0.8V–3.3V rails.',
+          connections: 'Central hub connecting CPU, RAM, SSD, Battery, Display (eDP), Keyboard/Trackpad (FPC), Speakers, and USB-C/HDMI.',
+          failures: 'Liquid corrosion shorting power rails, blown VRM MOSFETs, cracked USB-C port solder joints.',
+          engineering: 'High-Density Interconnect (HDI) design minimizes board area to maximize battery volume.'
+        },
+        cooling: {
+          name: 'Thermal Cooling System',
+          function: 'Transfers waste heat from the CPU/GPU die and exhausts it outside the laptop chassis.',
+          materials: 'Oxygen-free copper heat pipes, copper cold plate, stamped aluminum fin array, LCP blower fan blades, TIM.',
+          process: 'Pipe sintering/evacuation/filling, fin stamping, furnace brazing, and precision fan balancing.',
+          behavior: 'Working fluid inside the heat pipe evaporates over the hot CPU, travels as vapor to the fins, condenses, and wicks back.',
+          connections: 'Spring-loaded screws press cold plate onto CPU die; 4-pin PWM fan cables connect to motherboard.',
+          failures: 'Dust-clogged fin stacks, dried thermal paste, worn fluid-dynamic fan bearings.',
+          engineering: 'Acoustic-thermal balance is critical: PWM fan curves ramp RPM smoothly to keep junction temp below ~95°C.'
+        },
+        battery: {
+          name: 'Lithium-Ion Battery Pack',
+          function: 'Stores chemical energy and delivers portable DC electrical power when unplugged.',
+          materials: 'Li-ion pouch cells (NMC cathode, graphite anode, polymer separator), aluminum laminate pouch, BMS PCB.',
+          process: 'Dry-room slurry coating, stacking, electrolyte injection, formation cycling, and pack assembly with BMS.',
+          behavior: 'During discharge, Li+ ions migrate from anode to cathode through electrolyte while electrons power the laptop.',
+          connections: 'Multi-pin power + SMBus/I2C data cable connects to the motherboard charging circuit.',
+          failures: 'Capacity degradation after 500–1000 cycles, cell swelling from gas generation, BMS protection lockouts.',
+          engineering: 'Integrated BMS continuously monitors cell voltages, current, and NTC thermistors to prevent overcharge or thermal runaway.'
+        },
+        bottomChassis: {
+          name: 'Bottom Chassis Enclosure',
+          function: 'Provides structural rigidity, protects internal electronics, and channels intake cooling airflow.',
+          materials: 'CNC-machined 6000-series anodized aluminum OR glass-fiber-reinforced PC/ABS polymer.',
+          process: '5-axis CNC milling + anodizing (metal) OR high-pressure injection molding (polymer).',
+          behavior: 'Acts as a mechanical spine, EMI shield (metal), and passive thermal dissipation surface.',
+          connections: 'Houses motherboard standoffs, battery bay, speaker mounts, and perimeter Torx fasteners.',
+          failures: 'Dents from drops, stripped screw bosses, blocked intake vents.',
+          engineering: 'Engineered with internal ribs to resist torsional flex while keeping wall thickness near 1.0–1.5 mm.'
+        },
+        keyboardDeck: {
+          name: 'Top Case, Keyboard & Trackpad',
+          function: 'Forms the palm rest and houses primary human-input devices (scissor-switch keyboard & capacitive trackpad).',
+          materials: 'Anodized aluminum or polymer deck, ABS/PBT keycaps, POM scissor hinges, silicone domes, etched glass trackpad.',
+          process: 'CNC/molding of deck, automated keycap & scissor assembly, glass lamination for trackpad.',
+          behavior: 'Keypresses close a multiplexed switch matrix; trackpad measures fingertip capacitance changes at >120 Hz.',
+          connections: 'Flexible Printed Circuit (FPC) ribbon cables latch into motherboard ZIF connectors.',
+          failures: 'Debris under scissor switches, liquid ingress on membrane, worn trackpad click dome.',
+          engineering: 'Keycap travel (~1.2 mm) and tactile force curve (~60 gf) are tuned for ergonomic typing comfort.'
+        },
+        displayAssembly: {
+          name: 'Display Assembly & Hinges',
+          function: 'Renders high-resolution visual output and pivots smoothly on friction-calibrated metal hinges.',
+          materials: 'Aluminosilicate cover glass, TFT-LCD or OLED panel, aluminum/polymer lid, stainless-steel torque hinges.',
+          process: 'Cleanroom panel fab, bezel bonding, eDP cable & Wi-Fi antenna routing, hinge torque calibration.',
+          behavior: 'T-CON receives high-speed eDP video packets and drives millions of RGB subpixels at 60–120+ Hz.',
+          connections: '30/40-pin eDP coaxial ribbon cable and dual Wi-Fi antennas route through the hinge barrels.',
+          failures: 'Cracked glass, dead/stuck pixels, eDP cable fatigue at hinge bend radius, loose hinge mounts.',
+          engineering: 'Hinge torque is calibrated for one-finger lid opening while preventing screen wobble during typing.'
+        },
+        speakers: {
+          name: 'Stereo Acoustic Speaker Modules',
+          function: 'Converts amplified analog audio signals from the audio codec into clear stereo sound.',
+          materials: 'Neodymium magnets, copper voice coils, polymer diaphragms, sealed ABS resonance chambers.',
+          process: 'Automated coil winding, diaphragm bonding, ultrasonic chamber welding, acoustic sweep testing.',
+          behavior: 'Electromagnetic voice coil vibrates the diaphragm inside a tuned enclosure to maximize bass response.',
+          connections: '4-pin micro-JST wire harness plugs into the motherboard audio amplifier header.',
+          failures: 'Torn diaphragm from over-excursion, metallic debris attracted to magnets, rattling mounts.',
+          engineering: 'Rubber grommets isolate speaker vibrations from the chassis to prevent buzzing.'
+        },
+        cables: {
+          name: 'Internal Wiring & Ribbon Cables',
+          function: 'Routes high-speed display data, input signals, RF antennas, and power between modules.',
+          materials: 'Polyimide (Kapton) FPC ribbons, etched copper traces, micro-coaxial shielded cables, gold ZIF fingers.',
+          process: 'Flexible PCB etching, EMI shielding lamination, and micro-connector crimping.',
+          behavior: 'Maintains signal integrity and EMI shielding across tight bend radii inside the thin chassis.',
+          connections: 'Links display (eDP), keyboard/trackpad (FPC), Wi-Fi antennas (IPEX), battery, and fans to motherboard.',
+          failures: 'Pinched cables during reassembly, torn ZIF latches, micro-coax fatigue.',
+          engineering: 'Routed along dedicated chassis channels with conductive EMI tape to prevent RF interference.'
+        }
+      }
+    };
+
+    /* ============================================================================
+       2. MATERIAL LIBRARY (PBR Materials, Canvas Textures & Custom GLSL Shaders)
+       ============================================================================ */
+    class MaterialLibrary {
+      constructor() {
+        this.materials = {};
+        this.shaders = [];
+        this.initMaterials();
+      }
+
+      initMaterials() {
+        // Anodized Aluminum
+        this.materials.aluminum = new THREE.MeshStandardMaterial({
+          color: 0x9aa5b4, metalness: 0.85, roughness: 0.28
+        });
+        this.materials.aluminumDark = new THREE.MeshStandardMaterial({
+          color: 0x3b4454, metalness: 0.82, roughness: 0.34
+        });
+        // Reinforced Polymer
+        this.materials.polymer = new THREE.MeshStandardMaterial({
+          color: 0x252b36, metalness: 0.12, roughness: 0.65
+        });
+        // Copper (Heat pipes, PCB traces)
+        this.materials.copper = new THREE.MeshStandardMaterial({
+          color: 0xd97736, metalness: 0.92, roughness: 0.22
+        });
+        // Gold Contacts
+        this.materials.gold = new THREE.MeshStandardMaterial({
+          color: 0xf5c542, metalness: 0.95, roughness: 0.18
+        });
+        // PCB Matte Black / Green
+        this.materials.pcb = new THREE.MeshStandardMaterial({
+          color: 0x112a22, metalness: 0.25, roughness: 0.45
+        });
+        this.materials.pcbBlack = new THREE.MeshStandardMaterial({
+          color: 0x151a22, metalness: 0.22, roughness: 0.42
+        });
+        // Silicon IC Package
+        this.materials.icPackage = new THREE.MeshStandardMaterial({
+          color: 0x1c2028, metalness: 0.2, roughness: 0.4
+        });
+        // Battery Pouch
+        this.materials.battery = new THREE.MeshStandardMaterial({
+          color: 0x181c24, metalness: 0.35, roughness: 0.45
+        });
+        // Glass
+        this.materials.glass = new THREE.MeshPhysicalMaterial({
+          color: 0x88ccff, metalness: 0.1, roughness: 0.08, transmission: 0.72, transparent: true, opacity: 0.85
+        });
+        // Conveyor Rubber
+        this.materials.conveyor = new THREE.MeshStandardMaterial({
+          color: 0x1e242d, metalness: 0.1, roughness: 0.85
+        });
+        // Industrial Machine Steel
+        this.materials.machine = new THREE.MeshStandardMaterial({
+          color: 0x475569, metalness: 0.7, roughness: 0.35
+        });
+        this.materials.machineAccent = new THREE.MeshStandardMaterial({
+          color: 0xff8a00, metalness: 0.4, roughness: 0.4
+        });
+        this.materials.cyanGlow = new THREE.MeshStandardMaterial({
+          color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 1.4, roughness: 0.2
+        });
+        this.materials.orangeGlow = new THREE.MeshStandardMaterial({
+          color: 0xff8a00, emissive: 0xff6a00, emissiveIntensity: 1.4, roughness: 0.2
+        });
+        this.materials.keycap = new THREE.MeshStandardMaterial({
+          color: 0x181c24, metalness: 0.15, roughness: 0.55
+        });
+        this.materials.cardboard = new THREE.MeshStandardMaterial({
+          color: 0xc8b69e, metalness: 0.05, roughness: 0.85
+        });
+        this.materials.retailBox = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0, metalness: 0.1, roughness: 0.35
+        });
+
+        // Custom GLSL Shader 1: Iridescent Silicon Wafer Diffraction
+        this.materials.siliconWafer = new THREE.ShaderMaterial({
+          uniforms: { uTime: { value: 0 } },
+          vertexShader: `
+            varying vec2 vUv;
+            varying vec3 vNormal;
+            varying vec3 vViewDir;
+            void main() {
+              vUv = uv;
+              vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+              vNormal = normalize(normalMatrix * normal);
+              vViewDir = normalize(-mvPos.xyz);
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            varying vec2 vUv;
+            varying vec3 vNormal;
+            varying vec3 vViewDir;
+            void main() {
+              float fresnel = pow(1.0 - max(dot(vNormal, vViewDir), 0.0), 2.5);
+              vec2 grid = fract(vUv * 18.0);
+              float dieLine = step(0.92, grid.x) + step(0.92, grid.y);
+              vec3 irid = 0.5 + 0.5 * cos(6.2831 * (fresnel * 1.4 + uTime * 0.15 + vec3(0.0, 0.33, 0.67)));
+              vec3 base = mix(vec3(0.18, 0.24, 0.32), irid, 0.55);
+              base = mix(base, vec3(0.05, 0.08, 0.12), clamp(dieLine, 0.0, 0.7));
+              gl_FragColor = vec4(base + fresnel * 0.25, 1.0);
+            }
+          `
+        });
+        this.shaders.push(this.materials.siliconWafer);
+
+        // Custom GLSL Shader 2: Thermal Heat-Flow Gradient (Cooling Pipes)
+        this.materials.thermalPipe = new THREE.ShaderMaterial({
+          uniforms: { uTime: { value: 0 }, uHeat: { value: 0.0 } },
+          vertexShader: `
+            varying vec2 vUv;
+            varying vec3 vPos;
+            void main() {
+              vUv = uv;
+              vPos = position;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            uniform float uHeat;
+            varying vec2 vUv;
+            varying vec3 vPos;
+            void main() {
+              vec3 copper = vec3(0.85, 0.47, 0.22);
+              float dist = clamp(length(vPos.xz) * 0.65, 0.0, 1.0);
+              float wave = sin(dist * 10.0 - uTime * 4.5) * 0.12;
+              float temp = clamp(1.0 - dist + wave, 0.0, 1.0);
+              vec3 coldCol = vec3(0.0, 0.75, 1.0);
+              vec3 midCol  = vec3(1.0, 0.55, 0.0);
+              vec3 hotCol  = vec3(1.0, 0.12, 0.08);
+              vec3 thermal = temp < 0.5 ? mix(coldCol, midCol, temp * 2.0) : mix(midCol, hotCol, (temp - 0.5) * 2.0);
+              vec3 finalCol = mix(copper, thermal, uHeat);
+              gl_FragColor = vec4(finalCol, 1.0);
+            }
+          `
+        });
+        this.shaders.push(this.materials.thermalPipe);
+
+        // Dynamic Canvas Texture for Laptop Screen (Boot / UEFI / QA / OS)
+        this.screenCanvas = document.createElement('canvas');
+        this.screenCanvas.width = 512;
+        this.screenCanvas.height = 320;
+        this.screenCtx = this.screenCanvas.getContext('2d');
+        this.screenTex = new THREE.CanvasTexture(this.screenCanvas);
+        this.materials.screen = new THREE.MeshStandardMaterial({
+          map: this.screenTex, emissive: 0xffffff, emissiveMap: this.screenTex,
+          emissiveIntensity: 0.85, roughness: 0.15, metalness: 0.1
+        });
+        this.drawScreen('off');
+      }
+
+      drawScreen(mode, progress = 0) {
+        const ctx = this.screenCtx;
+        const w = 512, h = 320;
+        ctx.fillStyle = '#070a10';
+        ctx.fillRect(0, 0, w, h);
+
+        if (mode === 'off') {
+          ctx.fillStyle = '#0c111a';
+          ctx.fillRect(0, 0, w, h);
+        } else if (mode === 'boot') {
+          const grad = ctx.createRadialGradient(w/2, h/2, 10, w/2, h/2, 220);
+          grad.addColorStop(0, '#0c2742');
+          grad.addColorStop(1, '#05080f');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#00e5ff';
+          ctx.font = 'bold 28px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('AERO-X WORKSTATION', w/2, h/2 - 12);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '13px monospace';
+          ctx.fillText('INITIALIZING SYSTEM HARDWARE...', w/2, h/2 + 22);
+          ctx.strokeStyle = '#00e5ff';
+          ctx.strokeRect(w/2 - 90, h/2 + 40, 180, 8);
+          ctx.fillStyle = '#00e5ff';
+          ctx.fillRect(w/2 - 88, h/2 + 42, 176 * Math.min(1, progress), 4);
+        } else if (mode === 'uefi') {
+          ctx.fillStyle = '#081221';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#00e5ff';
+          ctx.fillRect(0, 0, w, 34);
+          ctx.fillStyle = '#050a12';
+          ctx.font = 'bold 15px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('UEFI BIOS & FACTORY PROVISIONING v4.2', 14, 22);
+          ctx.fillStyle = '#10b981';
+          ctx.font = '13px monospace';
+          const lines = [
+            '[OK] Embedded Controller (EC) Firmware v2.14 Verified',
+            '[OK] CPU Microcode & 16-Core Topology Detected',
+            '[OK] Memory Training Complete: 32GB Dual-Channel',
+            '[OK] NVMe PCIe Gen4 x4 SSD Enumerated (1TB)',
+            '[OK] Deploying Operating System Image...',
+            '[OK] Injecting Chipset, GPU, Audio & Wi-Fi 6E Drivers',
+            '[OK] Sealing OOBE Factory Audit Mode'
+          ];
+          const count = Math.max(1, Math.ceil(progress * lines.length));
+          for (let i = 0; i < count; i++) {
+            ctx.fillStyle = i === count - 1 ? '#00e5ff' : '#10b981';
+            ctx.fillText(lines[i], 18, 68 + i * 32);
+          }
+        } else if (mode === 'qa') {
+          const colors = ['#ef4444', '#10b981', '#3b82f6', '#ffffff', '#00e5ff'];
+          const idx = Math.floor(progress * 10) % colors.length;
+          ctx.fillStyle = colors[idx];
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fillRect(w/2 - 150, h/2 - 36, 300, 72);
+          ctx.fillStyle = '#00e5ff';
+          ctx.font = 'bold 16px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('OPTICAL DISPLAY QA TEST', w/2, h/2 - 6);
+          ctx.fillStyle = '#10b981';
+          ctx.font = '13px monospace';
+          ctx.fillText('0 DEAD PIXELS | 120Hz LOCK', w/2, h/2 + 18);
+        } else if (mode === 'os') {
+          const grad = ctx.createLinearGradient(0, 0, w, h);
+          grad.addColorStop(0, '#0f294a');
+          grad.addColorStop(0.5, '#0b192e');
+          grad.addColorStop(1, '#1a1033');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Ready for Delivery', w/2, h/2 - 8);
+          ctx.fillStyle = '#00e5ff';
+          ctx.font = '13px monospace';
+          ctx.fillText('ALL 11 MANUFACTURING STAGES COMPLETE', w/2, h/2 + 20);
+        }
+        this.screenTex.needsUpdate = true;
+      }
+
+      update(time) {
+        for (const s of this.shaders) {
+          if (s.uniforms.uTime) s.uniforms.uTime.value = time;
+        }
+      }
+    }
+
+    /* ============================================================================
+       3. PROCEDURAL 3D LAPTOP MODEL (Explodable, Configurable, Clickable)
+       ============================================================================ */
+    class LaptopModel {
+      constructor(matLib, config) {
+        this.matLib = matLib;
+        this.config = config;
+        this.root = new THREE.Group();
+        this.parts = {};
+        this.explodeOffsets = {};
+        this.clickableMeshes = [];
+        this.lidPivot = null;
+        this.fanBlades = [];
+        this.wiringGroup = null;
+        this.build();
+      }
+
+      tagClickable(obj, compId) {
+        obj.traverse((child) => {
+          if (child.isMesh) {
+            child.userData.compId = compId;
+            this.clickableMeshes.push(child);
+          }
+        });
+      }
+
+      build() {
+        const m = this.matLib.materials;
+        const chassisMat = this.config.chassis === 'aluminum' ? m.aluminum : m.polymer;
+        const lidMat = this.config.chassis === 'aluminum' ? m.aluminumDark : m.polymer;
+
+        // 1. BOTTOM CHASSIS
+        const bottom = new THREE.Group();
+        const basePlate = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.1, 2.3), chassisMat);
+        basePlate.castShadow = true; basePlate.receiveShadow = true;
+        bottom.add(basePlate);
+        // Side walls
+        const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 2.3), chassisMat);
+        wallL.position.set(-1.66, 0.08, 0); bottom.add(wallL);
+        const wallR = wallL.clone(); wallR.position.x = 1.66; bottom.add(wallR);
+        const wallB = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 0.08), chassisMat);
+        wallB.position.set(0, 0.08, -1.11); bottom.add(wallB);
+        // Rubber feet
+        const footGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.03, 12);
+        [[-1.4, -0.9], [1.4, -0.9], [-1.4, 0.9], [1.4, 0.9]].forEach(([x, z]) => {
+          const foot = new THREE.Mesh(footGeo, m.conveyor);
+          foot.position.set(x, -0.06, z); bottom.add(foot);
+        });
+        this.tagClickable(bottom, 'bottomChassis');
+        this.parts.bottomChassis = bottom;
+        this.explodeOffsets.bottomChassis = new THREE.Vector3(0, -1.2, 0);
+        this.root.add(bottom);
+
+        // 2. MOTHERBOARD
+        const mobo = new THREE.Group();
+        mobo.position.set(0, 0.1, -0.22);
+        const pcb = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.04, 1.45), m.pcb);
+        pcb.castShadow = true; mobo.add(pcb);
+        // Instanced SMD passives (capacitors/resistors)
+        const smdGeo = new THREE.BoxGeometry(0.05, 0.025, 0.03);
+        const smdInst = new THREE.InstancedMesh(smdGeo, m.gold, 48);
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < 48; i++) {
+          const row = Math.floor(i / 12), col = i % 12;
+          dummy.position.set(-1.2 + col * 0.21, 0.03, -0.55 + row * 0.34);
+          dummy.updateMatrix();
+          smdInst.setMatrixAt(i, dummy.matrix);
+        }
+        mobo.add(smdInst);
+        // I/O Ports (USB-C, HDMI, Audio)
+        const portGeo = new THREE.BoxGeometry(0.16, 0.07, 0.14);
+        [-0.35, -0.1, 0.15].forEach((z) => {
+          const pL = new THREE.Mesh(portGeo, m.aluminum);
+          pL.position.set(-1.42, 0.04, z); mobo.add(pL);
+        });
+        const hdmi = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.24), m.aluminum);
+        hdmi.position.set(1.42, 0.04, -0.2); mobo.add(hdmi);
+        // Wi-Fi card
+        const wifi = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.38), m.pcbBlack);
+        wifi.position.set(1.05, 0.04, 0.35); mobo.add(wifi);
+        this.tagClickable(mobo, 'motherboard');
+        this.parts.motherboard = mobo;
+        this.explodeOffsets.motherboard = new THREE.Vector3(0, 0.15, 0);
+        this.root.add(mobo);
+
+        // 3. CPU (& Optional dGPU)
+        const cpuGroup = new THREE.Group();
+        cpuGroup.position.set(-0.2, 0.14, -0.25);
+        const cpuSub = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 0.46), m.pcbBlack);
+        const cpuDie = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.035, 0.24), m.siliconWafer);
+        cpuDie.position.y = 0.025;
+        cpuGroup.add(cpuSub, cpuDie);
+        if (this.config.gpu === 'dgpu') {
+          const dgpuSub = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.44), m.pcbBlack);
+          dgpuSub.position.set(0.65, 0, 0);
+          const dgpuDie = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.035, 0.26), m.siliconWafer);
+          dgpuDie.position.set(0.65, 0.025, 0);
+          cpuGroup.add(dgpuSub, dgpuDie);
+        }
+        this.tagClickable(cpuGroup, 'cpu');
+        this.parts.cpu = cpuGroup;
+        this.explodeOffsets.cpu = new THREE.Vector3(0, 0.65, -0.1);
+        this.root.add(cpuGroup);
+
+        // 4. RAM (Removable SO-DIMM vs Soldered LPDDR)
+        const ramGroup = new THREE.Group();
+        ramGroup.position.set(-0.85, 0.15, 0.18);
+        if (this.config.memory === 'sodimm') {
+          for (let s = 0; s < 2; s++) {
+            const stick = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.03, 0.26), m.pcbBlack);
+            stick.position.set(0, s * 0.045, s * 0.05);
+            const pins = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.032, 0.04), m.gold);
+            pins.position.set(0, s * 0.045, s * 0.05 - 0.12);
+            ramGroup.add(stick, pins);
+          }
+        } else {
+          for (let i = 0; i < 4; i++) {
+            const chip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.22), m.icPackage);
+            chip.position.set(-0.28 + i * 0.19, 0, 0);
+            ramGroup.add(chip);
+          }
+        }
+        this.tagClickable(ramGroup, 'ram');
+        this.parts.ram = ramGroup;
+        this.explodeOffsets.ram = new THREE.Vector3(-0.7, 0.55, 0.4);
+        this.root.add(ramGroup);
+
+        // 5. M.2 NVMe SSD
+        const ssdGroup = new THREE.Group();
+        ssdGroup.position.set(0.85, 0.15, 0.15);
+        const ssdPcb = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.025, 0.24), m.pcbBlack);
+        const ssdCtrl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.14), m.aluminum);
+        ssdCtrl.position.set(-0.22, 0.02, 0);
+        const nand1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.16), m.icPackage);
+        nand1.position.set(0.05, 0.02, 0);
+        const nand2 = nand1.clone(); nand2.position.x = 0.26;
+        const mkey = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.028, 0.22), m.gold);
+        mkey.position.set(-0.4, 0, 0);
+        ssdGroup.add(ssdPcb, ssdCtrl, nand1, nand2, mkey);
+        this.tagClickable(ssdGroup, 'ssd');
+        this.parts.ssd = ssdGroup;
+        this.explodeOffsets.ssd = new THREE.Vector3(0.9, 0.5, 0.35);
+        this.root.add(ssdGroup);
+
+        // 6. COOLING SYSTEM (Copper Heat Pipes + Instanced Fin Stack + Dual Blower Fans)
+        const cooling = new THREE.Group();
+        cooling.position.set(0, 0.19, -0.5);
+        const coldPlate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 0.4), m.copper);
+        coldPlate.position.set(-0.2, 0, 0.25);
+        cooling.add(coldPlate);
+        // Heat Pipes with thermal shader
+        const pipe1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.045, 0.08), m.thermalPipe);
+        pipe1.position.set(0, 0.02, -0.15);
+        const pipe2 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.045, 0.07), m.thermalPipe);
+        pipe2.position.set(0.1, 0.02, 0.1);
+        cooling.add(pipe1, pipe2);
+        // Instanced Aluminum Fins
+        const finGeo = new THREE.BoxGeometry(0.015, 0.09, 0.18);
+        const finInst = new THREE.InstancedMesh(finGeo, m.aluminum, 36);
+        for (let i = 0; i < 36; i++) {
+          dummy.position.set(-1.1 + i * 0.062, 0.02, -0.45);
+          dummy.updateMatrix();
+          finInst.setMatrixAt(i, dummy.matrix);
+        }
+        cooling.add(finInst);
+        // Dual Blower Fans
+        this.fanBlades = [];
+        [-1.05, 1.05].forEach((fx) => {
+          const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.09, 24), m.polymer);
+          shroud.position.set(fx, 0.02, -0.18);
+          cooling.add(shroud);
+          const rotor = new THREE.Group();
+          rotor.position.set(fx, 0.03, -0.18);
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.09, 12), m.aluminumDark);
+          rotor.add(hub);
+          for (let b = 0; b < 7; b++) {
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.02), m.aluminum);
+            const ang = (b / 7) * Math.PI * 2;
+            blade.position.set(Math.cos(ang) * 0.14, 0, Math.sin(ang) * 0.14);
+            blade.rotation.y = -ang + 0.4;
+            rotor.add(blade);
+          }
+          cooling.add(rotor);
+          this.fanBlades.push(rotor);
+        });
+        this.tagClickable(cooling, 'cooling');
+        this.parts.cooling = cooling;
+        this.explodeOffsets.cooling = new THREE.Vector3(0, 1.05, -0.55);
+        this.root.add(cooling);
+
+        // 7. BATTERY PACK
+        const batGroup = new THREE.Group();
+        batGroup.position.set(0, 0.12, 0.72);
+        for (let c = 0; c < 3; c++) {
+          const cell = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.09, 0.62), m.battery);
+          cell.position.set(-0.92 + c * 0.92, 0, 0);
+          cell.castShadow = true;
+          batGroup.add(cell);
+        }
+        const bms = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 0.08), m.pcb);
+        bms.position.set(0, 0.02, -0.34);
+        batGroup.add(bms);
+        this.tagClickable(batGroup, 'battery');
+        this.parts.battery = batGroup;
+        this.explodeOffsets.battery = new THREE.Vector3(0, -0.55, 1.05);
+        this.root.add(batGroup);
+
+        // 8. SPEAKERS
+        const spkGroup = new THREE.Group();
+        [-1.45, 1.45].forEach((sx) => {
+          const spk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.55), m.polymer);
+          spk.position.set(sx, 0.11, 0.75);
+          spkGroup.add(spk);
+        });
+        this.tagClickable(spkGroup, 'speakers');
+        this.parts.speakers = spkGroup;
+        this.explodeOffsets.speakers = new THREE.Vector3(0, -0.3, 0.9);
+        this.root.add(spkGroup);
+
+        // 9. INTERNAL CABLES & WIRING
+        const cables = new THREE.Group();
+        const cableMat = new THREE.MeshStandardMaterial({ color: 0xff8a00, roughness: 0.4 });
+        const fpc1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.01, 0.55), cableMat);
+        fpc1.position.set(0, 0.16, 0.25);
+        const edp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.015, 0.65), m.cyanGlow);
+        edp.position.set(0.45, 0.18, -0.78);
+        cables.add(fpc1, edp);
+        this.tagClickable(cables, 'cables');
+        this.parts.cables = cables;
+        this.wiringGroup = cables;
+        this.explodeOffsets.cables = new THREE.Vector3(0, 0.45, 0.2);
+        this.root.add(cables);
+
+        // 10. KEYBOARD DECK & TRACKPAD
+        const deck = new THREE.Group();
+        deck.position.set(0, 0.25, 0);
+        const topPlate = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.05, 2.3), chassisMat);
+        topPlate.castShadow = true; topPlate.receiveShadow = true;
+        deck.add(topPlate);
+        // Instanced Keycaps (60 keys)
+        const keyGeo = new THREE.BoxGeometry(0.19, 0.025, 0.16);
+        const keyInst = new THREE.InstancedMesh(keyGeo, m.keycap, 60);
+        for (let r = 0; r < 5; r++) {
+          for (let c = 0; c < 12; c++) {
+            dummy.position.set(-1.26 + c * 0.23, 0.032, -0.78 + r * 0.21);
+            dummy.updateMatrix();
+            keyInst.setMatrixAt(r * 12 + c, dummy.matrix);
+          }
+        }
+        deck.add(keyInst);
+        // Capacitive Glass Trackpad
+        const trackpad = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.02, 0.72), m.aluminumDark);
+        trackpad.position.set(0, 0.025, 0.66);
+        deck.add(trackpad);
+        this.tagClickable(deck, 'keyboardDeck');
+        this.parts.keyboardDeck = deck;
+        this.explodeOffsets.keyboardDeck = new THREE.Vector3(0, 1.35, 0);
+        this.root.add(deck);
+
+        // 11. DISPLAY ASSEMBLY (Pivoting at Rear Hinges)
+        const dispAssembly = new THREE.Group();
+        dispAssembly.position.set(0, 0.27, -1.12);
+        this.lidPivot = new THREE.Group();
+        dispAssembly.add(this.lidPivot);
+
+        const lidBack = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.25, 0.06), lidMat);
+        lidBack.position.set(0, 1.125, -0.03);
+        lidBack.castShadow = true;
+        this.lidPivot.add(lidBack);
+
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(3.32, 2.18, 0.02), m.keycap);
+        bezel.position.set(0, 1.125, 0.01);
+        this.lidPivot.add(bezel);
+
+        const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 1.92), m.screen);
+        screenMesh.position.set(0, 1.14, 0.025);
+        this.lidPivot.add(screenMesh);
+
+        // Hinges
+        [-1.1, 1.1].forEach((hx) => {
+          const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.36, 12), m.aluminum);
+          hinge.rotation.z = Math.PI / 2;
+          hinge.position.set(hx, 0.02, 0);
+          dispAssembly.add(hinge);
+        });
+
+        this.tagClickable(dispAssembly, 'displayAssembly');
+        this.parts.displayAssembly = dispAssembly;
+        this.explodeOffsets.displayAssembly = new THREE.Vector3(0, 2.15, -0.65);
+        this.root.add(dispAssembly);
+
+        // Store base positions
+        for (const [k, obj] of Object.entries(this.parts)) {
+          obj.userData.basePos = obj.position.clone();
+        }
+        this.setLidAngle(105);
+      }
+
+      setLidAngle(degrees) {
+        if (!this.lidPivot) return;
+        // 0 deg = closed flat over keyboard, 90 deg = upright, 110 deg = slightly tilted back
+        const rad = THREE.MathUtils.degToRad(90 - degrees);
+        this.lidPivot.rotation.x = rad;
+      }
+
+      setExplodeFactor(t) {
+        for (const [k, obj] of Object.entries(this.parts)) {
+          const base = obj.userData.basePos;
+          const off = this.explodeOffsets[k];
+          if (base && off) {
+            obj.position.lerpVectors(base, base.clone().add(off), t);
+          }
+        }
+      }
+
+      setAssemblyProgress(stepIndex) {
+        // Chronological 11-step assembly (0..10)
+        const order = [
+          'bottomChassis', 'motherboard', 'cpu', 'ssd', 'cooling',
+          'battery', 'speakers', 'keyboardDeck', 'displayAssembly'
+        ];
+        // Map stepIndex (0..10) to visibility & position
+        const visibleMap = {
+          bottomChassis: stepIndex >= 0,
+          motherboard: stepIndex >= 1,
+          cpu: stepIndex >= 2,
+          ram: stepIndex >= 2,
+          ssd: stepIndex >= 3,
+          cooling: stepIndex >= 4,
+          battery: stepIndex >= 5,
+          speakers: stepIndex >= 6,
+          cables: stepIndex >= 6,
+          keyboardDeck: stepIndex >= 7,
+          displayAssembly: stepIndex >= 8
+        };
+        for (const [k, obj] of Object.entries(this.parts)) {
+          obj.visible = visibleMap[k] !== false;
+          const base = obj.userData.basePos;
+          const off = this.explodeOffsets[k];
+          // If this is the active step, give it a subtle hovering drop-in offset
+          let factor = 0;
+          if ((k === 'bottomChassis' && stepIndex === 0) ||
+              (k === 'motherboard' && stepIndex === 1) ||
+              ((k === 'cpu' || k === 'ram') && stepIndex === 2) ||
+              (k === 'ssd' && stepIndex === 3) ||
+              (k === 'cooling' && stepIndex === 4) ||
+              (k === 'battery' && stepIndex === 5) ||
+              ((k === 'speakers' || k === 'cables') && stepIndex === 6) ||
+              (k === 'keyboardDeck' && stepIndex === 7) ||
+              (k === 'displayAssembly' && stepIndex === 8)) {
+            factor = 0.25;
+          }
+          obj.position.lerpVectors(base, base.clone().add(off), factor);
+        }
+        if (stepIndex >= 10) {
+          this.setLidAngle(110);
+          this.matLib.drawScreen('boot', 0.85);
+        } else if (stepIndex === 9) {
+          this.setLidAngle(0);
+          this.matLib.drawScreen('off');
+        } else {
+          this.setLidAngle(100);
+          this.matLib.drawScreen('off');
+        }
+      }
+
+      spinFans(dt, speed = 8) {
+        for (const r of this.fanBlades) r.rotation.y += dt * speed;
+      }
+    }
+
+    /* ============================================================================
+       4. ENVIRONMENT BUILDER (Factory Floors, Conveyors, Robots, Cleanrooms)
+       ============================================================================ */
+    class EnvironmentBuilder {
+      constructor(matLib) {
+        this.matLib = matLib;
+      }
+
+      createFactoryFloor(accentColor = 0x00e5ff) {
+        const group = new THREE.Group();
+        const floor = new THREE.Mesh(
+          new THREE.PlaneGeometry(36, 36),
+          new THREE.MeshStandardMaterial({ color: 0x111620, metalness: 0.25, roughness: 0.78 })
+        );
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -1.2;
+        floor.receiveShadow = true;
+        group.add(floor);
+
+        const grid = new THREE.GridHelper(32, 32, accentColor, 0x1e293b);
+        grid.position.y = -1.19;
+        grid.material.opacity = 0.28;
+        grid.material.transparent = true;
+        group.add(grid);
+
+        // Safety perimeter stripes
+        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: 0.45 });
+        const stripeF = new THREE.Mesh(new THREE.PlaneGeometry(12, 0.12), stripeMat);
+        stripeF.rotation.x = -Math.PI / 2; stripeF.position.set(0, -1.18, 4.2);
+        const stripeB = stripeF.clone(); stripeB.position.z = -4.2;
+        group.add(stripeF, stripeB);
+        return group;
+      }
+
+      createConveyor(length = 10, width = 1.6, y = -0.35) {
+        const m = this.matLib.materials;
+        const g = new THREE.Group();
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(length, 0.12, width), m.conveyor);
+        belt.position.y = y; belt.receiveShadow = true;
+        g.add(belt);
+        const railGeo = new THREE.BoxGeometry(length, 0.18, 0.08);
+        const railF = new THREE.Mesh(railGeo, m.machine);
+        railF.position.set(0, y + 0.04, width / 2 + 0.04);
+        const railB = railF.clone(); railB.position.z = -width / 2 - 0.04;
+        g.add(railF, railB);
+        // Legs
+        const legGeo = new THREE.BoxGeometry(0.12, 0.85, 0.12);
+        for (let x = -length / 2 + 0.6; x <= length / 2 - 0.5; x += 2.8) {
+          [-width / 2, width / 2].forEach((z) => {
+            const leg = new THREE.Mesh(legGeo, m.machine);
+            leg.position.set(x, y - 0.45, z);
+            g.add(leg);
+          });
+        }
+        return g;
+      }
+
+      createRoboticArm(x = 0, z = -1.8) {
+        const m = this.matLib.materials;
+        const arm = new THREE.Group();
+        arm.position.set(x, -1.2, z);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.35, 16), m.machine);
+        base.position.y = 0.175; arm.add(base);
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.3, 0.22), m.machineAccent);
+        lower.position.set(0, 0.9, 0.15); lower.rotation.x = 0.25; arm.add(lower);
+        const upper = new THREE.Group();
+        upper.position.set(0, 1.45, 0.32);
+        const boom = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.15), m.aluminum);
+        boom.position.z = 0.55; upper.add(boom);
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.04, 0.25, 12), m.cyanGlow);
+        head.position.set(0, -0.15, 1.1); upper.add(head);
+        arm.add(upper);
+        arm.userData.upper = upper;
+        return arm;
+      }
+
+      disposeGroup(group) {
+        group.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach(m => { if (!m.userData?.shared) m.dispose(); });
+          }
+        });
+        while (group.children.length > 0) group.remove(group.children[0]);
+      }
+    }
+
+    /* ============================================================================
+       5. STAGE CONTROLLER (All 11 Stages + Interactive Sub-Views + Exploded Mode)
+       ============================================================================ */
+    class StageController {
+      constructor(sceneMgr, matLib, envBuilder, config) {
+        this.sceneMgr = sceneMgr;
+        this.matLib = matLib;
+        this.envBuilder = envBuilder;
+        this.config = config;
+
+        this.currentStage = 1; // 1..11, or 12 for Exploded Inspector
+        this.currentSubstep = 0;
+        this.subView = 'default';
+        this.isPlaying = false;
+        this.speed = 1.0;
+        this.stageTimer = 0;
+        this.completedStages = new Set();
+
+        this.stageGroup = new THREE.Group();
+        this.machinesGroup = new THREE.Group();
+        this.sceneMgr.scene.add(this.stageGroup);
+        this.sceneMgr.scene.add(this.machinesGroup);
+
+        this.laptop = null;
+        this.animatedItems = [];
+        this.labels = [];
+        this.showMachines = true;
+        this.showWiring = false;
+        this.chargeMode = 'discharge'; // Phase 7 battery visualizer
+        this.displayTechView = config.display; // Phase 5 LCD vs OLED
+      }
+
+      loadStage(stageNum, subView = 'default') {
+        this.currentStage = stageNum;
+        this.currentSubstep = 0;
+        this.subView = subView;
+        this.stageTimer = 0;
+        this.animatedItems = [];
+        this.labels = [];
+
+        this.envBuilder.disposeGroup(this.stageGroup);
+        this.envBuilder.disposeGroup(this.machinesGroup);
+        this.laptop = null;
+        this.matLib.materials.thermalPipe.uniforms.uHeat.value = 0.0;
+
+        // Build stage-specific 3D world
+        if (stageNum === 1) this.buildStage1_RawMaterials();
+        else if (stageNum === 2) this.buildStage2_Semiconductors();
+        else if (stageNum === 3) this.buildStage3_Motherboard();
+        else if (stageNum === 4) this.buildStage4_Chassis();
+        else if (stageNum === 5) this.buildStage5_Display();
+        else if (stageNum === 6) this.buildStage6_Keyboard();
+        else if (stageNum === 7) this.buildStage7_BatteryCooling();
+        else if (stageNum === 8) this.buildStage8_Assembly();
+        else if (stageNum === 9) this.buildStage9_Firmware();
+        else if (stageNum === 10) this.buildStage10_QA();
+        else if (stageNum === 11) this.buildStage11_Packaging();
+        else if (stageNum === 12) this.buildExplodedInspector();
+
+        this.machinesGroup.visible = this.showMachines;
+        this.sceneMgr.setLabels(this.labels);
+      }
+
+      addLabel(text, pos, compId = null) {
+        this.labels.push({ text, pos: pos.clone(), compId });
+      }
+
+      // STAGE 1: RAW MATERIALS
+      buildStage1_RawMaterials() {
+        const m = this.matLib.materials;
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0xff8a00));
+        this.machinesGroup.add(this.envBuilder.createConveyor(12, 2.2, -0.35));
+        this.machinesGroup.add(this.envBuilder.createRoboticArm(-2.5, -2.1));
+        this.machinesGroup.add(this.envBuilder.createRoboticArm(2.5, -2.1));
+
+        const items = [
+          { name: 'Aluminum Billet', geo: new THREE.BoxGeometry(0.9, 0.45, 0.55), mat: m.aluminum, x: -4.2, comp: 'bottomChassis' },
+          { name: 'Polymer Pellets', geo: new THREE.DodecahedronGeometry(0.36, 1), mat: m.polymer, x: -2.5, comp: 'bottomChassis' },
+          { name: 'Copper Coil', geo: new THREE.TorusGeometry(0.34, 0.12, 12, 24), mat: m.copper, x: -0.8, comp: 'cooling' },
+          { name: 'Silicon Ingot', geo: new THREE.CylinderGeometry(0.28, 0.28, 0.9, 24), mat: m.siliconWafer, x: 0.9, comp: 'cpu' },
+          { name: 'Cover Glass', geo: new THREE.BoxGeometry(0.85, 0.08, 0.65), mat: m.glass, x: 2.6, comp: 'displayAssembly' },
+          { name: 'Li-Ion Cells', geo: new THREE.BoxGeometry(0.75, 0.35, 0.55), mat: m.battery, x: 4.3, comp: 'battery' }
+        ];
+        items.forEach((it) => {
+          const mesh = new THREE.Mesh(it.geo, it.mat);
+          mesh.position.set(it.x, 0.05, 0);
+          mesh.castShadow = true;
+          mesh.userData.compId = it.comp;
+          this.stageGroup.add(mesh);
+          this.animatedItems.push({ mesh, type: 'conveyor', baseX: it.x });
+          this.addLabel(it.name, new THREE.Vector3(it.x, 0.75, 0), it.comp);
+        });
+        this.sceneMgr.setCamera(0, 3.8, 8.2);
+      }
+
+      // STAGE 2: SEMICONDUCTORS
+      buildStage2_Semiconductors() {
+        const m = this.matLib.materials;
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0x00e5ff));
+
+        if (this.subView === 'die') {
+          // Magnified 3D CPU Die Inspector
+          const sub = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.22, 3.8), m.pcbBlack);
+          sub.position.y = -0.2; sub.userData.compId = 'cpu';
+          this.stageGroup.add(sub);
+          const die = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 2.6), m.siliconWafer);
+          die.position.y = 0.05; die.userData.compId = 'cpu';
+          this.stageGroup.add(die);
+          // Core & Cache blocks
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 4; c++) {
+              const core = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.12, 0.62), m.copper);
+              core.position.set(-0.82 + c * 0.55, 0.2, -0.45 + r * 0.9);
+              core.userData.compId = 'cpu';
+              this.stageGroup.add(core);
+            }
+          }
+          const cache = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.09, 0.35), m.cyanGlow);
+          cache.position.set(0, 0.19, 0);
+          this.stageGroup.add(cache);
+          this.addLabel('CPU Core Arrays (FinFET/GAA)', new THREE.Vector3(-0.8, 0.65, -0.45), 'cpu');
+          this.addLabel('Shared L3 Cache', new THREE.Vector3(0, 0.6, 0), 'cpu');
+          this.addLabel('BGA Package Substrate', new THREE.Vector3(1.5, 0.1, 1.5), 'cpu');
+          this.sceneMgr.setCamera(0, 3.4, 4.8);
+        } else if (this.subView === 'ssd') {
+          // Exploded M.2 NVMe SSD
+          const pcb = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 1.1), m.pcbBlack);
+          pcb.userData.compId = 'ssd'; this.stageGroup.add(pcb);
+          const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.55), m.aluminum);
+          ctrl.position.set(-0.9, 0.45, 0); ctrl.userData.compId = 'ssd'; this.stageGroup.add(ctrl);
+          const nand1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.12, 0.72), m.icPackage);
+          nand1.position.set(0.15, 0.45, 0); nand1.userData.compId = 'ssd'; this.stageGroup.add(nand1);
+          const nand2 = nand1.clone(); nand2.position.x = 1.1; this.stageGroup.add(nand2);
+          const pins = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 1.0), m.gold);
+          pins.position.set(-1.75, 0, 0); this.stageGroup.add(pins);
+          this.addLabel('PCIe M-Key Connector', new THREE.Vector3(-1.75, 0.45, 0), 'ssd');
+          this.addLabel('NVMe Controller IC', new THREE.Vector3(-0.9, 0.85, 0), 'ssd');
+          this.addLabel('3D NAND Flash Packages', new THREE.Vector3(0.6, 0.85, 0), 'ssd');
+          this.sceneMgr.setCamera(0, 2.6, 4.6);
+        } else {
+          // Cleanroom Photolithography Stepper & 300mm Wafer
+          const chuck = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.0, 0.35, 32), m.machine);
+          chuck.position.y = -0.35; this.machinesGroup.add(chuck);
+          const wafer = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 0.06, 48), m.siliconWafer);
+          wafer.position.y = -0.14; wafer.userData.compId = 'cpu';
+          this.stageGroup.add(wafer);
+          this.animatedItems.push({ mesh: wafer, type: 'spin', speed: 0.4 });
+
+          // UV Lithography Lens & Beam
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.35, 1.1, 24), m.aluminumDark);
+          lens.position.y = 1.6; this.machinesGroup.add(lens);
+          const beam = new THREE.Mesh(
+            new THREE.ConeGeometry(0.65, 1.4, 24, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+          );
+          beam.position.y = 0.55;
+          this.stageGroup.add(beam);
+          this.animatedItems.push({ mesh: beam, type: 'pulse' });
+          this.addLabel('300mm Silicon Wafer (Hundreds of Dies)', new THREE.Vector3(0, 0.25, 1.4), 'cpu');
+          this.addLabel('EUV / DUV Photolithography Beam', new THREE.Vector3(0, 1.2, 0), 'cpu');
+          this.sceneMgr.setCamera(0, 3.2, 5.5);
+        }
+      }
+
+      // STAGE 3: MOTHERBOARD & SMT LINE
+      buildStage3_Motherboard() {
+        const m = this.matLib.materials;
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0x10b981));
+        this.machinesGroup.add(this.envBuilder.createConveyor(10, 2.4, -0.35));
+
+        // SMT Pick-and-Place Gantry
+        const gantry = new THREE.Group();
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 3.6), m.machineAccent);
+        beam.position.set(0, 1.35, 0);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.45), m.aluminum);
+        head.position.set(0, 0.9, 0);
+        gantry.add(beam, head);
+        this.machinesGroup.add(gantry);
+        this.animatedItems.push({ mesh: head, type: 'smtHead' });
+
+        // Detailed Clickable Motherboard
+        const laptop = new LaptopModel(this.matLib, this.config);
+        const mobo = laptop.parts.motherboard;
+        mobo.scale.setScalar(1.45);
+        mobo.position.set(0, -0.15, 0);
+        this.stageGroup.add(mobo);
+        const cpu = laptop.parts.cpu;
+        cpu.scale.setScalar(1.45);
+        cpu.position.set(-0.3, -0.08, -0.05);
+        this.stageGroup.add(cpu);
+
+        this.addLabel('Multilayer HDI PCB', new THREE.Vector3(-1.4, 0.3, 0.6), 'motherboard');
+        this.addLabel('BGA CPU Package', new THREE.Vector3(-0.3, 0.45, -0.05), 'cpu');
+        this.addLabel('SMT Pick-and-Place Head', new THREE.Vector3(0, 1.5, 0), 'motherboard');
+        this.sceneMgr.setCamera(0, 3.6, 5.6);
+      }
+
+      // STAGE 4: CHASSIS MANUFACTURING
+      buildStage4_Chassis() {
+        const m = this.matLib.materials;
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0xff8a00));
+        const bed = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.4, 3.6), m.machine);
+        bed.position.y = -0.6; this.machinesGroup.add(bed);
+
+        const laptop = new LaptopModel(this.matLib, this.config);
+        const chassis = laptop.parts.bottomChassis;
+        chassis.scale.setScalar(1.25);
+        chassis.position.set(0, -0.25, 0);
+        this.stageGroup.add(chassis);
+
+        // 5-Axis CNC Spindle Head
+        const spindle = new THREE.Group();
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 1.2, 16), m.aluminumDark);
+        col.position.y = 0.85;
+        const bit = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 12), m.cyanGlow);
+        bit.position.y = 0.1;
+        spindle.add(col, bit);
+        this.machinesGroup.add(spindle);
+        this.animatedItems.push({ mesh: spindle, type: 'cnc' });
+
+        const labelText = this.config.chassis === 'aluminum'
+          ? '5-Axis CNC Aluminum Unibody Milling'
+          : 'Injection-Molded Polymer Enclosure';
+        this.addLabel(labelText, new THREE.Vector3(0, 1.4, 0), 'bottomChassis');
+        this.sceneMgr.setCamera(0, 3.2, 5.2);
+      }
+
+      // STAGE 5: DISPLAY MANUFACTURING
+      buildStage5_Display() {
+        const m = this.matLib.materials;
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0x00e5ff));
+        const isOLED = this.displayTechView === 'oled';
+
+        if (this.subView === 'pixels') {
+          // Magnified 3D RGB Subpixel Visualizer
+          const subCols = [0xff2233, 0x11ee55, 0x2266ff];
+          for (let px = -1; px <= 1; px++) {
+            for (let c = 0; c < 3; c++) {
+              const mat = new THREE.MeshStandardMaterial({
+                color: subCols[c], emissive: subCols[c], emissiveIntensity: isOLED ? 1.5 : 0.9, roughness: 0.2
+              });
+              const sub = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.25, 1.3), mat);
+              sub.position.set(px * 1.45 + (c - 1) * 0.4, 0.25, 0);
+              sub.userData.compId = 'displayAssembly';
+              this.stageGroup.add(sub);
+            }
+          }
+          const tft = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.12, 2.2), m.pcbBlack);
+          tft.position.y = -0.15; this.stageGroup.add(tft);
+          if (!isOLED) {
+            const bl = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.15, 2.2), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdbeafe, emissiveIntensity: 0.8 }));
+            bl.position.y = -0.55; this.stageGroup.add(bl);
+            this.addLabel('LED Backlight Unit (LCD Only)', new THREE.Vector3(0, -0.55, 1.2), 'displayAssembly');
+          }
+          this.addLabel(isOLED ? 'Self-Emissive Organic RGB Subpixels' : 'LCD RGB Color Filter Subpixels', new THREE.Vector3(0, 0.75, 0), 'displayAssembly');
+          this.sceneMgr.setCamera(0, 2.8, 4.8);
+        } else {
+          // Exploded Display Layer Stack
+          const layers = isOLED
+            ? ['Cover Glass', 'Thin-Film Encapsulation', 'Organic RGB Emissive Layer', 'LTPO TFT Backplane']
+            : ['Cover Glass + Polarizer', 'RGB Color Filter', 'Liquid Crystal Cell', 'TFT Backplane', 'LED Backlight Unit'];
+          layers.forEach((name, idx) => {
+            const y = (layers.length - 1 - idx) * 0.45 - 0.5;
+            const mat = idx === 0 ? m.glass : idx === layers.length - 1 ? m.cyanGlow : m.aluminumDark;
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.05, 2.1), mat);
+            plate.position.y = y; plate.userData.compId = 'displayAssembly';
+            this.stageGroup.add(plate);
+            this.addLabel(name, new THREE.Vector3(1.85, y + 0.05, 0), 'displayAssembly');
+          });
+          this.sceneMgr.setCamera(2.4, 2.5, 5.2);
+        }
+      }
+
+      // STAGE 6: KEYBOARD & TRACKPAD
+      buildStage6_Keyboard() {
+        const m = this.matLib.materials;
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0x00e5ff));
+
+        if (this.subView === 'singleKey') {
+          // Magnified Exploded Single Key with Keypress Animation
+          const keycap = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.25, 1.5), m.keycap);
+          keycap.position.y = 1.1; keycap.userData.compId = 'keyboardDeck';
+          const scissor1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.14), m.retailBox);
+          scissor1.position.y = 0.55; scissor1.rotation.z = 0.45;
+          const scissor2 = scissor1.clone(); scissor2.rotation.z = -0.45;
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m.cyanGlow);
+          dome.position.y = 0.08;
+          const membrane = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 2.2), m.pcb);
+          membrane.position.y = 0; membrane.userData.compId = 'keyboardDeck';
+
+          this.stageGroup.add(keycap, scissor1, scissor2, dome, membrane);
+          this.animatedItems.push({ mesh: keycap, type: 'keypress', baseY: 1.1 });
+          this.addLabel('Laser-Etched Keycap', new THREE.Vector3(0.9, 1.25, 0), 'keyboardDeck');
+          this.addLabel('Scissor-Switch Mechanism', new THREE.Vector3(0.9, 0.55, 0), 'keyboardDeck');
+          this.addLabel('Silicone Dome & Switch Matrix', new THREE.Vector3(0.9, 0.1, 0), 'keyboardDeck');
+          this.sceneMgr.setCamera(2.2, 2.2, 3.8);
+        } else {
+          const laptop = new LaptopModel(this.matLib, this.config);
+          const deck = laptop.parts.keyboardDeck;
+          deck.scale.setScalar(1.3);
+          deck.position.set(0, 0, 0);
+          this.stageGroup.add(deck);
+          this.addLabel('Scissor-Switch Key Matrix', new THREE.Vector3(0, 0.4, -0.4), 'keyboardDeck');
+          this.addLabel('Capacitive Glass Trackpad', new THREE.Vector3(0, 0.4, 0.9), 'keyboardDeck');
+          this.sceneMgr.setCamera(0, 3.2, 4.6);
+        }
+      }
+
+      // STAGE 7: BATTERY & COOLING SYSTEM
+      buildStage7_BatteryCooling() {
+        const m = this.matLib.materials;
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0xff8a00));
+
+        if (this.subView === 'liion') {
+          // Animated Li-Ion Charge/Discharge Visualizer
+          const anode = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.8, 1.8), m.polymer);
+          anode.position.x = -1.6; anode.userData.compId = 'battery';
+          const cathode = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.8, 1.8), m.copper);
+          cathode.position.x = 1.6; cathode.userData.compId = 'battery';
+          const sep = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 1.9), m.glass);
+          this.stageGroup.add(anode, cathode, sep);
+          // Lithium Ions
+          const ionGeo = new THREE.SphereGeometry(0.11, 12, 12);
+          for (let i = 0; i < 12; i++) {
+            const ion = new THREE.Mesh(ionGeo, m.cyanGlow);
+            ion.position.set(-1.1 + (i % 4) * 0.7, -0.6 + Math.floor(i / 4) * 0.6, (Math.random() - 0.5) * 1.1);
+            this.stageGroup.add(ion);
+            this.animatedItems.push({ mesh: ion, type: 'liion', phase: i * 0.5 });
+          }
+          this.addLabel('Graphite Anode (-)', new THREE.Vector3(-1.6, 1.15, 0), 'battery');
+          this.addLabel('Microporous Separator', new THREE.Vector3(0, 1.15, 0), 'battery');
+          this.addLabel('NMC/LCO Cathode (+)', new THREE.Vector3(1.6, 1.15, 0), 'battery');
+          this.sceneMgr.setCamera(0, 2.2, 5.2);
+        } else {
+          // Cooling System with GLSL Thermal Gradient + Battery Pack Side-by-Side
+          this.matLib.materials.thermalPipe.uniforms.uHeat.value = 1.0;
+          const laptop = new LaptopModel(this.matLib, this.config);
+          this.laptop = laptop;
+          const cooling = laptop.parts.cooling;
+          cooling.scale.setScalar(1.35);
+          cooling.position.set(0, 0.1, -0.6);
+          this.stageGroup.add(cooling);
+
+          const bat = laptop.parts.battery;
+          bat.scale.setScalar(1.1);
+          bat.position.set(0, -0.1, 1.45);
+          this.stageGroup.add(bat);
+
+          this.addLabel('Thermal Heat-Pipe Flow (CPU → Fins)', new THREE.Vector3(0, 0.6, -0.8), 'cooling');
+          this.addLabel('Multi-Cell Li-Ion Pack + BMS', new THREE.Vector3(0, 0.35, 1.45), 'battery');
+          this.sceneMgr.setCamera(0, 3.4, 5.4);
+        }
+      }
+
+      // STAGE 8: COMPLETE LAPTOP ASSEMBLY (11 Chronological Steps)
+      buildStage8_Assembly() {
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0x00e5ff));
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.3, 3.8), this.matLib.materials.machine);
+        bench.position.y = -0.35; bench.receiveShadow = true;
+        this.machinesGroup.add(bench);
+        this.machinesGroup.add(this.envBuilder.createRoboticArm(-2.8, -1.6));
+        this.machinesGroup.add(this.envBuilder.createRoboticArm(2.8, -1.6));
+
+        this.laptop = new LaptopModel(this.matLib, this.config);
+        this.stageGroup.add(this.laptop.root);
+        this.laptop.setAssemblyProgress(this.currentSubstep);
+        this.addLabel('Precision Final Assembly Fixture', new THREE.Vector3(0, -0.1, 1.7), 'bottomChassis');
+        this.sceneMgr.setCamera(3.2, 3.2, 4.8);
+      }
+
+      // STAGE 9: FIRMWARE & SOFTWARE PROVISIONING
+      buildStage9_Firmware() {
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0x00e5ff));
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.25, 3.4), this.matLib.materials.machine);
+        bench.position.y = -0.25; this.machinesGroup.add(bench);
+
+        this.laptop = new LaptopModel(this.matLib, this.config);
+        this.laptop.setLidAngle(108);
+        this.stageGroup.add(this.laptop.root);
+        this.matLib.drawScreen('uefi', 0.35);
+
+        // Diagnostic USB-C Provisioning Cable
+        const diagCable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 8), this.matLib.materials.cyanGlow);
+        diagCable.rotation.z = Math.PI / 2;
+        diagCable.position.set(-2.45, 0.12, -0.25);
+        this.stageGroup.add(diagCable);
+
+        this.addLabel('UEFI / OS Provisioning Screen', new THREE.Vector3(0, 2.35, -1.1), 'displayAssembly');
+        this.addLabel('USB-C Diagnostic & Image Link', new THREE.Vector3(-2.3, 0.45, -0.25), 'motherboard');
+        this.sceneMgr.setCamera(0.4, 2.2, 4.4);
+      }
+
+      // STAGE 10: QUALITY ASSURANCE & TESTING
+      buildStage10_QA() {
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0x10b981));
+        this.machinesGroup.add(this.envBuilder.createRoboticArm(2.4, -0.6));
+        this.laptop = new LaptopModel(this.matLib, this.config);
+        this.stageGroup.add(this.laptop.root);
+        this.matLib.drawScreen('qa', 0.2);
+        this.matLib.materials.thermalPipe.uniforms.uHeat.value = 0.85;
+
+        // RF Signal Rings (Wireless QA)
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.4, 0.46, 32),
+          new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(0, 1.6, 0);
+        this.stageGroup.add(ring);
+        this.animatedItems.push({ mesh: ring, type: 'rfWave' });
+
+        this.addLabel('Optical Display & Hinge QA', new THREE.Vector3(0, 2.45, -1.1), 'displayAssembly');
+        this.addLabel('RF Wireless Chamber Signal', new THREE.Vector3(0, 1.85, 0.5), 'motherboard');
+        this.sceneMgr.setCamera(2.6, 2.6, 4.6);
+      }
+
+      // STAGE 11: PACKAGING & DISTRIBUTION
+      buildStage11_Packaging() {
+        const m = this.matLib.materials;
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0xff8a00));
+        this.machinesGroup.add(this.envBuilder.createConveyor(12, 2.4, -0.35));
+
+        this.laptop = new LaptopModel(this.matLib, this.config);
+        this.laptop.setLidAngle(0);
+        this.laptop.root.position.set(-2.2, 0.05, 0);
+        this.stageGroup.add(this.laptop.root);
+
+        // Retail Box + Charger
+        const box = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.55, 2.7), m.retailBox);
+        box.position.set(2.2, 0.02, 0); box.castShadow = true;
+        this.stageGroup.add(box);
+        const charger = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.55), m.polymer);
+        charger.position.set(2.2, 0.42, 0.5);
+        this.stageGroup.add(charger);
+
+        // Laser Barcode Scanner Beam
+        const laser = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.06, 2.4),
+          new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+        );
+        laser.position.set(2.2, 1.0, 0);
+        this.stageGroup.add(laser);
+        this.animatedItems.push({ mesh: laser, type: 'pulse' });
+
+        this.addLabel('Completed Laptop (Protective Sleeve)', new THREE.Vector3(-2.2, 0.65, 0), 'displayAssembly');
+        this.addLabel('Retail Box & Barcode Verification', new THREE.Vector3(2.2, 0.9, 0), 'bottomChassis');
+        this.sceneMgr.setCamera(0, 3.6, 7.2);
+      }
+
+      // STAGE 12: DEDICATED EXPLODED-VIEW HARDWARE INSPECTOR
+      buildExplodedInspector() {
+        this.machinesGroup.add(this.envBuilder.createFactoryFloor(0x00e5ff));
+        this.laptop = new LaptopModel(this.matLib, this.config);
+        this.laptop.setExplodeFactor(0.85);
+        this.laptop.setLidAngle(105);
+        this.matLib.drawScreen('os', 1);
+        this.stageGroup.add(this.laptop.root);
+
+        this.addLabel('Display Assembly', new THREE.Vector3(0, 3.8, -1.6), 'displayAssembly');
+        this.addLabel('Keyboard Deck', new THREE.Vector3(-1.8, 1.65, 0), 'keyboardDeck');
+        this.addLabel('Cooling System', new THREE.Vector3(1.5, 1.35, -1.0), 'cooling');
+        this.addLabel('CPU / Logic', new THREE.Vector3(-0.2, 0.9, -0.3), 'cpu');
+        this.addLabel('RAM', new THREE.Vector3(-1.6, 0.8, 0.6), 'ram');
+        this.addLabel('M.2 NVMe SSD', new THREE.Vector3(1.8, 0.75, 0.5), 'ssd');
+        this.addLabel('Battery Pack', new THREE.Vector3(0, -0.35, 1.8), 'battery');
+        this.addLabel('Bottom Chassis', new THREE.Vector3(0, -1.15, 0), 'bottomChassis');
+        this.sceneMgr.setCamera(4.2, 3.2, 5.6);
+      }
+
+      setSubstep(idx) {
+        const stageData = EducationDatabase.stages[this.currentStage - 1];
+        if (!stageData) return;
+        this.currentSubstep = THREE.MathUtils.clamp(idx, 0, stageData.substeps.length - 1);
+        if (this.currentStage === 8 && this.laptop) {
+          this.laptop.setAssemblyProgress(this.currentSubstep);
+        } else if (this.currentStage === 9) {
+          this.matLib.drawScreen('uefi', (this.currentSubstep + 1) / stageData.substeps.length);
+        } else if (this.currentStage === 11 && this.laptop) {
+          if (this.currentSubstep === 4) {
+            this.laptop.root.position.set(0, 0.1, 0);
+            this.laptop.setLidAngle(110);
+            this.matLib.drawScreen('os', 1);
+          } else {
+            this.laptop.root.position.set(-2.2, 0.05, 0);
+            this.laptop.setLidAngle(0);
+            this.matLib.drawScreen('off');
+          }
+        }
+      }
+
+      update(dt, elapsed) {
+        const stepDt = dt * this.speed;
+        // Robotic arm subtle motion
+        this.machinesGroup.children.forEach((c) => {
+          if (c.userData.upper) {
+            c.userData.upper.rotation.x = Math.sin(elapsed * 1.4) * 0.25;
+            c.rotation.y = Math.sin(elapsed * 0.7) * 0.35;
+          }
+        });
+
+        // Stage-specific animations
+        for (const item of this.animatedItems) {
+          if (item.type === 'conveyor') {
+            item.mesh.position.x += stepDt * 0.9;
+            if (item.mesh.position.x > 5.4) item.mesh.position.x = -5.4;
+          } else if (item.type === 'spin') {
+            item.mesh.rotation.y += stepDt * item.speed;
+          } else if (item.type === 'pulse') {
+            item.mesh.material.opacity = 0.22 + Math.abs(Math.sin(elapsed * 3.2)) * 0.35;
+          } else if (item.type === 'smtHead') {
+            item.mesh.position.x = Math.sin(elapsed * 3.5) * 1.4;
+            item.mesh.position.z = Math.cos(elapsed * 2.1) * 0.7;
+            item.mesh.position.y = 0.75 + Math.abs(Math.sin(elapsed * 7)) * 0.25;
+          } else if (item.type === 'cnc') {
+            item.mesh.position.x = Math.sin(elapsed * 2.2) * 1.3;
+            item.mesh.position.z = Math.cos(elapsed * 1.7) * 0.8;
+          } else if (item.type === 'keypress') {
+            item.mesh.position.y = item.baseY - Math.max(0, Math.sin(elapsed * 3.2)) * 0.45;
+          } else if (item.type === 'liion') {
+            const dir = this.chargeMode === 'discharge' ? 1 : -1;
+            item.mesh.position.x += dir * stepDt * 1.1;
+            if (item.mesh.position.x > 1.2) item.mesh.position.x = -1.2;
+            if (item.mesh.position.x < -1.2) item.mesh.position.x = 1.2;
+          } else if (item.type === 'rfWave') {
+            const s = 1 + ((elapsed * 1.2) % 2.5);
+            item.mesh.scale.setScalar(s);
+            item.mesh.material.opacity = Math.max(0, 0.7 - (s - 1) * 0.28);
+          }
+        }
+
+        if (this.laptop) {
+          this.laptop.spinFans(stepDt, this.currentStage === 10 ? 18 : 8);
+          if (this.currentStage === 10) {
+            this.laptop.setLidAngle(75 + Math.sin(elapsed * 1.5) * 35);
+            this.matLib.drawScreen('qa', (elapsed * 0.2) % 1);
+          } else if (this.currentStage === 8 && this.currentSubstep === 10) {
+            this.laptop.root.rotation.y += stepDt * 0.45;
+          }
+        }
+
+        // Auto-advance when Playing
+        if (this.isPlaying && this.currentStage <= 11) {
+          this.stageTimer += stepDt;
+          const stageData = EducationDatabase.stages[this.currentStage - 1];
+          const stepDur = 3.2;
+          const targetStep = Math.floor(this.stageTimer / stepDur);
+          if (targetStep !== this.currentSubstep) {
+            if (targetStep < stageData.substeps.length) {
+              this.setSubstep(targetStep);
+              this.onStateChange?.();
+            } else {
+              this.completedStages.add(this.currentStage);
+              if (this.currentStage < 11) {
+                this.loadStage(this.currentStage + 1);
+                this.onStateChange?.();
+              } else {
+                this.isPlaying = false;
+                this.onStateChange?.();
+              }
+            }
+          }
+        }
+      }
+    }
+
+    /* ============================================================================
+       6. SCENE MANAGER (WebGL Renderer, Camera, OrbitControls, Raycaster, Labels)
+       ============================================================================ */
+    class SceneManager {
+      constructor(container, labelsLayer) {
+        this.container = container;
+        this.labelsLayer = labelsLayer;
+        this.scene = new THREE.Scene();
+        this.scene.fog = new THREE.FogExp2(0x0b0e14, 0.032);
+
+        this.camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+        this.camera.position.set(0, 3.5, 6.5);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(container.clientWidth, container.clientHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+        container.appendChild(this.renderer.domElement);
+
+        this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
+        this.controls.minDistance = 2.0;
+        this.controls.maxDistance = 16;
+
+        // Industrial Lighting Rig
+        this.ambient = new THREE.AmbientLight(0xcbd5e1, 0.55);
+        this.scene.add(this.ambient);
+        this.keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+        this.keyLight.position.set(6, 10, 7);
+        this.keyLight.castShadow = true;
+        this.keyLight.shadow.mapSize.set(1024, 1024);
+        this.scene.add(this.keyLight);
+
+        this.rimCyan = new THREE.PointLight(0x00e5ff, 2.2, 18);
+        this.rimCyan.position.set(-5, 4, -4);
+        this.scene.add(this.rimCyan);
+
+        this.rimOrange = new THREE.PointLight(0xff8a00, 1.6, 18);
+        this.rimOrange.position.set(5, 3, 4);
+        this.scene.add(this.rimOrange);
+
+        this.raycaster = new THREE.Raycaster();
+        this.pointer = new THREE.Vector2();
+        this.labelData = [];
+        this.labelEls = [];
+        this.showLabels = true;
+        this.defaultCamPos = new THREE.Vector3(0, 3.5, 6.5);
+
+        window.addEventListener('resize', () => this.onResize());
+        this.renderer.domElement.addEventListener('pointerdown', (e) => { this._downPos = { x: e.clientX, y: e.clientY }; });
+        this.renderer.domElement.addEventListener('pointerup', (e) => this.onPointerUp(e));
+      }
+
+      setQuality(level) {
+        if (level === 'low') {
+          this.renderer.setPixelRatio(1);
+          this.renderer.shadowMap.enabled = false;
+        } else if (level === 'medium') {
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+          this.renderer.shadowMap.enabled = true;
+        } else {
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+          this.renderer.shadowMap.enabled = true;
+        }
+      }
+
+      setCamera(x, y, z) {
+        this.defaultCamPos.set(x, y, z);
+        this.camera.position.set(x, y, z);
+        this.controls.target.set(0, 0.2, 0);
+        this.controls.update();
+      }
+
+      resetCamera() {
+        this.camera.position.copy(this.defaultCamPos);
+        this.controls.target.set(0, 0.2, 0);
+        this.controls.update();
+      }
+
+      setLabels(items) {
+        this.labelData = items;
+        this.labelsLayer.innerHTML = '';
+        this.labelEls = items.map((it) => {
+          const el = document.createElement('div');
+          el.className = 'label-3d';
+          el.textContent = it.text;
+          if (it.compId) {
+            el.addEventListener('click', () => this.onComponentClick?.(it.compId));
+          }
+          this.labelsLayer.appendChild(el);
+          return el;
+        });
+      }
+
+      updateLabels() {
+        this.labelsLayer.style.display = this.showLabels ? 'block' : 'none';
+        if (!this.showLabels) return;
+        const w = this.container.clientWidth;
+        const h = this.container.clientHeight;
+        const v = new THREE.Vector3();
+        this.labelData.forEach((it, i) => {
+          v.copy(it.pos).project(this.camera);
+          const el = this.labelEls[i];
+          if (v.z > 1) {
+            el.style.display = 'none';
+          } else {
+            el.style.display = 'block';
+            el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+            el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+          }
+        });
+      }
+
+      onPointerUp(e) {
+        if (!this._downPos) return;
+        const dist = Math.hypot(e.clientX - this._downPos.x, e.clientY - this._downPos.y);
+        if (dist > 6) return; // Ignore orbit drags
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(this.pointer, this.camera);
+        const hits = this.raycaster.intersectObjects(this.scene.children, true);
+        for (const h of hits) {
+          if (h.object.userData?.compId) {
+            this.onComponentClick?.(h.object.userData.compId);
+            break;
+          }
+        }
+      }
+
+      onResize() {
+        const w = this.container.clientWidth;
+        const h = this.container.clientHeight;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h);
+      }
+
+      render() {
+        this.controls.update();
+        this.updateLabels();
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    /* ============================================================================
+       7. UI CONTROLLER & MAIN APPLICATION BOOTSTRAP
+       ============================================================================ */
+    class FactoryApp {
+      constructor() {
+        this.config = { chassis: 'aluminum', memory: 'sodimm', display: 'lcd', gpu: 'igpu' };
+        this.eduMode = 'beginner'; // 'beginner' | 'engineering'
+        this.selectedComponent = null;
+        this.showAnnotations = true;
+        this.isAssembled = true;
+
+        try {
+          this.matLib = new MaterialLibrary();
+          this.sceneMgr = new SceneManager(
+            document.getElementById('canvas-container'),
+            document.getElementById('labels-layer')
+          );
+          this.envBuilder = new EnvironmentBuilder(this.matLib);
+          this.stageCtrl = new StageController(this.sceneMgr, this.matLib, this.envBuilder, this.config);
+        } catch (err) {
+          document.getElementById('error-msg').textContent = err.message || 'WebGL initialization failed.';
+          document.getElementById('error-modal').classList.add('open');
+          return;
+        }
+
+        this.sceneMgr.onComponentClick = (compId) => this.selectComponent(compId);
+        this.stageCtrl.onStateChange = () => this.refreshUI();
+
+        this.bindEvents();
+        this.stageCtrl.loadStage(1);
+        this.refreshUI();
+        this.startLoop();
+      }
+
+      showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+      }
+
+      selectComponent(compId) {
+        if (!EducationDatabase.components[compId]) return;
+        this.selectedComponent = compId;
+        this.renderRightPanel();
+        this.showToast(`Inspecting: ${EducationDatabase.components[compId].name}`);
+      }
+
+      bindEvents() {
+        // Play / Pause
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
+          if (this.stageCtrl.currentStage === 12) this.stageCtrl.loadStage(1);
+          this.stageCtrl.isPlaying = !this.stageCtrl.isPlaying;
+          this.refreshUI();
+        });
+
+        // Prev / Next Stage
+        document.getElementById('btn-prev-stage').addEventListener('click', () => {
+          const prev = this.stageCtrl.currentStage <= 1 ? 11 : this.stageCtrl.currentStage - 1;
+          this.stageCtrl.loadStage(prev);
+          this.selectedComponent = null;
+          this.refreshUI();
+        });
+        document.getElementById('btn-next-stage').addEventListener('click', () => {
+          this.stageCtrl.completedStages.add(this.stageCtrl.currentStage);
+          const next = this.stageCtrl.currentStage >= 11 ? 1 : this.stageCtrl.currentStage + 1;
+          this.stageCtrl.loadStage(next);
+          this.selectedComponent = null;
+          this.refreshUI();
+        });
+
+        // Reset
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          this.stageCtrl.isPlaying = false;
+          this.stageCtrl.loadStage(this.stageCtrl.currentStage, this.stageCtrl.subView);
+          this.refreshUI();
+          this.showToast('Stage reset');
+        });
+
+        // Speed cycle
+        const speeds = [0.5, 1.0, 2.0];
+        document.getElementById('btn-speed').addEventListener('click', (e) => {
+          const next = speeds[(speeds.indexOf(this.stageCtrl.speed) + 1) % speeds.length];
+          this.stageCtrl.speed = next;
+          e.target.textContent = `${next.toFixed(1)}x`;
+        });
+
+        // Timeline Scrubber
+        document.getElementById('timeline-scrubber').addEventListener('input', (e) => {
+          const pct = Number(e.target.value) / 100;
+          const stageData = EducationDatabase.stages[this.stageCtrl.currentStage - 1];
+          if (stageData) {
+            const idx = Math.min(stageData.substeps.length - 1, Math.floor(pct * stageData.substeps.length));
+            this.stageCtrl.setSubstep(idx);
+            this.refreshUI();
+          }
+        });
+
+        // Exploded View Mode Toggle
+        document.getElementById('btn-exploded-mode').addEventListener('click', () => {
+          if (this.stageCtrl.currentStage === 12) {
+            this.stageCtrl.loadStage(8);
+          } else {
+            this.stageCtrl.isPlaying = false;
+            this.stageCtrl.loadStage(12);
+          }
+          this.selectedComponent = null;
+          this.refreshUI();
+        });
+
+        // Assemble / Disassemble Quick Button
+        document.getElementById('btn-assemble-toggle').addEventListener('click', (e) => {
+          if (!this.stageCtrl.laptop) {
+            this.stageCtrl.loadStage(12);
+          }
+          this.isAssembled = !this.isAssembled;
+          this.stageCtrl.laptop.setExplodeFactor(this.isAssembled ? 0 : 0.9);
+          e.target.textContent = this.isAssembled ? 'Disassemble' : 'Assemble';
+          this.refreshUI();
+        });
+
+        // Camera Reset
+        document.getElementById('btn-camera-reset').addEventListener('click', () => this.sceneMgr.resetCamera());
+
+        // Education Mode Toggle
+        document.getElementById('btn-edu-mode').addEventListener('click', (e) => {
+          this.eduMode = this.eduMode === 'beginner' ? 'engineering' : 'beginner';
+          e.target.textContent = `Mode: ${this.eduMode === 'beginner' ? 'Beginner' : 'Engineering'}`;
+          this.renderRightPanel();
+        });
+
+        // Graphics Quality
+        document.getElementById('select-quality').addEventListener('change', (e) => {
+          this.sceneMgr.setQuality(e.target.value);
+          this.showToast(`Graphics Quality: ${e.target.value.toUpperCase()}`);
+        });
+
+        // Fullscreen
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+        });
+
+        // Viewport Overlay Toggles
+        document.getElementById('toggle-labels').addEventListener('click', (e) => {
+          this.sceneMgr.showLabels = !this.sceneMgr.showLabels;
+          e.target.classList.toggle('on', this.sceneMgr.showLabels);
+        });
+        document.getElementById('toggle-machines').addEventListener('click', (e) => {
+          this.stageCtrl.showMachines = !this.stageCtrl.showMachines;
+          this.stageCtrl.machinesGroup.visible = this.stageCtrl.showMachines;
+          e.target.classList.toggle('on', this.stageCtrl.showMachines);
+        });
+        document.getElementById('toggle-annotations').addEventListener('click', (e) => {
+          this.showAnnotations = !this.showAnnotations;
+          e.target.classList.toggle('on', this.showAnnotations);
+          this.renderRightPanel();
+        });
+        document.getElementById('toggle-wiring').addEventListener('click', (e) => {
+          this.stageCtrl.showWiring = !this.stageCtrl.showWiring;
+          e.target.classList.toggle('on', this.stageCtrl.showWiring);
+          if (this.stageCtrl.laptop?.wiringGroup) {
+            this.stageCtrl.laptop.wiringGroup.scale.setScalar(this.stageCtrl.showWiring ? 1.25 : 1.0);
+          }
+          this.showToast(this.stageCtrl.showWiring ? 'Internal Wiring Highlighted' : 'Standard Wiring View');
+        });
+
+        // Sidebar Collapse / Re-open
+        document.getElementById('close-left').addEventListener('click', () => {
+          document.getElementById('left-sidebar').classList.add('collapsed');
+          document.getElementById('reopen-left').classList.add('visible');
+        });
+        document.getElementById('reopen-left').addEventListener('click', () => {
+          document.getElementById('left-sidebar').classList.remove('collapsed');
+          document.getElementById('reopen-left').classList.remove('visible');
+        });
+        document.getElementById('close-right').addEventListener('click', () => {
+          document.getElementById('right-sidebar').classList.add('collapsed');
+          document.getElementById('reopen-right').classList.add('visible');
+        });
+        document.getElementById('reopen-right').addEventListener('click', () => {
+          document.getElementById('right-sidebar').classList.remove('collapsed');
+          document.getElementById('reopen-right').classList.remove('visible');
+        });
+
+        // Architecture Config Modal
+        const modal = document.getElementById('config-modal');
+        document.getElementById('btn-arch-config').addEventListener('click', () => modal.classList.add('open'));
+        document.getElementById('btn-close-config').addEventListener('click', () => {
+          modal.classList.remove('open');
+          this.stageCtrl.displayTechView = this.config.display;
+          this.stageCtrl.loadStage(this.stageCtrl.currentStage, this.stageCtrl.subView);
+          this.refreshUI();
+          this.showToast('Laptop architecture updated');
+        });
+        modal.querySelectorAll('.config-options').forEach((grp) => {
+          const key = grp.dataset.cfg;
+          grp.querySelectorAll('.config-opt').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              grp.querySelectorAll('.config-opt').forEach(b => b.classList.remove('selected'));
+              btn.classList.add('selected');
+              this.config[key] = btn.dataset.val;
+            });
+          });
+        });
+      }
+
+      refreshUI() {
+        const sNum = this.stageCtrl.currentStage;
+        const isInspector = sNum === 12;
+        const stageData = isInspector ? null : EducationDatabase.stages[sNum - 1];
+
+        // Top Bar
+        document.getElementById('top-stage-label').textContent = isInspector
+          ? 'Interactive 3D Exploded-View Hardware Inspector'
+          : stageData.title;
+        const pct = isInspector ? 100 : Math.round((sNum / 11) * 100);
+        document.getElementById('overall-progress-fill').style.width = `${pct}%`;
+        document.getElementById('overall-progress-pct').textContent = `${pct}%`;
+        document.getElementById('btn-play-pause').textContent = this.stageCtrl.isPlaying ? '⏸ Pause' : '▶ Play';
+        document.getElementById('btn-exploded-mode').classList.toggle('active', isInspector);
+
+        // Stage List
+        const listEl = document.getElementById('stage-list');
+        listEl.innerHTML = '';
+        EducationDatabase.stages.forEach((st) => {
+          const div = document.createElement('div');
+          div.className = 'stage-item' + (sNum === st.id ? ' active' : '') + (this.stageCtrl.completedStages.has(st.id) ? ' completed' : '');
+          div.innerHTML = `<span class="stage-num">${st.id}</span><span class="stage-name">${st.short}</span>${this.stageCtrl.completedStages.has(st.id) ? '<span class="stage-check">✓</span>' : ''}`;
+          div.addEventListener('click', () => {
+            this.stageCtrl.isPlaying = false;
+            this.stageCtrl.loadStage(st.id);
+            this.selectedComponent = null;
+            this.refreshUI();
+          });
+          listEl.appendChild(div);
+        });
+
+        // Substeps
+        const subBox = document.getElementById('substep-container');
+        const subList = document.getElementById('substep-list');
+        if (stageData) {
+          subBox.style.display = 'block';
+          subList.innerHTML = '';
+          stageData.substeps.forEach((txt, i) => {
+            const d = document.createElement('div');
+            d.className = 'substep-item' + (i === this.stageCtrl.currentSubstep ? ' active' : '');
+            d.textContent = `${i + 1}. ${txt}`;
+            d.addEventListener('click', () => {
+              this.stageCtrl.setSubstep(i);
+              this.refreshUI();
+            });
+            subList.appendChild(d);
+          });
+          const subPct = Math.round(((this.stageCtrl.currentSubstep + 1) / stageData.substeps.length) * 100);
+          document.getElementById('timeline-scrubber').value = subPct;
+          document.getElementById('timeline-pct').textContent = `${subPct}%`;
+          document.getElementById('timeline-substep-label').textContent = `Step ${this.stageCtrl.currentSubstep + 1} / ${stageData.substeps.length}: ${stageData.substeps[this.stageCtrl.currentSubstep]}`;
+        } else {
+          subBox.style.display = 'none';
+          document.getElementById('timeline-substep-label').textContent = 'Exploded-View Hardware Inspector Active';
+        }
+
+        // Stage-Specific Sub-View Toolbar
+        this.renderSubViewBar();
+
+        // QA Dashboard (Phase 10)
+        const qaEl = document.getElementById('qa-dashboard');
+        qaEl.classList.toggle('visible', sNum === 10);
+        if (sNum === 10) {
+          document.getElementById('qa-grid').innerHTML = `
+            <div class="qa-cell"><div class="qa-label">HINGE TORQUE</div><div class="qa-val">PASS (20k Cycles)</div></div>
+            <div class="qa-cell"><div class="qa-label">POWER RAILS</div><div class="qa-val">PASS (20.0V PD)</div></div>
+            <div class="qa-cell"><div class="qa-label">CPU THERMAL</div><div class="qa-val">PASS (78°C Max)</div></div>
+            <div class="qa-cell"><div class="qa-label">WI-FI 6E / BT</div><div class="qa-val">PASS (-42 dBm)</div></div>
+            <div class="qa-cell"><div class="qa-label">DISPLAY QA</div><div class="qa-val">PASS (0 Dead Px)</div></div>
+            <div class="qa-cell"><div class="qa-label">NVMe R/W</div><div class="qa-val">PASS (6.4 GB/s)</div></div>
+          `;
+        }
+
+        this.renderRightPanel();
+      }
+
+      renderSubViewBar() {
+        const bar = document.getElementById('subview-bar');
+        bar.innerHTML = '';
+        const s = this.stageCtrl.currentStage;
+        const addBtn = (label, active, onClick) => {
+          const b = document.createElement('button');
+          b.className = 'btn' + (active ? ' active' : '');
+          b.textContent = label;
+          b.addEventListener('click', onClick);
+          bar.appendChild(b);
+        };
+
+        if (s === 2) {
+          addBtn('Lithography Wafer', this.stageCtrl.subView === 'default', () => { this.stageCtrl.loadStage(2, 'default'); this.refreshUI(); });
+          addBtn('Magnified CPU Die', this.stageCtrl.subView === 'die', () => { this.stageCtrl.loadStage(2, 'die'); this.refreshUI(); });
+          addBtn('M.2 NVMe Exploded', this.stageCtrl.subView === 'ssd', () => { this.stageCtrl.loadStage(2, 'ssd'); this.refreshUI(); });
+        } else if (s === 5) {
+          addBtn('Layer Stack', this.stageCtrl.subView === 'default', () => { this.stageCtrl.loadStage(5, 'default'); this.refreshUI(); });
+          addBtn('Magnified RGB Pixels', this.stageCtrl.subView === 'pixels', () => { this.stageCtrl.loadStage(5, 'pixels'); this.refreshUI(); });
+          addBtn(`Tech: ${this.stageCtrl.displayTechView.toUpperCase()}`, true, () => {
+            this.stageCtrl.displayTechView = this.stageCtrl.displayTechView === 'lcd' ? 'oled' : 'lcd';
+            this.stageCtrl.loadStage(5, this.stageCtrl.subView);
+            this.refreshUI();
+          });
+        } else if (s === 6) {
+          addBtn('Full Keyboard Deck', this.stageCtrl.subView === 'default', () => { this.stageCtrl.loadStage(6, 'default'); this.refreshUI(); });
+          addBtn('Exploded Single Key', this.stageCtrl.subView === 'singleKey', () => { this.stageCtrl.loadStage(6, 'singleKey'); this.refreshUI(); });
+        } else if (s === 7) {
+          addBtn('Cooling & Thermal Flow', this.stageCtrl.subView === 'default', () => { this.stageCtrl.loadStage(7, 'default'); this.refreshUI(); });
+          addBtn('Li-Ion Charge/Discharge', this.stageCtrl.subView === 'liion', () => { this.stageCtrl.loadStage(7, 'liion'); this.refreshUI(); });
+          if (this.stageCtrl.subView === 'liion') {
+            addBtn(`Mode: ${this.stageCtrl.chargeMode.toUpperCase()}`, true, () => {
+              this.stageCtrl.chargeMode = this.stageCtrl.chargeMode === 'discharge' ? 'charge' : 'discharge';
+              this.refreshUI();
+            });
+          }
+        }
+      }
+
+      renderRightPanel() {
+        const body = document.getElementById('right-panel-body');
+        const titleEl = document.getElementById('right-panel-title');
+        body.innerHTML = '';
+
+        // If in Exploded View Inspector, render interactive sliders & visibility checklist
+        if (this.stageCtrl.currentStage === 12 && this.stageCtrl.laptop) {
+          titleEl.textContent = 'Hardware Inspector';
+          const ctrlCard = document.createElement('div');
+          ctrlCard.className = 'edu-card';
+          ctrlCard.innerHTML = `
+            <span class="edu-badge orange">INTERACTIVE CONTROLS</span>
+            <div class="inspector-slider-row">
+              <label><span>Explode Separation</span><span id="val-exp">85%</span></label>
+              <input type="range" id="sl-explode" min="0" max="100" value="85" />
+            </div>
+            <div class="inspector-slider-row">
+              <label><span>Display Lid Angle</span><span id="val-lid">105°</span></label>
+              <input type="range" id="sl-lid" min="0" max="125" value="105" />
+            </div>
+            <div style="font-size:10.5px;font-family:var(--font-mono);color:var(--cyan);margin-top:8px;">COMPONENT VISIBILITY</div>
+            <div class="part-check-list" id="part-vis-list"></div>
+          `;
+          body.appendChild(ctrlCard);
+
+          ctrlCard.querySelector('#sl-explode').addEventListener('input', (e) => {
+            const v = Number(e.target.value);
+            ctrlCard.querySelector('#val-exp').textContent = `${v}%`;
+            this.stageCtrl.laptop.setExplodeFactor(v / 100);
+          });
+          ctrlCard.querySelector('#sl-lid').addEventListener('input', (e) => {
+            const v = Number(e.target.value);
+            ctrlCard.querySelector('#val-lid').textContent = `${v}°`;
+            this.stageCtrl.laptop.setLidAngle(v);
+          });
+
+          const visList = ctrlCard.querySelector('#part-vis-list');
+          Object.keys(this.stageCtrl.laptop.parts).forEach((k) => {
+            const lbl = document.createElement('label');
+            lbl.className = 'part-check';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = this.stageCtrl.laptop.parts[k].visible;
+            cb.addEventListener('change', () => { this.stageCtrl.laptop.parts[k].visible = cb.checked; });
+            lbl.appendChild(cb);
+            lbl.appendChild(document.createTextNode(k.replace(/([A-Z])/g, ' $1')));
+            visList.appendChild(lbl);
+          });
+        } else {
+          titleEl.textContent = this.selectedComponent ? 'Component Details' : 'Engineering Brief';
+        }
+
+        // Selected Component Education Card
+        if (this.selectedComponent && EducationDatabase.components[this.selectedComponent]) {
+          const c = EducationDatabase.components[this.selectedComponent];
+          const card = document.createElement('div');
+          card.className = 'edu-card';
+          card.innerHTML = `
+            <span class="edu-badge">SELECTED 3D COMPONENT</span>
+            <h3 class="edu-h3">${c.name}</h3>
+            <p class="edu-p">${c.function}</p>
+            <div class="edu-kv">
+              <div class="edu-row"><strong>Materials</strong>${c.materials}</div>
+              <div class="edu-row"><strong>Manufacturing Process</strong>${c.process}</div>
+              <div class="edu-row"><strong>Electrical / Mechanical Behavior</strong>${c.behavior}</div>
+              <div class="edu-row"><strong>Connections</strong>${c.connections}</div>
+              <div class="edu-row"><strong>Common Failure Modes</strong>${c.failures}</div>
+              <div class="edu-row"><strong>Engineering Considerations</strong>${c.engineering}</div>
+            </div>
+          `;
+          body.appendChild(card);
+        }
+
+        // Current Stage Brief
+        if (this.stageCtrl.currentStage <= 11) {
+          const st = EducationDatabase.stages[this.stageCtrl.currentStage - 1];
+          const card = document.createElement('div');
+          card.className = 'edu-card';
+          card.innerHTML = `
+            <span class="edu-badge">${this.eduMode.toUpperCase()} MODE</span>
+            <h3 class="edu-h3">${st.envName}</h3>
+            <p class="edu-p">${this.eduMode === 'beginner' ? st.beginner : st.engineering}</p>
+            ${this.showAnnotations ? `<div class="supply-note">${st.supplyNote}</div>` : ''}
+          `;
+          body.appendChild(card);
+        }
+      }
+
+      startLoop() {
+        const clock = new THREE.Clock();
+        const animate = () => {
+          requestAnimationFrame(animate);
+          const dt = Math.min(clock.getDelta(), 0.05);
+          const elapsed = clock.elapsedTime;
+          this.matLib.update(elapsed);
+          this.stageCtrl.update(dt, elapsed);
+          this.sceneMgr.render();
+        };
+        animate();
+      }
+    }
+
+    window.addEventListener('load', () => {
+      window.factoryApp = new FactoryApp();
+    });
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

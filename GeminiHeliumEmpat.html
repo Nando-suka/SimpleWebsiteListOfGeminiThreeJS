@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kiki's Delivery Service – Cinematic Flight Over Koriko</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --glass-bg: rgba(24, 30, 42, 0.56);
+      --glass-bg-hover: rgba(34, 42, 58, 0.72);
+      --glass-border: rgba(255, 244, 224, 0.22);
+      --accent: #e85a4f;
+      --accent-gold: #f6c97a;
+      --text-main: #fff9ef;
+      --text-muted: rgba(255, 249, 239, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a2636;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Cinematic letterbox bars */
+    .letterbox {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 0;
+      background: rgba(8, 10, 14, 0.96);
+      z-index: 8;
+      pointer-events: none;
+      transition: height 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .letterbox.top { top: 0; }
+    .letterbox.bottom { bottom: 0; }
+    body.cinematic .letterbox { height: 9.5vh; }
+
+    /* Title badge */
+    #title-badge {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 12;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+      pointer-events: none;
+    }
+    #title-badge h1 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+    #title-badge .subtitle {
+      margin-top: 3px;
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #phase-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      display: inline-block;
+    }
+    body.cinematic #title-badge {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+
+    /* Floating cinematic exit button */
+    #exit-cinematic-btn {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 20;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 249, 239, 0.3);
+      background: rgba(16, 20, 28, 0.65);
+      color: var(--text-main);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+      transition: opacity 0.4s ease, background 0.2s ease;
+    }
+    #exit-cinematic-btn:hover {
+      background: rgba(232, 90, 79, 0.8);
+    }
+    body.cinematic #exit-cinematic-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Controls panel wrapper */
+    #ui-dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 24px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    body.cinematic #ui-dock {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 18px);
+    }
+
+    #controls-toggle {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: background 0.2s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+    #controls-toggle:hover {
+      background: var(--glass-bg-hover);
+    }
+
+    #controls-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 14px;
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.32);
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      max-width: 960px;
+    }
+    #ui-dock.collapsed #controls-panel {
+      display: none;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-divider {
+      width: 1px;
+      height: 24px;
+      background: rgba(255, 244, 224, 0.16);
+    }
+
+    button.ctrl-btn {
+      padding: 6px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 244, 224, 0.18);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-main);
+      font-size: 0.72rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    button.ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    button.ctrl-btn.active {
+      background: var(--accent);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(232, 90, 79, 0.45);
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+    }
+    .slider-wrap input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 72px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 244, 224, 0.24);
+      outline: none;
+      cursor: pointer;
+    }
+    .slider-wrap input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--accent-gold);
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .slider-wrap input[type="range"]::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--accent-gold);
+      border: 2px solid #fff;
+    }
+
+    @media (max-width: 720px) {
+      #title-badge { top: 12px; left: 12px; padding: 8px 12px; }
+      #title-badge h1 { font-size: 1.05rem; }
+      .ctrl-divider { display: none; }
+      #controls-panel { padding: 10px 12px; gap: 8px; }
+      button.ctrl-btn { padding: 5px 9px; font-size: 0.68rem; }
+    }
+  </style>
+
+  <!-- Three.js ES Modules Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Letterbox bars for Cinematic Mode -->
+  <div class="letterbox top"></div>
+  <div class="letterbox bottom"></div>
+
+  <!-- Minimal top-left title badge -->
+  <div id="title-badge">
+    <h1>Kiki's Delivery Service</h1>
+    <div class="subtitle">
+      <span id="phase-dot"></span>
+      <span id="phase-label">Koriko • Phase 1: Departure</span>
+    </div>
+  </div>
+
+  <!-- Exit cinematic button -->
+  <button id="exit-cinematic-btn" title="Exit Cinematic Mode (C)">Exit Cinematic</button>
+
+  <!-- Floating bottom glassmorphic controls -->
+  <div id="ui-dock">
+    <button id="controls-toggle">Hide Controls</button>
+    <div id="controls-panel">
+      <div class="ctrl-group">
+        <button id="btn-play" class="ctrl-btn active">Pause</button>
+        <button id="btn-restart" class="ctrl-btn">Restart</button>
+      </div>
+      <div class="ctrl-divider"></div>
+      <div class="ctrl-group" id="cam-buttons">
+        <button data-cam="auto" class="ctrl-btn active">Auto</button>
+        <button data-cam="A" class="ctrl-btn" title="Wide Establishing">A</button>
+        <button data-cam="B" class="ctrl-btn" title="Side Tracking">B</button>
+        <button data-cam="C" class="ctrl-btn" title="Rear Tracking">C</button>
+        <button data-cam="D" class="ctrl-btn" title="Front Cinematic">D</button>
+        <button data-cam="E" class="ctrl-btn" title="Aerial Top-Down">E</button>
+      </div>
+      <div class="ctrl-divider"></div>
+      <div class="ctrl-group">
+        <label class="slider-wrap">
+          <span>Speed</span>
+          <input id="speed-slider" type="range" min="0.2" max="2.4" step="0.05" value="1.0" />
+        </label>
+        <label class="slider-wrap">
+          <span>Light</span>
+          <input id="light-slider" type="range" min="0.4" max="1.6" step="0.05" value="1.0" />
+        </label>
+      </div>
+      <div class="ctrl-divider"></div>
+      <div class="ctrl-group">
+        <button id="btn-fx" class="ctrl-btn active">FX On</button>
+        <button id="btn-cinematic" class="ctrl-btn">Cinematic</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // -------------------------------------------------------------------------
+    // Utility: Seeded PRNG for deterministic procedural city placement
+    // -------------------------------------------------------------------------
+    function createRng(seed = 1989) {
+      let s = seed >>> 0;
+      return function () {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. SkyAtmosphere: Gradient sky dome + glowing late-afternoon sun & glare
+    // -------------------------------------------------------------------------
+    class SkyAtmosphere {
+      constructor(scene) {
+        this.scene = scene;
+        this.sunDirection = new THREE.Vector3(-0.62, 0.28, -0.73).normalize();
+
+        const skyGeo = new THREE.SphereGeometry(950, 32, 24);
+        this.skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: {
+            uTopColor: { value: new THREE.Color('#2c6db5') },
+            uMidColor: { value: new THREE.Color('#74b2e6') },
+            uHorizonColor: { value: new THREE.Color('#ffd4a3') },
+            uSunDir: { value: this.sunDirection.clone() },
+            uSunColor: { value: new THREE.Color('#fff2c6') },
+            uIntensity: { value: 1.0 }
+          },
+          vertexShader: /* glsl */ `
+            varying vec3 vWorldDir;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldDir = normalize(position);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform vec3 uTopColor;
+            uniform vec3 uMidColor;
+            uniform vec3 uHorizonColor;
+            uniform vec3 uSunDir;
+            uniform vec3 uSunColor;
+            uniform float uIntensity;
+            varying vec3 vWorldDir;
+
+            void main() {
+              float h = clamp(vWorldDir.y, 0.0, 1.0);
+              vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+              col = mix(col, uTopColor, smoothstep(0.22, 0.85, h));
+
+              // Warm horizon glow around the sun
+              float sunAmt = max(dot(normalize(vWorldDir), normalize(uSunDir)), 0.0);
+              col += uSunColor * pow(sunAmt, 10.0) * 0.35;
+              col += vec3(1.0, 0.96, 0.84) * pow(sunAmt, 220.0) * 0.95;
+
+              // Subtle lower haze bounce
+              if (vWorldDir.y < 0.0) {
+                col = mix(uHorizonColor, vec3(0.32, 0.56, 0.78), smoothstep(0.0, -0.35, vWorldDir.y));
+              }
+
+              gl_FragColor = vec4(col * (0.72 + 0.28 * uIntensity), 1.0);
+            }
+          `
+        });
+
+        this.skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
+        scene.add(this.skyMesh);
+
+        // Glowing sun disc sprite
+        const glowCanvas = document.createElement('canvas');
+        glowCanvas.width = 256;
+        glowCanvas.height = 256;
+        const ctx = glowCanvas.getContext('2d');
+        const grad = ctx.createRadialGradient(128, 128, 6, 128, 128, 128);
+        grad.addColorStop(0.0, 'rgba(255, 252, 235, 1.0)');
+        grad.addColorStop(0.18, 'rgba(255, 235, 185, 0.85)');
+        grad.addColorStop(0.45, 'rgba(255, 200, 130, 0.28)');
+        grad.addColorStop(1.0, 'rgba(255, 180, 110, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        const glowTex = new THREE.CanvasTexture(glowCanvas);
+        const spriteMat = new THREE.SpriteMaterial({
+          map: glowTex,
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0.9
+        });
+        this.sunSprite = new THREE.Sprite(spriteMat);
+        this.sunSprite.scale.set(220, 220, 1);
+        this.sunSprite.position.copy(this.sunDirection).multiplyScalar(780);
+        scene.add(this.sunSprite);
+      }
+
+      setIntensity(val) {
+        this.skyMat.uniforms.uIntensity.value = val;
+        this.sunSprite.material.opacity = THREE.MathUtils.clamp(val * 0.85, 0.35, 1.0);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. OceanSystem: Vertex-animated ocean waves + shoreline foam ring
+    // -------------------------------------------------------------------------
+    class OceanSystem {
+      constructor(scene, sunDirection) {
+        this.sunDirection = sunDirection.clone();
+        const geo = new THREE.PlaneGeometry(1600, 1600, 110, 110);
+        geo.rotateX(-Math.PI / 2);
+
+        // Store base positions for subtle vertex animation
+        this.basePos = new Float32Array(geo.attributes.position.array);
+        this.geo = geo;
+
+        this.mat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color('#2078a8'),
+          roughness: 0.22,
+          metalness: 0.18,
+          flatShading: false
+        });
+
+        this.mesh = new THREE.Mesh(geo, this.mat);
+        this.mesh.position.y = 0;
+        this.mesh.receiveShadow = true;
+        scene.add(this.mesh);
+
+        // Sparkling sun path shimmer strip on water
+        const shimmerGeo = new THREE.PlaneGeometry(140, 520, 1, 1);
+        shimmerGeo.rotateX(-Math.PI / 2);
+        const shimmerCanvas = document.createElement('canvas');
+        shimmerCanvas.width = 128;
+        shimmerCanvas.height = 256;
+        const sctx = shimmerCanvas.getContext('2d');
+        const sg = sctx.createRadialGradient(64, 128, 6, 64, 128, 124);
+        sg.addColorStop(0.0, 'rgba(255, 232, 165, 0.42)');
+        sg.addColorStop(0.5, 'rgba(255, 210, 130, 0.16)');
+        sg.addColorStop(1.0, 'rgba(255, 200, 120, 0.0)');
+        sctx.fillStyle = sg;
+        sctx.fillRect(0, 0, 128, 256);
+        const shimmerMat = new THREE.MeshBasicMaterial({
+          map: new THREE.CanvasTexture(shimmerCanvas),
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          opacity: 0.75
+        });
+        this.shimmer = new THREE.Mesh(shimmerGeo, shimmerMat);
+        this.shimmer.position.set(-140, 0.25, -180);
+        this.shimmer.rotation.y = Math.atan2(sunDirection.x, sunDirection.z);
+        scene.add(this.shimmer);
+
+        // Subtle shoreline foam ring around bay & lighthouse headland
+        this.foamRings = [];
+        const createFoamRing = (x, z, rx, rz, opacity = 0.48) => {
+          const ringGeo = new THREE.RingGeometry(0.86, 1.0, 48);
+          ringGeo.rotateX(-Math.PI / 2);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: '#f2fbff',
+            transparent: true,
+            opacity,
+            depthWrite: false
+          });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.position.set(x, 0.28, z);
+          ring.scale.set(rx, 1, rz);
+          scene.add(ring);
+          this.foamRings.push({ mesh: ring, baseRx: rx, baseRz: rz, baseOp: opacity, phase: Math.random() * Math.PI * 2 });
+        };
+
+        createFoamRing(-72, -16, 22, 20, 0.48); // Lighthouse rock
+        createFoamRing(-12, 48, 86, 48, 0.28);  // Inner bay shoreline
+      }
+
+      update(time) {
+        const pos = this.geo.attributes.position.array;
+        const base = this.basePos;
+        const len = pos.length;
+        for (let i = 0; i < len; i += 3) {
+          const x = base[i];
+          const z = base[i + 2];
+          // Two intersecting wave directions for natural coastal chop
+          const w1 = Math.sin(x * 0.045 + time * 1.45) * 0.42;
+          const w2 = Math.cos(z * 0.055 + time * 1.15) * 0.34;
+          const w3 = Math.sin((x + z) * 0.025 + time * 0.9) * 0.22;
+          pos[i + 1] = w1 + w2 + w3;
+        }
+        this.geo.attributes.position.needsUpdate = true;
+        this.geo.computeVertexNormals();
+
+        // Animate shoreline foam pulse
+        for (const f of this.foamRings) {
+          const pulse = 1.0 + Math.sin(time * 1.6 + f.phase) * 0.045;
+          f.mesh.scale.set(f.baseRx * pulse, 1, f.baseRz * pulse);
+          f.mesh.material.opacity = f.baseOp * (0.75 + 0.25 * Math.sin(time * 1.6 + f.phase));
+        }
+
+        // Subtle shimmer pulse
+        this.shimmer.material.opacity = 0.62 + 0.14 * Math.sin(time * 2.2);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. KorikoCity: Coastal hillside city, lighthouse, harbor, sailboats, hills
+    // -------------------------------------------------------------------------
+    class KorikoCity {
+      constructor(scene) {
+        this.scene = scene;
+        this.rng = createRng(1989);
+        this.group = new THREE.Group();
+        this.chimneyTips = [];
+        this.sailboats = [];
+        this.lighthouseBeacon = null;
+
+        this.buildTerrainAndHills();
+        this.buildHarborAndPiers();
+        this.buildLighthouse();
+        this.buildCityBuildings();
+        this.buildClockTower();
+        this.buildTrees();
+        this.buildSailboats();
+
+        scene.add(this.group);
+      }
+
+      // Compute hillside height curving around the harbor centered near (0, -25)
+      getTerrainHeight(x, z) {
+        const distBay = Math.hypot(x - 10, z + 30);
+        // Inner bay stays underwater
+        if (z < -6 && distBay < 54) return -2;
+
+        // Rising coastal slope heading south (+z) and east/west wings
+        let h = Math.max(0, (z + 8) * 0.34);
+        h += Math.sin(x * 0.025) * 4.2 + Math.cos(z * 0.03) * 2.5;
+        // East & west embracing headlands
+        if (Math.abs(x) > 55) {
+          h += (Math.abs(x) - 55) * 0.16;
+        }
+        return Math.max(1.2, h);
+      }
+
+      buildTerrainAndHills() {
+        // Main coastal hillside landmass
+        const landGeo = new THREE.PlaneGeometry(360, 260, 72, 52);
+        landGeo.rotateX(-Math.PI / 2);
+        const pos = landGeo.attributes.position.array;
+        for (let i = 0; i < pos.length; i += 3) {
+          const x = pos[i];
+          const z = pos[i + 2] + 92;
+          pos[i + 2] = z;
+          pos[i + 1] = this.getTerrainHeight(x, z);
+        }
+        landGeo.computeVertexNormals();
+
+        const landMat = new THREE.MeshStandardMaterial({
+          color: '#6b9459',
+          roughness: 0.92,
+          metalness: 0.0
+        });
+        const land = new THREE.Mesh(landGeo, landMat);
+        land.receiveShadow = true;
+        this.group.add(land);
+
+        // Distant layered green/blue-green coastal hills & headlands
+        const hillMatFar = new THREE.MeshStandardMaterial({ color: '#4d7c70', roughness: 0.95 });
+        const hillMatMid = new THREE.MeshStandardMaterial({ color: '#5c8c63', roughness: 0.93 });
+        const hills = [
+          { x: -165, z: 45, sx: 85, sy: 48, sz: 75, mat: hillMatMid },
+          { x: -230, z: -20, sx: 110, sy: 62, sz: 95, mat: hillMatFar },
+          { x: 165, z: 35, sx: 90, sy: 44, sz: 80, mat: hillMatMid },
+          { x: 245, z: -45, sx: 120, sy: 68, sz: 100, mat: hillMatFar },
+          { x: -45, z: 185, sx: 135, sy: 76, sz: 90, mat: hillMatFar },
+          { x: 80, z: 175, sx: 120, sy: 66, sz: 85, mat: hillMatMid },
+          { x: -310, z: -160, sx: 150, sy: 55, sz: 110, mat: hillMatFar },
+          { x: 320, z: -180, sx: 140, sy: 48, sz: 105, mat: hillMatFar }
+        ];
+        const hillGeo = new THREE.SphereGeometry(1, 20, 14);
+        for (const hd of hills) {
+          const m = new THREE.Mesh(hillGeo, hd.mat);
+          m.position.set(hd.x, -4, hd.z);
+          m.scale.set(hd.sx, hd.sy, hd.sz);
+          m.receiveShadow = true;
+          this.group.add(m);
+        }
+      }
+
+      buildHarborAndPiers() {
+        const stoneMat = new THREE.MeshStandardMaterial({ color: '#c8bfb0', roughness: 0.88 });
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#8f6542', roughness: 0.85 });
+
+        // Curved waterfront stone seawall promenade
+        const seawall = new THREE.Mesh(new THREE.BoxGeometry(118, 4.5, 10), stoneMat);
+        seawall.position.set(4, 1.5, 14);
+        seawall.receiveShadow = true;
+        seawall.castShadow = true;
+        this.group.add(seawall);
+
+        // Wooden piers extending into the harbor
+        const pierDefs = [
+          { x: -24, z: -4, w: 6, l: 28 },
+          { x: 6, z: -7, w: 7, l: 34 },
+          { x: 34, z: -3, w: 5.5, l: 26 }
+        ];
+        for (const pd of pierDefs) {
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(pd.w, 0.8, pd.l), woodMat);
+          deck.position.set(pd.x, 1.5, pd.z);
+          deck.receiveShadow = true;
+          deck.castShadow = true;
+          this.group.add(deck);
+
+          // Pilings
+          for (let iz = -pd.l / 2 + 2; iz <= pd.l / 2 - 2; iz += 6) {
+            for (const side of [-1, 1]) {
+              const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 4.2, 6), woodMat);
+              post.position.set(pd.x + side * (pd.w / 2 - 0.5), 0.2, pd.z + iz);
+              this.group.add(post);
+            }
+          }
+        }
+      }
+
+      buildLighthouse() {
+        const lhGroup = new THREE.Group();
+        lhGroup.position.set(-72, 0, -16);
+
+        // Rocky headland base
+        const rockMat = new THREE.MeshStandardMaterial({ color: '#78736a', roughness: 0.94, flatShading: true });
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(16, 1), rockMat);
+        rock.scale.set(1.25, 0.65, 1.1);
+        rock.position.y = 2.0;
+        rock.receiveShadow = true;
+        rock.castShadow = true;
+        lhGroup.add(rock);
+
+        // Red-and-white striped tower
+        const whiteMat = new THREE.MeshStandardMaterial({ color: '#f7f3eb', roughness: 0.65 });
+        const redMat = new THREE.MeshStandardMaterial({ color: '#cf4236', roughness: 0.65 });
+        const segHeights = [5.2, 4.4, 4.2, 4.0, 3.6];
+        let curY = 10.0;
+        let topR = 3.8;
+        segHeights.forEach((sh, i) => {
+          const botR = topR;
+          topR = botR - 0.42;
+          const seg = new THREE.Mesh(
+            new THREE.CylinderGeometry(topR, botR, sh, 16),
+            i % 2 === 0 ? whiteMat : redMat
+          );
+          seg.position.y = curY + sh / 2;
+          seg.castShadow = true;
+          seg.receiveShadow = true;
+          lhGroup.add(seg);
+          curY += sh;
+        });
+
+        // Gallery balcony
+        const balcony = new THREE.Mesh(new THREE.CylinderGeometry(topR + 1.0, topR + 0.6, 0.8, 16), rockMat);
+        balcony.position.y = curY + 0.4;
+        lhGroup.add(balcony);
+
+        // Glass lantern room
+        const lantern = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.4, 1.4, 2.8, 12),
+          new THREE.MeshStandardMaterial({
+            color: '#fff3c4',
+            emissive: '#ffcf6b',
+            emissiveIntensity: 1.5,
+            roughness: 0.15
+          })
+        );
+        lantern.position.y = curY + 2.2;
+        lhGroup.add(lantern);
+
+        // Red conical roof
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(2.1, 2.6, 12), redMat);
+        cap.position.y = curY + 4.9;
+        cap.castShadow = true;
+        lhGroup.add(cap);
+
+        // Rotating warm beacon beam
+        const beaconGroup = new THREE.Group();
+        beaconGroup.position.y = curY + 2.2;
+        const beamGeo = new THREE.ConeGeometry(7.5, 42, 16, 1, true);
+        beamGeo.translate(0, -21, 0);
+        beamGeo.rotateZ(Math.PI / 2);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: '#ffe39a',
+          transparent: true,
+          opacity: 0.18,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        const beam1 = new THREE.Mesh(beamGeo, beamMat);
+        const beam2 = new THREE.Mesh(beamGeo, beamMat);
+        beam2.rotation.y = Math.PI;
+        beaconGroup.add(beam1, beam2);
+        lhGroup.add(beaconGroup);
+        this.lighthouseBeacon = beaconGroup;
+
+        this.group.add(lhGroup);
+      }
+
+      buildCityBuildings() {
+        const wallPalette = ['#f2e6d0', '#f4d9a6', '#efc0a6', '#e8a898', '#c8d1d6', '#e6c5a3', '#ede0cc'];
+        const roofPalette = ['#c95838', '#b8462c', '#d46b43', '#9e4733', '#8c5338', '#d97848'];
+        const chimneyMat = new THREE.MeshStandardMaterial({ color: '#9c7864', roughness: 0.88 });
+        const windowMat = new THREE.MeshStandardMaterial({
+          color: '#344c63',
+          emissive: '#ffcf7d',
+          emissiveIntensity: 0.25,
+          roughness: 0.3
+        });
+
+        const wallMats = wallPalette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82 }));
+        const roofMats = roofPalette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72 }));
+
+        // Pre-shared geometries for high FPS
+        const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+        const prismGeo = new THREE.ConeGeometry(0.75, 1, 4);
+        prismGeo.rotateY(Math.PI / 4);
+        const chimGeo = new THREE.BoxGeometry(1, 1, 1);
+
+        // Collect window matrices for InstancedMesh
+        const windowMatrices = [];
+        const dummy = new THREE.Object3D();
+
+        let placed = 0;
+        const maxBuildings = 215;
+
+        for (let attempt = 0; attempt < 650 && placed < maxBuildings; attempt++) {
+          const x = (this.rng() - 0.5) * 195;
+          const z = 18 + this.rng() * 112;
+
+          // Keep a central plaza clear near the clocktower
+          if (Math.hypot(x - 14, z - 56) < 11) continue;
+
+          const baseH = this.getTerrainHeight(x, z);
+          if (baseH < 2.2) continue;
+
+          const w = 5.2 + this.rng() * 6.8;
+          const d = 5.2 + this.rng() * 6.8;
+          const h = 5.8 + this.rng() * 10.5;
+          const rotY = (this.rng() - 0.5) * 0.45 + Math.atan2(x, z + 35) * 0.25;
+
+          const bGroup = new THREE.Group();
+          bGroup.position.set(x, baseH - 1.2, z);
+          bGroup.rotation.y = rotY;
+
+          // Main wall body
+          const wall = new THREE.Mesh(boxGeo, wallMats[Math.floor(this.rng() * wallMats.length)]);
+          wall.scale.set(w, h, d);
+          wall.position.y = h / 2;
+          wall.castShadow = true;
+          wall.receiveShadow = true;
+          bGroup.add(wall);
+
+          // Pitched/hipped rooftop
+          const roofH = 2.8 + this.rng() * 3.4;
+          const roof = new THREE.Mesh(prismGeo, roofMats[Math.floor(this.rng() * roofMats.length)]);
+          roof.scale.set(w * 1.12, roofH, d * 1.12);
+          roof.position.y = h + roofH / 2 - 0.1;
+          roof.castShadow = true;
+          roof.receiveShadow = true;
+          bGroup.add(roof);
+
+          // Chimney on ~40% of houses
+          if (this.rng() < 0.42) {
+            const cw = 0.8 + this.rng() * 0.5;
+            const ch = 2.2 + this.rng() * 2.2;
+            const chim = new THREE.Mesh(chimGeo, chimneyMat);
+            const cx = (this.rng() - 0.5) * (w * 0.45);
+            const cz = (this.rng() - 0.5) * (d * 0.45);
+            chim.scale.set(cw, ch, cw);
+            chim.position.set(cx, h + roofH * 0.45 + ch / 2, cz);
+            chim.castShadow = true;
+            bGroup.add(chim);
+
+            if (this.chimneyTips.length < 28 && this.rng() < 0.65) {
+              const tipWorld = new THREE.Vector3(cx, h + roofH * 0.45 + ch + 0.4, cz);
+              tipWorld.applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+              tipWorld.add(bGroup.position);
+              this.chimneyTips.push(tipWorld);
+            }
+          }
+
+          // Record front/back window instance transforms
+          const floors = Math.max(1, Math.floor(h / 3.8));
+          const cols = Math.max(2, Math.floor(w / 2.6));
+          for (let f = 0; f < floors; f++) {
+            const wy = 2.2 + f * 3.3;
+            if (wy > h - 1.2) continue;
+            for (let c = 0; c < cols; c++) {
+              const wx = -w * 0.32 + (c / Math.max(1, cols - 1)) * (w * 0.64);
+              // Front facade window
+              dummy.position.set(wx, wy, -d / 2 - 0.06);
+              dummy.rotation.set(0, 0, 0);
+              dummy.scale.set(0.95, 1.35, 0.12);
+              dummy.updateMatrix();
+              const mFront = dummy.matrix.clone();
+              bGroup.updateMatrix();
+              mFront.premultiply(bGroup.matrix);
+              windowMatrices.push(mFront);
+            }
+          }
+
+          this.group.add(bGroup);
+          placed++;
+        }
+
+        // Batch all windows into a single InstancedMesh
+        if (windowMatrices.length > 0) {
+          const instWin = new THREE.InstancedMesh(boxGeo, windowMat, windowMatrices.length);
+          windowMatrices.forEach((mat4, idx) => instWin.setMatrixAt(idx, mat4));
+          instWin.instanceMatrix.needsUpdate = true;
+          this.group.add(instWin);
+        }
+      }
+
+      buildClockTower() {
+        const tx = 14, tz = 56;
+        const baseY = this.getTerrainHeight(tx, tz) - 1;
+        const ct = new THREE.Group();
+        ct.position.set(tx, baseY, tz);
+
+        const creamMat = new THREE.MeshStandardMaterial({ color: '#f3e6cf', roughness: 0.78 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: '#3b6b66', roughness: 0.55 });
+        const clockMat = new THREE.MeshStandardMaterial({
+          color: '#fff9eb',
+          emissive: '#ffdf9e',
+          emissiveIntensity: 0.55,
+          roughness: 0.3
+        });
+
+        const shaft = new THREE.Mesh(new THREE.BoxGeometry(7.2, 32, 7.2), creamMat);
+        shaft.position.y = 16;
+        shaft.castShadow = true;
+        shaft.receiveShadow = true;
+        ct.add(shaft);
+
+        // Clock dials on all 4 sides
+        const dialGeo = new THREE.CylinderGeometry(2.1, 2.1, 0.35, 20);
+        dialGeo.rotateX(Math.PI / 2);
+        const offsets = [
+          [0, 26, -3.65, 0],
+          [0, 26, 3.65, 0],
+          [-3.65, 26, 0, Math.PI / 2],
+          [3.65, 26, 0, Math.PI / 2]
+        ];
+        for (const [ox, oy, oz, ry] of offsets) {
+          const d = new THREE.Mesh(dialGeo, clockMat);
+          d.position.set(ox, oy, oz);
+          d.rotation.y = ry;
+          ct.add(d);
+        }
+
+        // Tall verdigris spire
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(5.6, 15, 4), roofMat);
+        spire.position.y = 39.5;
+        spire.rotation.y = Math.PI / 4;
+        spire.castShadow = true;
+        ct.add(spire);
+
+        this.group.add(ct);
+      }
+
+      buildTrees() {
+        const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 2.6, 6);
+        const crownGeo = new THREE.DodecahedronGeometry(2.1, 1);
+        const trunkMat = new THREE.MeshStandardMaterial({ color: '#6e4e35', roughness: 0.9 });
+        const crownMat = new THREE.MeshStandardMaterial({ color: '#4f7d44', roughness: 0.85, flatShading: true });
+
+        const count = 95;
+        const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
+        const crowns = new THREE.InstancedMesh(crownGeo, crownMat, count);
+        const dummy = new THREE.Object3D();
+
+        for (let i = 0; i < count; i++) {
+          const x = (this.rng() - 0.5) * 230;
+          const z = 22 + this.rng() * 125;
+          const y = this.getTerrainHeight(x, z);
+          const s = 0.75 + this.rng() * 0.85;
+
+          dummy.position.set(x, y + 1.0 * s, z);
+          dummy.scale.set(s, s, s);
+          dummy.rotation.y = this.rng() * Math.PI * 2;
+          dummy.updateMatrix();
+          trunks.setMatrixAt(i, dummy.matrix);
+
+          dummy.position.set(x, y + 3.2 * s, z);
+          dummy.scale.set(s * 1.1, s * 1.25, s * 1.1);
+          dummy.updateMatrix();
+          crowns.setMatrixAt(i, dummy.matrix);
+        }
+        trunks.instanceMatrix.needsUpdate = true;
+        crowns.instanceMatrix.needsUpdate = true;
+        this.group.add(trunks, crowns);
+      }
+
+      buildSailboats() {
+        const hullMat = new THREE.MeshStandardMaterial({ color: '#875133', roughness: 0.75 });
+        const whiteHullMat = new THREE.MeshStandardMaterial({ color: '#f5efe6', roughness: 0.7 });
+        const sailMat = new THREE.MeshStandardMaterial({
+          color: '#fffbf2',
+          roughness: 0.65,
+          side: THREE.DoubleSide
+        });
+
+        const boatConfigs = [
+          { x: -16, z: -28, r: 16, speed: 0.14, phase: 0.2, scale: 1.15 },
+          { x: 24, z: -34, r: 22, speed: -0.11, phase: 1.9, scale: 0.95 },
+          { x: -46, z: -48, r: 28, speed: 0.09, phase: 3.1, scale: 1.3 },
+          { x: 48, z: -26, r: 18, speed: 0.12, phase: 4.5, scale: 0.88 },
+          { x: 4, z: -68, r: 34, speed: -0.08, phase: 2.4, scale: 1.4 },
+          { x: -86, z: -62, r: 26, speed: 0.1, phase: 5.2, scale: 1.1 }
+        ];
+
+        for (const cfg of boatConfigs) {
+          const b = new THREE.Group();
+          const hull = new THREE.Mesh(
+            new THREE.BoxGeometry(2.4, 1.1, 6.2),
+            this.rng() > 0.5 ? hullMat : whiteHullMat
+          );
+          hull.position.y = 0.4;
+          hull.castShadow = true;
+          b.add(hull);
+
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 7.6, 6), hullMat);
+          mast.position.set(0, 4.2, -0.3);
+          b.add(mast);
+
+          // Main triangular sail
+          const sailGeo = new THREE.BufferGeometry();
+          const verts = new Float32Array([
+            0, 1.3, -0.2,
+            0, 7.6, -0.2,
+            0, 1.3, 3.1
+          ]);
+          sailGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+          sailGeo.computeVertexNormals();
+          const sail = new THREE.Mesh(sailGeo, sailMat);
+          sail.castShadow = true;
+          b.add(sail);
+
+          b.scale.setScalar(cfg.scale);
+          this.group.add(b);
+          this.sailboats.push({ mesh: b, ...cfg });
+        }
+      }
+
+      update(time) {
+        if (this.lighthouseBeacon) {
+          this.lighthouseBeacon.rotation.y = time * 0.72;
+        }
+        for (const s of this.sailboats) {
+          const ang = time * s.speed + s.phase;
+          const nx = s.x + Math.cos(ang) * s.r;
+          const nz = s.z + Math.sin(ang) * s.r * 0.65;
+          const dx = -Math.sin(ang) * s.r * s.speed;
+          const dz = Math.cos(ang) * s.r * 0.65 * s.speed;
+          s.mesh.position.set(nx, Math.sin(time * 1.8 + s.phase) * 0.25 + 0.15, nz);
+          s.mesh.rotation.y = Math.atan2(dx, dz);
+          s.mesh.rotation.z = Math.sin(time * 1.5 + s.phase) * 0.055;
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. CloudSystem: Fluffy multi-layered drifting volumetric-style clouds
+    // -------------------------------------------------------------------------
+    class CloudSystem {
+      constructor(scene) {
+        this.rng = createRng(404);
+        this.clouds = [];
+        const cloudMat = new THREE.MeshStandardMaterial({
+          color: '#fffaf0',
+          roughness: 0.95,
+          metalness: 0.0,
+          emissive: '#ffe9cc',
+          emissiveIntensity: 0.12
+        });
+        const puffGeo = new THREE.SphereGeometry(1, 14, 12);
+
+        for (let i = 0; i < 24; i++) {
+          const cg = new THREE.Group();
+          const puffCount = 4 + Math.floor(this.rng() * 4);
+          for (let p = 0; p < puffCount; p++) {
+            const m = new THREE.Mesh(puffGeo, cloudMat);
+            const rx = (p - puffCount / 2) * (6 + this.rng() * 5);
+            const ry = (this.rng() - 0.35) * 4.5;
+            const rz = (this.rng() - 0.5) * 6;
+            const s = 6 + this.rng() * 7.5;
+            m.position.set(rx, ry, rz);
+            m.scale.set(s * 1.35, s * 0.72, s * 0.95);
+            cg.add(m);
+          }
+
+          cg.position.set(
+            (this.rng() - 0.5) * 520,
+            68 + this.rng() * 58,
+            (this.rng() - 0.5) * 440 - 40
+          );
+          const scale = 0.9 + this.rng() * 1.1;
+          cg.scale.setScalar(scale);
+          scene.add(cg);
+          this.clouds.push({
+            mesh: cg,
+            speed: 1.8 + this.rng() * 2.6
+          });
+        }
+      }
+
+      update(dt) {
+        for (const c of this.clouds) {
+          c.mesh.position.x += c.speed * dt;
+          if (c.mesh.position.x > 290) {
+            c.mesh.position.x = -290;
+          }
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. EffectsSystem: Rising chimney smoke puffs + wind dust mote particles
+    // -------------------------------------------------------------------------
+    class EffectsSystem {
+      constructor(scene, chimneyTips) {
+        this.group = new THREE.Group();
+        this.enabled = true;
+        scene.add(this.group);
+
+        // Chimney smoke puffs
+        this.smokePuffs = [];
+        const puffGeo = new THREE.SphereGeometry(1, 8, 8);
+        const puffMat = new THREE.MeshBasicMaterial({
+          color: '#f5f0e8',
+          transparent: true,
+          opacity: 0.36,
+          depthWrite: false
+        });
+
+        chimneyTips.forEach((tip, i) => {
+          for (let k = 0; k < 3; k++) {
+            const m = new THREE.Mesh(puffGeo, puffMat.clone());
+            const age = Math.random();
+            this.group.add(m);
+            this.smokePuffs.push({ mesh: m, origin: tip, age, speed: 0.14 + Math.random() * 0.08, drift: 0.8 + Math.random() * 0.6, phase: i + k });
+          }
+        });
+
+        // Atmospheric golden dust motes / wind particles
+        const count = 260;
+        const pGeo = new THREE.BufferGeometry();
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          positions[i * 3] = (Math.random() - 0.5) * 220;
+          positions[i * 3 + 1] = 10 + Math.random() * 68;
+          positions[i * 3 + 2] = (Math.random() - 0.5) * 220;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const pMat = new THREE.PointsMaterial({
+          color: '#fff2cf',
+          size: 0.75,
+          transparent: true,
+          opacity: 0.62,
+          depthWrite: false
+        });
+        this.particles = new THREE.Points(pGeo, pMat);
+        this.group.add(this.particles);
+      }
+
+      setEnabled(flag) {
+        this.enabled = flag;
+        this.group.visible = flag;
+      }
+
+      update(dt, time) {
+        if (!this.enabled) return;
+
+        for (const s of this.smokePuffs) {
+          s.age = (s.age + dt * s.speed) % 1.0;
+          const yOff = s.age * 14.0;
+          const xOff = s.age * 7.5 * s.drift + Math.sin(time * 1.2 + s.phase) * 0.6;
+          s.mesh.position.set(s.origin.x + xOff, s.origin.y + yOff, s.origin.z);
+          const sc = 0.55 + s.age * 2.2;
+          s.mesh.scale.setScalar(sc);
+          s.mesh.material.opacity = (1.0 - s.age) * 0.32;
+        }
+
+        const pos = this.particles.geometry.attributes.position.array;
+        for (let i = 0; i < pos.length; i += 3) {
+          pos[i] += dt * 3.8;
+          pos[i + 1] += Math.sin(time * 1.4 + i) * dt * 0.5;
+          if (pos[i] > 110) pos[i] = -110;
+        }
+        this.particles.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. BroomCharacterRig: Wooden broomstick, Kiki, and Jiji firmly attached
+    // -------------------------------------------------------------------------
+    class BroomCharacterRig {
+      constructor() {
+        this.root = new THREE.Group();
+        this.buildBroom();
+        this.buildKiki();
+        this.buildJiji();
+      }
+
+      buildBroom() {
+        const broom = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#8f5d32', roughness: 0.78 });
+        const ropeMat = new THREE.MeshStandardMaterial({ color: '#d4b483', roughness: 0.9 });
+        const bristleMat = new THREE.MeshStandardMaterial({ color: '#c49345', roughness: 0.92 });
+
+        // Handle pointing along +Z (forward)
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 5.2, 10), woodMat);
+        handle.rotation.x = Math.PI / 2;
+        handle.position.set(0, 0, 0.25);
+        handle.castShadow = true;
+        broom.add(handle);
+
+        // Front carved tip
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), woodMat);
+        tip.position.set(0, 0, 2.85);
+        broom.add(tip);
+
+        // Rope bindings
+        for (const zPos of [-1.72, -1.96]) {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.045, 6, 12), ropeMat);
+          band.position.set(0, 0, zPos);
+          broom.add(band);
+        }
+
+        // Flared bundle of golden-brown twigs at the back (-Z)
+        const brush = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.95, 12), bristleMat);
+        brush.rotation.x = Math.PI / 2;
+        brush.position.set(0, 0, -2.65);
+        brush.castShadow = true;
+        broom.add(brush);
+
+        this.broom = broom;
+        this.root.add(broom);
+      }
+
+      buildKiki() {
+        const kiki = new THREE.Group();
+        kiki.position.set(0, 0.16, 0.2);
+
+        const skinMat = new THREE.MeshStandardMaterial({ color: '#ffd9be', roughness: 0.58 });
+        const dressMat = new THREE.MeshStandardMaterial({ color: '#1b264f', roughness: 0.72 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: '#2b1e1b', roughness: 0.65 });
+        const bowMat = new THREE.MeshStandardMaterial({ color: '#de3131', roughness: 0.45 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: '#593622', roughness: 0.65 });
+        const eyeMat = new THREE.MeshBasicMaterial({ color: '#181414' });
+
+        // Lower torso & flared navy-blue A-line dress skirt
+        this.skirt = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.15, 14), dressMat);
+        this.skirt.position.set(0, 0.45, -0.08);
+        this.skirt.rotation.x = -0.18;
+        this.skirt.castShadow = true;
+        kiki.add(this.skirt);
+
+        // Upper torso leaning slightly forward
+        this.torso = new THREE.Group();
+        this.torso.position.set(0, 0.85, 0.05);
+        this.torso.rotation.x = 0.26;
+        kiki.add(this.torso);
+
+        const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.78, 12), dressMat);
+        chest.position.y = 0.35;
+        chest.castShadow = true;
+        this.torso.add(chest);
+
+        // Neck & head
+        this.head = new THREE.Group();
+        this.head.position.set(0, 0.92, 0.02);
+        this.torso.add(this.head);
+
+        const face = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), skinMat);
+        face.castShadow = true;
+        this.head.add(face);
+
+        // Eyes
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), eyeMat);
+        eyeL.position.set(-0.11, 0.02, 0.28);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.11;
+        this.head.add(eyeL, eyeR);
+
+        // Dark brown bob hair cap
+        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.345, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+        hairCap.position.set(0, 0.03, -0.03);
+        this.head.add(hairCap);
+
+        // Back bob volume swaying gently
+        this.hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.38, 0.28), hairMat);
+        this.hairBack.position.set(0, -0.08, -0.2);
+        this.head.add(this.hairBack);
+
+        // Iconic large red bow on top of her head
+        const bowGroup = new THREE.Group();
+        bowGroup.position.set(0, 0.34, 0.02);
+        const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), bowMat);
+        const loopL = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 8), bowMat);
+        loopL.rotation.z = Math.PI / 2 + 0.18;
+        loopL.position.set(-0.22, 0.05, 0);
+        const loopR = loopL.clone();
+        loopR.rotation.z = -(Math.PI / 2 + 0.18);
+        loopR.position.x = 0.22;
+        bowGroup.add(bowCenter, loopL, loopR);
+
+        // Fluttering ribbon tails
+        this.bowTailL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.04), bowMat);
+        this.bowTailL.position.set(-0.1, -0.1, -0.12);
+        this.bowTailL.rotation.set(0.55, 0, 0.22);
+        this.bowTailR = this.bowTailL.clone();
+        this.bowTailR.position.x = 0.1;
+        this.bowTailR.rotation.z = -0.22;
+        bowGroup.add(this.bowTailL, this.bowTailR);
+        this.head.add(bowGroup);
+
+        // Arms reaching forward to grip the broomstick
+        const armGeo = new THREE.CylinderGeometry(0.075, 0.065, 0.85, 8);
+        for (const side of [-1, 1]) {
+          const arm = new THREE.Mesh(armGeo, dressMat);
+          arm.position.set(side * 0.28, 0.42, 0.38);
+          arm.rotation.x = Math.PI * 0.42;
+          arm.rotation.z = -side * 0.28;
+          arm.castShadow = true;
+          this.torso.add(arm);
+
+          const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), skinMat);
+          hand.position.set(side * 0.14, 0.28, 0.78);
+          this.torso.add(hand);
+        }
+
+        // Legs perched side-saddle on the broom
+        this.legsGroup = new THREE.Group();
+        kiki.add(this.legsGroup);
+        const legGeo = new THREE.CylinderGeometry(0.08, 0.065, 0.78, 8);
+        for (const side of [-1, 1]) {
+          const leg = new THREE.Mesh(legGeo, skinMat);
+          leg.position.set(0.28 + side * 0.09, -0.12, 0.05 + side * 0.12);
+          leg.rotation.z = 0.45;
+          leg.rotation.x = -0.25;
+          this.legsGroup.add(leg);
+
+          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.28), shoeMat);
+          shoe.position.set(0.45 + side * 0.09, -0.46, 0.16 + side * 0.12);
+          this.legsGroup.add(shoe);
+        }
+
+        this.kiki = kiki;
+        this.root.add(kiki);
+      }
+
+      buildJiji() {
+        // Attached firmly behind Kiki on the broomstick handle
+        const jiji = new THREE.Group();
+        jiji.position.set(0, 0.12, -1.05);
+
+        const furMat = new THREE.MeshStandardMaterial({ color: '#17171c', roughness: 0.92 });
+        const innerEarMat = new THREE.MeshStandardMaterial({ color: '#3b2833', roughness: 0.9 });
+        const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: '#f7de59' });
+        const pupilMat = new THREE.MeshBasicMaterial({ color: '#0d0d10' });
+        const noseMat = new THREE.MeshBasicMaterial({ color: '#d47c8e' });
+
+        // Sitting body
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), furMat);
+        body.scale.set(0.88, 1.18, 1.05);
+        body.position.y = 0.28;
+        body.castShadow = true;
+        jiji.add(body);
+
+        // Head group for curious look-around animation
+        this.jijiHead = new THREE.Group();
+        this.jijiHead.position.set(0, 0.64, 0.08);
+        jiji.add(this.jijiHead);
+
+        const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), furMat);
+        headSphere.castShadow = true;
+        this.jijiHead.add(headSphere);
+
+        // Large pointed triangular ears
+        this.jijiEars = [];
+        for (const side of [-1, 1]) {
+          const earGroup = new THREE.Group();
+          earGroup.position.set(side * 0.13, 0.18, 0.02);
+          earGroup.rotation.z = -side * 0.2;
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.28, 4), furMat);
+          const inner = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 4), innerEarMat);
+          inner.position.set(0, -0.01, 0.03);
+          earGroup.add(ear, inner);
+          this.jijiHead.add(earGroup);
+          this.jijiEars.push(earGroup);
+        }
+
+        // Expressive yellow eyes with blinking pupils
+        this.jijiEyes = [];
+        for (const side of [-1, 1]) {
+          const e = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), eyeWhiteMat);
+          e.scale.set(0.95, 1.1, 0.55);
+          e.position.set(side * 0.085, 0.02, 0.18);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), pupilMat);
+          pupil.scale.set(0.55, 1.35, 0.5);
+          pupil.position.set(0, 0, 0.035);
+          e.add(pupil);
+          this.jijiHead.add(e);
+          this.jijiEyes.push(e);
+        }
+
+        // Tiny nose
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), noseMat);
+        nose.position.set(0, -0.04, 0.215);
+        this.jijiHead.add(nose);
+
+        // Long curved swaying tail
+        this.jijiTail = new THREE.Group();
+        this.jijiTail.position.set(0, 0.18, -0.22);
+        const tailSeg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.65, 6), furMat);
+        tailSeg1.rotation.x = -0.9;
+        tailSeg1.position.set(0, 0.22, -0.26);
+        const tailSeg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.038, 0.5, 6), furMat);
+        tailSeg2.rotation.x = -0.25;
+        tailSeg2.position.set(0, 0.52, -0.52);
+        this.jijiTail.add(tailSeg1, tailSeg2);
+        jiji.add(this.jijiTail);
+
+        this.jiji = jiji;
+        this.root.add(jiji);
+      }
+
+      update(time) {
+        // Kiki subtle breathing, wind hair & red bow flutter, gentle leg sway
+        this.head.rotation.y = Math.sin(time * 0.7) * 0.1;
+        this.hairBack.rotation.x = 0.28 + Math.sin(time * 8.5) * 0.14;
+        this.bowTailL.rotation.x = 0.68 + Math.sin(time * 11.0) * 0.22;
+        this.bowTailR.rotation.x = 0.68 + Math.cos(time * 11.5) * 0.22;
+        this.skirt.rotation.x = -0.2 + Math.sin(time * 7.2) * 0.045;
+        this.legsGroup.rotation.z = Math.sin(time * 2.1) * 0.055;
+
+        // Jiji curious head turns, ear twitches, tail sway, occasional blink
+        this.jijiHead.rotation.y = Math.sin(time * 0.9) * 0.42;
+        this.jijiHead.rotation.x = Math.cos(time * 0.6) * 0.08;
+        this.jijiEars[0].rotation.x = Math.sin(time * 5.2) * 0.08;
+        this.jijiEars[1].rotation.x = Math.cos(time * 4.8) * 0.08;
+        this.jijiTail.rotation.z = Math.sin(time * 4.2) * 0.28;
+        this.jijiTail.rotation.y = Math.cos(time * 2.6) * 0.18;
+
+        // Natural blink every ~3.8 seconds
+        const blinkCycle = time % 3.8;
+        const eyeScaleY = blinkCycle > 3.65 ? 0.12 : 1.1;
+        this.jijiEyes[0].scale.y = eyeScaleY;
+        this.jijiEyes[1].scale.y = eyeScaleY;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. FlightController: Closed CatmullRomCurve3 path + realistic banking
+    // -------------------------------------------------------------------------
+    class FlightController {
+      constructor(rig) {
+        this.rig = rig;
+        this.progress = 0.0;
+        this.loopDuration = 68.0; // seconds at 1.0x speed
+        this.speedMultiplier = 1.0;
+
+        // Sweeping cinematic flight loop around Koriko, harbor, lighthouse & coast
+        const pts = [
+          new THREE.Vector3(-42, 40, 88),   // Phase 1: Departure over upper hillside
+          new THREE.Vector3(6, 35, 70),     // Sweeping past clocktower
+          new THREE.Vector3(44, 29, 44),    // Phase 2: Low pass over colorful roofs
+          new THREE.Vector3(36, 23, 8),     // Approaching harbor seawall
+          new THREE.Vector3(10, 20, -26),   // Phase 3: Harbor & sailboats
+          new THREE.Vector3(-34, 22, -38),  // Heading toward lighthouse
+          new THREE.Vector3(-76, 26, -34),  // Passing the red-and-white lighthouse
+          new THREE.Vector3(-92, 34, 6),    // Phase 4: Coastal flight banking
+          new THREE.Vector3(-74, 46, 56)    // Phase 5: Grand finale pull-back
+        ];
+        this.curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
+        this.currentPos = new THREE.Vector3();
+        this.currentTangent = new THREE.Vector3(0, 0, -1);
+        this.currentBank = 0;
+      }
+
+      getPhaseInfo() {
+        const p = this.progress;
+        if (p < 0.18) return { index: 0, name: 'Phase 1: Departure' };
+        if (p < 0.40) return { index: 1, name: 'Phase 2: City Flight' };
+        if (p < 0.62) return { index: 2, name: 'Phase 3: Harbor Approach' };
+        if (p < 0.82) return { index: 3, name: 'Phase 4: Coastal Flight' };
+        return { index: 4, name: 'Phase 5: Cinematic Finale' };
+      }
+
+      reset() {
+        this.progress = 0.0;
+        this.update(0, 0, true);
+      }
+
+      update(dt, elapsedTime, paused = false) {
+        if (!paused) {
+          this.progress = (this.progress + (dt * this.speedMultiplier) / this.loopDuration) % 1.0;
+        }
+
+        const p = this.curve.getPointAt(this.progress);
+        const tangent = this.curve.getTangentAt(this.progress).normalize();
+        const nextTangent = this.curve.getTangentAt((this.progress + 0.025) % 1.0).normalize();
+
+        // Gentle vertical oscillation + subtle wind vibration
+        const bobY = Math.sin(elapsedTime * 1.9) * 0.72 + Math.sin(elapsedTime * 6.5) * 0.08;
+        p.y += bobY;
+
+        this.currentPos.copy(p);
+        this.currentTangent.copy(tangent);
+
+        this.rig.root.position.copy(p);
+        // Orient broom forward along tangent
+        const lookTarget = p.clone().add(tangent);
+        this.rig.root.lookAt(lookTarget);
+
+        // Compute natural banking/roll proportional to horizontal curvature
+        const crossY = tangent.x * nextTangent.z - tangent.z * nextTangent.x;
+        const targetBank = THREE.MathUtils.clamp(crossY * 2.8, -0.45, 0.45);
+        this.currentBank = THREE.MathUtils.lerp(this.currentBank, targetBank, Math.min(1, dt * 4.5 || 1));
+        this.rig.root.rotateZ(this.currentBank);
+
+        // Slight pitch tilt responding to climb/dive
+        const pitchOffset = Math.sin(elapsedTime * 1.9) * 0.03;
+        this.rig.root.rotateX(pitchOffset);
+
+        this.rig.update(elapsedTime);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. CameraDirector: Auto Storyboard + 5 Manual Cameras + OrbitControls
+    // -------------------------------------------------------------------------
+    class CameraDirector {
+      constructor(camera, controls, flight) {
+        this.camera = camera;
+        this.controls = controls;
+        this.flight = flight;
+        this.mode = 'auto'; // 'auto', 'A', 'B', 'C', 'D', 'E'
+        this.userDragging = false;
+        this.desiredPos = new THREE.Vector3();
+        this.desiredTarget = new THREE.Vector3();
+
+        this.controls.addEventListener('start', () => {
+          this.userDragging = true;
+        });
+        this.controls.addEventListener('end', () => {
+          this.userDragging = false;
+        });
+      }
+
+      setMode(mode) {
+        this.mode = mode;
+        this.userDragging = false;
+      }
+
+      getEffectiveMode() {
+        if (this.mode !== 'auto') return this.mode;
+        const phase = this.flight.getPhaseInfo().index;
+        // Map 5 storyboard phases to cinematic camera angles
+        return ['A', 'B', 'C', 'B', 'E'][phase];
+      }
+
+      update(dt) {
+        if (this.userDragging) {
+          this.controls.update();
+          return;
+        }
+
+        const rigPos = this.flight.currentPos;
+        const fwd = this.flight.currentTangent;
+        const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+        const eff = this.getEffectiveMode();
+
+        switch (eff) {
+          case 'A': // Wide Establishing Shot
+            this.desiredPos.set(-55, 62, -92);
+            this.desiredTarget.copy(rigPos).lerp(new THREE.Vector3(6, 22, 22), 0.55);
+            break;
+          case 'B': // Side Tracking Shot
+            this.desiredPos.copy(rigPos).addScaledVector(right, 11.5).add(new THREE.Vector3(0, 2.8, 0)).addScaledVector(fwd, -1.5);
+            this.desiredTarget.copy(rigPos).addScaledVector(fwd, 1.2);
+            break;
+          case 'C': // Rear Tracking Shot
+            this.desiredPos.copy(rigPos).addScaledVector(fwd, -11.5).add(new THREE.Vector3(0, 3.8, 0));
+            this.desiredTarget.copy(rigPos).addScaledVector(fwd, 12.0);
+            break;
+          case 'D': // Front Cinematic Shot
+            this.desiredPos.copy(rigPos).addScaledVector(fwd, 10.5).addScaledVector(right, 3.2).add(new THREE.Vector3(0, 2.2, 0));
+            this.desiredTarget.copy(rigPos);
+            break;
+          case 'E': // Aerial Top-Down / Finale Shot
+            this.desiredPos.copy(rigPos).add(new THREE.Vector3(-28, 56, -42));
+            this.desiredTarget.copy(rigPos).lerp(new THREE.Vector3(0, 14, 18), 0.4);
+            break;
+        }
+
+        const lerpAmt = Math.min(1, dt * 2.2);
+        this.camera.position.lerp(this.desiredPos, lerpAmt);
+        this.controls.target.lerp(this.desiredTarget, lerpAmt);
+        this.controls.update();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. SceneApp: Main application orchestrator & UI wiring
+    // -------------------------------------------------------------------------
+    class SceneApp {
+      constructor() {
+        this.container = document.getElementById('canvas-container');
+        this.paused = false;
+        this.elapsed = 0;
+        this.clock = new THREE.Clock();
+
+        this.initRenderer();
+        this.initSceneAndLights();
+
+        this.sky = new SkyAtmosphere(this.scene);
+        this.ocean = new OceanSystem(this.scene, this.sky.sunDirection);
+        this.city = new KorikoCity(this.scene);
+        this.clouds = new CloudSystem(this.scene);
+        this.effects = new EffectsSystem(this.scene, this.city.chimneyTips);
+
+        this.rig = new BroomCharacterRig();
+        this.scene.add(this.rig.root);
+
+        this.flight = new FlightController(this.rig);
+        this.flight.update(0, 0, true);
+
+        this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.maxPolarAngle = Math.PI * 0.49;
+        this.controls.minDistance = 4;
+        this.controls.maxDistance = 320;
+
+        this.camDirector = new CameraDirector(this.camera, this.controls, this.flight);
+
+        // Initial camera placement so the first frame is bright & framed cleanly
+        this.camera.position.set(-55, 62, -92);
+        this.controls.target.copy(this.flight.currentPos);
+        this.controls.update();
+
+        this.bindUI();
+        window.addEventListener('resize', () => this.onResize());
+        this.animate();
+      }
+
+      initRenderer() {
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.08;
+        this.container.appendChild(this.renderer.domElement);
+
+        this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 1800);
+      }
+
+      initSceneAndLights() {
+        this.scene = new THREE.Scene();
+        this.scene.fog = new THREE.FogExp2('#ffdcb5', 0.0021);
+
+        // Sky-ground hemisphere bounce
+        this.hemiLight = new THREE.HemisphereLight('#a8d4ff', '#d4a373', 0.9);
+        this.scene.add(this.hemiLight);
+
+        // Warm late-afternoon golden sun key light
+        this.sunLight = new THREE.DirectionalLight('#ffe4b3', 2.45);
+        this.sunLight.position.set(-140, 92, -135);
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.set(2048, 2048);
+        this.sunLight.shadow.camera.near = 20;
+        this.sunLight.shadow.camera.far = 480;
+        const d = 155;
+        this.sunLight.shadow.camera.left = -d;
+        this.sunLight.shadow.camera.right = d;
+        this.sunLight.shadow.camera.top = d;
+        this.sunLight.shadow.camera.bottom = -d;
+        this.sunLight.shadow.bias = -0.0005;
+        this.scene.add(this.sunLight);
+
+        // Subtle cool rim/fill light from the ocean side
+        this.fillLight = new THREE.DirectionalLight('#8cc4f0', 0.55);
+        this.fillLight.position.set(110, 45, 95);
+        this.scene.add(this.fillLight);
+      }
+
+      bindUI() {
+        const phaseLabel = document.getElementById('phase-label');
+        this.phaseLabel = phaseLabel;
+
+        const playBtn = document.getElementById('btn-play');
+        playBtn.addEventListener('click', () => {
+          this.paused = !this.paused;
+          playBtn.textContent = this.paused ? 'Play' : 'Pause';
+          playBtn.classList.toggle('active', !this.paused);
+        });
+
+        document.getElementById('btn-restart').addEventListener('click', () => {
+          this.flight.reset();
+          this.camDirector.setMode('auto');
+          this.highlightCamBtn('auto');
+        });
+
+        const camBtns = document.querySelectorAll('#cam-buttons .ctrl-btn');
+        camBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const m = btn.dataset.cam;
+            this.camDirector.setMode(m);
+            this.highlightCamBtn(m);
+          });
+        });
+        this.highlightCamBtn = (mode) => {
+          camBtns.forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
+        };
+
+        document.getElementById('speed-slider').addEventListener('input', (e) => {
+          this.flight.speedMultiplier = parseFloat(e.target.value);
+        });
+
+        document.getElementById('light-slider').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          this.sunLight.intensity = 2.45 * val;
+          this.hemiLight.intensity = 0.9 * (0.55 + 0.45 * val);
+          this.sky.setIntensity(val);
+        });
+
+        const fxBtn = document.getElementById('btn-fx');
+        fxBtn.addEventListener('click', () => {
+          const next = !this.effects.enabled;
+          this.effects.setEnabled(next);
+          fxBtn.textContent = next ? 'FX On' : 'FX Off';
+          fxBtn.classList.toggle('active', next);
+        });
+
+        const cinBtn = document.getElementById('btn-cinematic');
+        const toggleCinematic = () => document.body.classList.toggle('cinematic');
+        cinBtn.addEventListener('click', toggleCinematic);
+        document.getElementById('exit-cinematic-btn').addEventListener('click', toggleCinematic);
+
+        const dock = document.getElementById('ui-dock');
+        const toggleBtn = document.getElementById('controls-toggle');
+        toggleBtn.addEventListener('click', () => {
+          dock.classList.toggle('collapsed');
+          toggleBtn.textContent = dock.classList.contains('collapsed') ? 'Show Controls' : 'Hide Controls';
+        });
+
+        // Keyboard shortcut for Cinematic Mode
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'c' || e.key === 'C') toggleCinematic();
+          if (e.key === ' ') {
+            e.preventDefault();
+            playBtn.click();
+          }
+        });
+      }
+
+      onResize() {
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        const dt = Math.min(this.clock.getDelta(), 0.05);
+        if (!this.paused) {
+          this.elapsed += dt;
+        }
+
+        this.ocean.update(this.elapsed);
+        this.city.update(this.elapsed);
+        this.clouds.update(this.paused ? 0 : dt);
+        this.effects.update(this.paused ? 0 : dt, this.elapsed);
+        this.flight.update(dt, this.elapsed, this.paused);
+        this.camDirector.update(dt);
+
+        const info = this.flight.getPhaseInfo();
+        this.phaseLabel.textContent = `Koriko • ${info.name}`;
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    // Boot application
+    new SceneApp();
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

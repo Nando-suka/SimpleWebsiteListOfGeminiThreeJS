@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The Awkward Hedge Retreat</title>
+<meta name="claude:search" content="A real-time 3D cartoon comedy in Three.js: a lilac neighbor in a teal beanie silently backs into a dense hedge while a chatty neighbor talks, until he vanishes. Has camera presets, day/sunset/night modes, wind and optional ambient sound. Resembles a classic sitcom hedge gag, with original characters.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0e1712;--pn:rgba(14,23,18,.84);--fg:#eef5ea;--mu:#9db7a0;--ac:#8fe07a;--bd:rgba(255,255,255,.16);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0a110d}}
+:root[data-theme="dark"]{--bg:#0a110d}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;overflow:hidden;background:var(--bg);font:14px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--fg)}
+canvas{display:block;touch-action:none}
+#ui{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top,0px));width:230px;max-height:calc(100% - 30px);overflow-y:auto;background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;backdrop-filter:blur(6px)}
+#ui h1{font:700 16px/1.2 Georgia,"Times New Roman",serif;margin:0 0 8px}
+.g{margin:0 0 9px}.g>b{display:block;font-weight:600;color:var(--mu);margin-bottom:4px}
+.r{display:flex;flex-wrap:wrap;gap:4px}
+button{font:inherit;color:var(--fg);background:rgba(255,255,255,.08);border:1px solid var(--bd);border-radius:6px;padding:4px 8px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.16)}button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.on{background:var(--ac);color:#10200f;border-color:var(--ac)}
+label{display:block;color:var(--mu)}input[type=range]{width:100%;accent-color:var(--ac)}
+#show{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top,0px));display:none}
+#hint{position:absolute;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));color:#fff;opacity:.75;font-size:12px;text-shadow:0 1px 3px #000}
+</style></head><body>
+<div id="ui">
+<h1>The Awkward Hedge Retreat</h1>
+<div class="g"><b>Animation</b><div class="r"><button id="play">Play</button><button id="pause">Pause</button><button id="rst">Restart</button></div>
+<label>Speed<input id="spd" type="range" min=".25" max="2" step=".05" value="1"></label>
+<label>Timeline<input id="tl" type="range" min="0" max="18" step=".01" value="0"></label></div>
+<div class="g"><b>Camera</b><div class="r" id="cams"><button data-c="auto" class="on">Auto</button><button data-c="wide">Wide</button><button data-c="medium">Medium</button><button data-c="dale">Close-up Dale</button><button data-c="pip">Close-up Pip</button><button data-c="side">Side</button><button data-c="hedge">Hedge</button></div></div>
+<div class="g"><b>Environment</b><div class="r" id="envs"><button data-e="day" class="on">Daylight</button><button data-e="sunset">Sunset</button><button data-e="night">Night</button></div>
+<label>Wind<input id="wind" type="range" min="0" max="2.5" step=".05" value="1"></label></div>
+<div class="g"><b>Extras</b><div class="r"><button id="snd">Sound: off</button><button id="fs">Fullscreen</button><button id="hide">Hide interface</button></div></div>
+</div>
+<button id="show">Show interface</button>
+<div id="hint">Drag to orbit, scroll to zoom, H toggles the interface</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=s=>document.querySelector(s),rnd=Math.random;
+const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)},lerp=(a,b,k)=>a+(b-a)*k;
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+document.body.appendChild(R.domElement);
+const S=new T.Scene(),C=new T.PerspectiveCamera(40,1,.1,250);
+const hemi=new T.HemisphereLight(0xffffff,0x6a8a50,.85),sun=new T.DirectionalLight(0xfff2d8,1.5);
+sun.position.set(6,12,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+{const c=sun.shadow.camera;c.left=-11;c.right=11;c.top=10;c.bottom=-7;c.near=1;c.far=45;sun.shadow.bias=-.0006}
+S.add(hemi,sun);
+const M=(c,r=.8)=>new T.MeshStandardMaterial({color:c,roughness:r});
+function mesh(g,m,x=0,y=0,z=0,p){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;if(p)p.add(o);else S.add(o);return o}
+
+/* ---------- environment ---------- */
+const lawn=mesh(new T.PlaneGeometry(160,160),M(0x6bbf4a,1));lawn.rotation.x=-Math.PI/2;lawn.castShadow=false;
+mesh(new T.BoxGeometry(100,.14,1.5),M(0xcfcfc6,.9),0,.06,4.3);
+mesh(new T.BoxGeometry(100,.2,.25),M(0xb9b9b0,.9),0,.08,5.15);
+mesh(new T.BoxGeometry(100,.06,5),M(0x474d57,.95),0,.03,7.7);
+for(let x=-40;x<40;x+=4)mesh(new T.BoxGeometry(1.8,.02,.14),M(0xf2e9a0),x,.07,7.7).castShadow=false;
+const winMat=new T.MeshStandardMaterial({color:0x9fd2ee,roughness:.2,emissive:0xffd36a,emissiveIntensity:0});
+function house(x,w,wall,roof){const g=new T.Group();g.position.set(x,0,-9.5);S.add(g);
+ mesh(new T.BoxGeometry(w,4,5),M(wall,.9),0,2,0,g);
+ const r=mesh(new T.ConeGeometry(w*.78,2.4,4),M(roof,.9),0,5.2,0,g);r.rotation.y=Math.PI/4;r.scale.z=.7;
+ mesh(new T.BoxGeometry(1,2.1,.15),M(0x7a4a2a),w*.18,1.05,2.55,g);
+ [-.28,.28].forEach(s=>{mesh(new T.BoxGeometry(1.3,1.2,.12),M(0xffffff),w*s*1.0-(s>0?0:0),2.4,2.52,g);mesh(new T.BoxGeometry(1.1,1,.14),winMat,w*s,2.4,2.55,g)});}
+house(0,8,0xf2e3b8,0x8a3b32);house(-15,7,0xb7d3e8,0x4a4f66);house(15,7,0xf0c6c0,0x5a4a3a);
+function tree(x,z,s){const g=new T.Group();g.position.set(x,0,z);g.scale.setScalar(s);S.add(g);
+ mesh(new T.CylinderGeometry(.25,.35,2.4,8),M(0x6b4a2f),0,1.2,0,g);
+ [[0,3.4,0,1.6],[.9,2.9,.3,1.1],[-.9,3,-.2,1.2],[.1,4.4,0,1.1]].forEach(a=>mesh(new T.IcosahedronGeometry(a[3],1),M(0x3e9140,.9),a[0],a[1],a[2],g))}
+tree(-8.5,-4.5,1.2);tree(9,-5,1.3);tree(-21,-3,1.1);tree(6.8,3.2,.7);
+{const g=new T.Group();g.position.set(5,0,3);S.add(g);mesh(new T.CylinderGeometry(.06,.06,1.1,6),M(0x5b3a22),0,.55,0,g);
+ const b=mesh(new T.BoxGeometry(.5,.35,.9),M(0x3c6bb0),0,1.25,0,g);mesh(new T.BoxGeometry(.04,.3,.18),M(0xd33),.27,1.4,-.2,g)}
+const cloudMat=M(0xffffff,1),clouds=new T.Group();S.add(clouds);
+for(let i=0;i<9;i++){const c=new T.Group();c.position.set(-60+i*14+rnd()*6,17+rnd()*7,-30-rnd()*30);
+ for(let k=0;k<5;k++){const b=new T.Mesh(new T.IcosahedronGeometry(2+rnd()*2,1),cloudMat);b.position.set(k*2.6-5,rnd()*1.2,rnd()*2);b.scale.y=.6;c.add(b)}clouds.add(c)}
+const starG=new T.BufferGeometry(),sp=[];for(let i=0;i<400;i++){const a=rnd()*6.28,e=rnd()*1.2+.1,r=120;sp.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r-30)}
+starG.setAttribute('position',new T.Float32BufferAttribute(sp,3));
+const stars=new T.Points(starG,new T.PointsMaterial({color:0xffffff,size:.9,sizeAttenuation:false,fog:false}));stars.visible=false;S.add(stars);
+S.fog=new T.Fog(0x8ed0ff,45,130);S.background=new T.Color(0x8ed0ff);
+const ENV={day:{sky:0x8ed0ff,h:[0xffffff,0x6a8a50,.85],s:[0xfff2d8,1.5,[6,12,9]],cl:0xffffff,win:0,st:0,lawn:0x6bbf4a},
+ sunset:{sky:0xff9d6b,h:[0xffc7a0,0x5a4a50,.55],s:[0xff9a55,1.25,[-10,3.8,9]],cl:0xffb59a,win:.6,st:0,lawn:0x5a9a42},
+ night:{sky:0x0a1033,h:[0x6f86ff,0x1a2a22,.32],s:[0x9fb4ff,.5,[-6,10,8]],cl:0x3a4468,win:1.4,st:1,lawn:0x2f5a3a}};
+function setEnv(k){const e=ENV[k];S.background.set(e.sky);S.fog.color.set(e.sky);hemi.color.set(e.h[0]);hemi.groundColor.set(e.h[1]);hemi.intensity=e.h[2];
+ sun.color.set(e.s[0]);sun.intensity=e.s[1];sun.position.set(...e.s[2]);cloudMat.color.set(e.cl);winMat.emissiveIntensity=e.win;stars.visible=!!e.st;lawn.material.color.set(e.lawn)}
+
+/* ---------- hedge: hundreds of instanced leaf clusters ---------- */
+const dum=new T.Object3D(),layers=[];
+function layer(n,geo,front,cols,smin,smax,an){
+ const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.8,flatShading:true}),n);m.castShadow=m.receiveShadow=true;const d=[];
+ for(let i=0;i<n;i++){let x=(rnd()*2-1)*5.2,y=.12+rnd()*3.0;
+  y=Math.min(y,3.3*(1-Math.max(0,(Math.abs(x)-4.3)/1.0))+.1);
+  const zf=.5-.9*(y/3.2),z=front?zf+.22+rnd()*.22:(rnd()<.45?zf-rnd()*.25:zf-rnd()*2.6);
+  d.push({x,y,z,s:smin+rnd()*(smax-smin),rx:rnd()*6,ry:rnd()*6,rz:rnd()*6,ph:rnd()*6});
+  const c=new T.Color(cols[Math.floor(rnd()*cols.length)]);c.offsetHSL(0,0,(y/3.2-.4)*.08+(rnd()-.5)*.05);m.setColorAt(i,c)}
+ S.add(m);layers.push({m,d,an})}
+layer(1300,new T.IcosahedronGeometry(1,1),false,[0x2d7a30,0x3b8f38,0x4da443,0x236b2b,0x2f8a45],.3,.52,[1,1,1]);
+layer(950,new T.IcosahedronGeometry(1,0),true,[0x62bf4f,0x74cc57,0x3f9a3b,0x8bd45e,0x55b04b],.14,.24,[.5,.16,1]);
+
+/* ---------- characters ---------- */
+function person(o){
+ const g=new T.Group(),pel=new T.Group(),tor=new T.Group();pel.position.y=1.1;tor.position.y=.05;g.add(pel);pel.add(tor);
+ const sk=M(o.skin,.55),pa=M(o.pants),sh=M(o.shoe,.4),tp=M(o.top,.7),dk=M(0x2a1a14,.5),wh=M(0xffffff,.3);
+ const legs=[-1,1].map(s=>{const th=new T.Group();th.position.set(s*.2,0,0);pel.add(th);
+  mesh(new T.CylinderGeometry(.16,.13,.55,12),pa,0,-.27,0,th);
+  const kn=new T.Group();kn.position.y=-.52;th.add(kn);mesh(new T.CylinderGeometry(.13,.11,.5,12),pa,0,-.25,0,kn);
+  mesh(new T.SphereGeometry(.17,12,10),sh,0,-.46,.09,kn).scale.set(1,.55,1.7);return{th,kn}});
+ mesh(new T.SphereGeometry(.5,20,14),pa,0,.02,0,pel).scale.set(o.bw*.92,.55,o.bd*.95);
+ const body=mesh(new T.SphereGeometry(.5,24,18),tp,0,.46,0,tor);body.scale.set(o.bw,.95,o.bd);
+ if(o.front)mesh(new T.SphereGeometry(.3,14,10),M(o.front,.7),0,.6,o.bd*.3,tor).scale.set(.75,1,.4);
+ const arms=[-1,1].map(s=>{const up=new T.Group();up.position.set(s*(o.bw*.5+.03),.78,0);tor.add(up);
+  mesh(new T.SphereGeometry(.12,10,8),tp,0,0,0,up);mesh(new T.CylinderGeometry(.1,.09,.46,10),tp,0,-.23,0,up);
+  const fo=new T.Group();fo.position.y=-.46;up.add(fo);mesh(new T.CylinderGeometry(.085,.07,.42,10),o.long?tp:sk,0,-.21,0,fo);mesh(new T.SphereGeometry(.1,10,8),sk,0,-.45,0,fo);return{up,fo,s}});
+ const head=new T.Group();head.position.y=1.28;tor.add(head);const r=o.hr,k=r/.45;
+ mesh(new T.SphereGeometry(r,28,20),sk,0,0,0,head).scale.set(1,1.05,1);
+ [-1,1].forEach(s=>mesh(new T.SphereGeometry(r*.2,10,8),sk,s*r*.97,0,0,head).scale.set(.5,1,.8));
+ const eyes=[-1,1].map(s=>{const ez=Math.sqrt(r*r-(.17*k)**2-(.1*k)**2)*.97,e=new T.Group();e.position.set(s*.17*k,.1*k,ez);head.add(e);
+  mesh(new T.SphereGeometry(.13*k,14,12),wh,0,0,0,e).scale.set(1,1.1,.55);const p=mesh(new T.SphereGeometry(.05*k,10,8),dk,0,0,.07*k,e);return{e,p,ez}});
+ mesh(new T.SphereGeometry(o.nose*k,12,10),M(o.skin2,.6),0,-.04*k,r*.98,head).scale.set(1,1.1,1.1);
+ const mg=new T.Group();mg.position.set(0,-.23*k,Math.sqrt(r*r-(.23*k)**2)*.97);head.add(mg);mg.add(o.mouth(k,dk));
+ const brows=[-1,1].map(s=>{const b=mesh(new T.BoxGeometry(.17*k,.035*k,.04*k),o.brow||dk,s*.17*k,.28*k,Math.sqrt(r*r-(.17*k)**2-(.28*k)**2)*.97,head);b.rotation.x=-.25;b.userData.y=.28*k;return b});
+ return{g,pel,tor,legs,arms,head,eyes,mg,brows,body,k,r};}
+const D=person({skin:0xb9a4e8,skin2:0xa48dd6,top:0xe0a526,pants:0x6a4a2f,shoe:0xf4f4f4,bw:1.25,bd:1.15,hr:.55,nose:.07,
+ mouth:(k,dk)=>{const m=mesh(new T.SphereGeometry(.1*k,12,8),dk);m.scale.set(1,.4,.3);return m}});
+{const r=D.r,hat=mesh(new T.SphereGeometry(r*1.07,24,14,0,Math.PI*2,0,Math.PI*.27),M(0x1fa3a3,.9),0,.03,-.02,D.head);hat.rotation.x=-.12;
+ const br=mesh(new T.TorusGeometry(r*.5,.065,8,24),M(0x168585,.9),0,r*.74,-.03,D.head);br.rotation.x=Math.PI/2;br.scale.set(1,1,1);
+ const bt=mesh(new T.CylinderGeometry(r*.5,r*.49,.12,24),M(0x168585,.9),0,r*.74,-.03,D.head);bt.visible=false;
+ mesh(new T.SphereGeometry(.11,10,8),M(0xf26a3d),0,r*1.12,-.06,D.head)}
+D.g.position.set(-.6,0,1.5);D.g.rotation.y=.55;S.add(D.g);
+const P=person({skin:0xf2a38a,skin2:0xe58c72,top:0xb83a8c,front:0xf5ecd0,long:true,pants:0x2b3a6b,shoe:0x3b2a22,bw:.8,bd:.75,hr:.42,nose:.1,brow:M(0xc4561b),
+ mouth:(k,dk)=>{const m=mesh(new T.TorusGeometry(.12*k,.022*k,6,18,Math.PI),dk);m.rotation.z=Math.PI;return m}});
+{const r=P.r,k=P.k,hw=M(0xffffff,.9);
+ for(let i=0;i<9;i++){const a=.8+i*(Math.PI*2-1.6)/8;mesh(new T.SphereGeometry(r*.3,10,8),hw,Math.sin(a)*r*.85,r*.55,Math.cos(a)*r*.8,P.head)}
+ [[0,.95,0],[.2,.9,.15],[-.2,.9,.1]].forEach(a=>mesh(new T.SphereGeometry(r*.3,10,8),hw,a[0]*r,a[1]*r,a[2]*r,P.head));
+ P.eyes.forEach(e=>{const gl=mesh(new T.TorusGeometry(.12*k,.014*k,6,18),M(0x222222,.4),e.e.position.x,e.e.position.y,e.ez+.04*k,P.head)});
+ mesh(new T.SphereGeometry(.12*k,12,8),M(0xc4561b,.9),0,-.13*k,Math.sqrt(r*r-(.13*k)**2)*.99,P.head).scale.set(1.1,.3,.35)}
+P.g.position.set(2.1,0,1.5);P.g.rotation.y=-1.35;P.g.scale.y=1.12;S.add(P.g);
+
+/* ---------- animation ---------- */
+const END=18,hedgeH=[.5,1.2,1.9];let t=0,at=0,playing=true,speed=1,wind=1,sfxDone=false;
+function anim(t,now){
+ const a=sm((t-6)/6),b=sm((t-11.5)/2.5),mv=sm((t-6)/.6)*(1-sm((t-13.6)/.5));
+ const ph=(a*3.6+b*1.5)*Math.PI*2;
+ D.g.position.set(-.6,-.62*b,1.5-1.6*a-1.8*b);
+ D.legs.forEach((l,i)=>{const s=i?1:-1;l.th.rotation.x=Math.sin(ph)*s*.45*mv;l.kn.rotation.x=Math.max(0,Math.sin(ph*s+1.2))*.55*mv});
+ D.pel.position.y=1.1+Math.abs(Math.cos(ph))*.03*mv;
+ D.tor.scale.y=1+Math.sin(at*1.7)*.015;
+ D.arms.forEach((m,i)=>{m.up.rotation.x=-Math.sin(ph)*(i?1:-1)*.18*mv;m.up.rotation.z=m.s*.1;m.fo.rotation.x=-.18});
+ const bl=x=>{const p=(at+x)%3.7;return p<.16?Math.sin(p/.16*Math.PI):0};
+ D.eyes.forEach(e=>e.e.scale.y=1-.9*bl(0));
+ const gl=sm((t-4)/.35)*(1-sm((t-5.2)/.4));
+ D.eyes.forEach(e=>{e.p.position.x=.04*D.k*(1-2.2*gl);e.p.position.y=-.012*gl});
+ // Pip
+ const tk=1-sm((t-12.5)/1),e=sm((t-14)/.8),w=sm((t-15)/.6);
+ P.eyes.forEach(q=>q.e.scale.y=1-.9*bl(1.3));
+ P.head.rotation.y=-.75*e*(1-.6*w)+Math.sin(at*.8)*.06*tk;P.head.rotation.x=Math.sin(at*3.1)*.05*tk-.05*e;
+ P.tor.rotation.z=Math.sin(at*1.3)*.03;
+ P.mg.scale.set(1-.35*e,Math.max(.35,(1-2*e)*(tk>.1?.75+.4*Math.abs(Math.sin(at*9))*tk:1)||.3),1);
+ P.brows.forEach((br,i)=>{const s=i?1:-1;br.position.y=br.userData.y+P.k*.07*e;br.rotation.z=-s*.35*e});
+ P.eyes.forEach(q=>{q.p.position.x=-.03*P.k*e});
+ const A1=P.arms[1],A0=P.arms[0];
+ A1.up.rotation.x=(-.7+Math.sin(at*2.3)*.4)*tk*(1-w)-2.4*w;A1.fo.rotation.x=(-.9+Math.sin(at*2.9)*.35)*tk*(1-w)-1.5*w;A1.up.rotation.z=.15;
+ A0.up.rotation.x=Math.sin(at*1.7)*.12*tk;A0.up.rotation.z=-.12;A0.fo.rotation.x=-.3;
+ // hedge
+ const act=mv+(t>13.9?.35*Math.exp(-(t-13.9)*1.5):0),px=D.g.position.x,py=D.g.position.y,pz=D.g.position.z;
+ layers.forEach(L=>{const d=L.d,m=L.m,an=L.an;
+  for(let i=0;i<d.length;i++){const q=d[i];let inf=0;
+   for(let h=0;h<3;h++){const dx=q.x-px,dy=q.y-(py+hedgeH[h]),dz=q.z-pz;inf=Math.max(inf,Math.exp(-(dx*dx+dy*dy*.7+dz*dz*.5)*1.4))}
+   const j=inf*act,wv=Math.sin(now*1.4+q.x*.7+q.z*.5+q.ph)*.04*wind+Math.sin(now*2.3+q.y*3)*.015*wind;
+   dum.position.set(q.x+wv+Math.sin(now*17+i)*.07*j,q.y+Math.sin(now*13+i*1.7)*.05*j,q.z+Math.sin(now*15+i*.5)*.06*j);
+   dum.rotation.set(q.rx+wv*2,q.ry,q.rz+Math.sin(now*11+i)*.3*j);
+   const sc=q.s*(1+.1*j*Math.sin(now*19+i));dum.scale.set(sc*an[0],sc*an[1],sc*an[2]);dum.updateMatrix();m.setMatrixAt(i,dum.matrix)}
+  m.instanceMatrix.needsUpdate=true});
+ if(sndOn&&act>.3&&rnd()<.12)burst(2800,.12,.05);
+ if(t>=14.6&&!sfxDone){sfxDone=true;if(sndOn)whoop()}if(t<14.6)sfxDone=false}
+
+/* ---------- camera ---------- */
+const cp=new T.Vector3(.7,1.9,6.4),ct=new T.Vector3(.7,1.4,1.4);let mode='auto',yaw=0,pit=0,zm=1;
+function shot(m,t){const g=D.g.position,hx=g.x,hy=g.y+2.4,hz=g.z;
+ switch(m){
+  case'wide':return[[0,3.4,12.5],[.4,1.3,0]];case'medium':return[[.7,1.9,6.4],[.7,1.4,1.4]];
+  case'dale':return[[hx+.6,hy+.05,hz+2.4],[hx,hy-.1,hz]];case'pip':return[[.5,2.2,4.3],[2.0,2.1,1.5]];
+  case'side':return[[-7.5,1.9,g.z*.6+1],[-.6,1.4,g.z*.7]];case'hedge':return[[hx-1.3,hy+.1,3.2],[hx,hy-.1,hz]];
+  default:return[[1,1.9,5.6],[.7,1.6,0]]}}
+function cameraStep(dt){let m=mode;if(m==='auto')m=t<4?'medium':t<6?'dale':t<10.5?'side':t<14?'hedge':'final';
+ const[p,q]=shot(m,t),k=1-Math.exp(-dt*2.4);cp.lerp(new T.Vector3(...p),k);ct.lerp(new T.Vector3(...q),k);
+ const v=cp.clone().sub(ct).multiplyScalar(zm);v.applyAxisAngle(new T.Vector3(0,1,0),yaw);
+ const rt=new T.Vector3().crossVectors(new T.Vector3(0,1,0),v).normalize();v.applyAxisAngle(rt,-pit);
+ C.position.copy(ct).add(v);C.position.y=Math.max(.4,C.position.y);C.lookAt(ct)}
+let drag=null;const cv=R.domElement;
+cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.005;pit=Math.max(-.5,Math.min(.7,pit+(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]});
+cv.addEventListener('wheel',e=>{e.preventDefault();zm=Math.max(.5,Math.min(1.8,zm*(1+e.deltaY*.001)))},{passive:false});
+
+/* ---------- audio ---------- */
+let AC,master,nb,windG,sndOn=false;
+function initAudio(){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination);
+ nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rnd()*2-1;
+ const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=420;
+ windG=AC.createGain();windG.gain.value=.05;s.connect(f);f.connect(windG);windG.connect(master);s.start();setInterval(chirp,1100)}
+function burst(fq,dur,v){if(!AC)return;const s=AC.createBufferSource();s.buffer=nb;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=fq;
+ const g=AC.createGain(),n=AC.currentTime;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+dur);s.connect(f);f.connect(g);g.connect(master);s.start(n,rnd());s.stop(n+dur)}
+function chirp(){if(!sndOn||rnd()<.4)return;const n=AC.currentTime,f0=2300+rnd()*1500;
+ for(let i=0;i<2+Math.floor(rnd()*3);i++){const o=AC.createOscillator(),g=AC.createGain(),s=n+i*.14;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f0*1.45,s+.08);
+  g.gain.setValueAtTime(.0001,s);g.gain.linearRampToValueAtTime(.025,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+.1);o.connect(g);g.connect(master);o.start(s);o.stop(s+.12)}}
+function whoop(){const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime;o.type='triangle';o.frequency.setValueAtTime(520,n);o.frequency.exponentialRampToValueAtTime(230,n+.7);
+ g.gain.setValueAtTime(.07,n);g.gain.exponentialRampToValueAtTime(.0001,n+.8);o.connect(g);g.connect(master);o.start(n);o.stop(n+.85)}
+
+/* ---------- UI ---------- */
+const $play=$('#play'),$tl=$('#tl');
+function setT(v){t=v;at=Math.max(at,0)}
+$('#play').onclick=()=>{if(t>=END)t=0;playing=true};
+$('#pause').onclick=()=>playing=false;
+$('#rst').onclick=()=>{t=0;playing=true;sfxDone=false};
+$('#spd').oninput=e=>speed=+e.target.value;
+$('#wind').oninput=e=>{wind=+e.target.value;if(windG)windG.gain.value=.03+.03*wind};
+$tl.oninput=e=>{t=+e.target.value;playing=false};
+$('#cams').onclick=e=>{const c=e.target.dataset.c;if(!c)return;mode=c;yaw=pit=0;zm=1;document.querySelectorAll('#cams button').forEach(b=>b.classList.toggle('on',b===e.target))};
+$('#envs').onclick=e=>{const c=e.target.dataset.e;if(!c)return;setEnv(c);document.querySelectorAll('#envs button').forEach(b=>b.classList.toggle('on',b===e.target))};
+$('#snd').onclick=e=>{if(!AC)initAudio();sndOn=!sndOn;master.gain.value=sndOn?1:0;if(AC.resume)AC.resume();e.target.textContent='Sound: '+(sndOn?'on':'off')};
+$('#fs').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()};
+const ui=$('#ui'),sh=$('#show');
+function hideUI(h){ui.style.display=h?'none':'block';sh.style.display=h?'block':'none'}
+$('#hide').onclick=()=>hideUI(true);sh.onclick=()=>hideUI(false);
+addEventListener('keydown',e=>{if(e.key==='h'||e.key==='H')hideUI(ui.style.display!=='none')});
+function resize(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+const clock=new T.Clock();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),now=clock.elapsedTime;
+ if(playing){t=Math.min(END,t+dt*speed);at+=dt*speed;if(t>=END)playing=false}
+ $tl.value=t;clouds.position.x=(clouds.position.x+dt*.4*(.4+wind*.5)+70)%140-70;
+ anim(t,now);cameraStep(dt);R.render(S,C)}
+setEnv('day');frame();
+</script><script src="autoplay.js" defer></script></body></html>

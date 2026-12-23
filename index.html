@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A timed tour through interactive Three.js scenes, simulations, visualizations, and learning experiences."
+    />
+    <title>Interactive 3D Demo Tour</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: #070b14;
+        color: #e5edf8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        min-height: 100vh;
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 80% 0%, rgba(14, 116, 144, .22), transparent 48%),
+          radial-gradient(ellipse at 0% 80%, rgba(79, 70, 229, .18), transparent 48%),
+          #070b14;
+      }
+      main { width: min(1120px, calc(100% - 36px)); margin: auto; padding: 64px 0 120px; }
+      .eyebrow { color: #67e8f9; font: 600 12px/1.4 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
+      h1 { max-width: 780px; margin: 14px 0; font-size: clamp(38px, 7vw, 76px); line-height: 1.02; letter-spacing: -.055em; }
+      .intro { max-width: 680px; color: #a6b4c8; font-size: 17px; line-height: 1.65; }
+      .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 28px 0 54px; }
+      .actions a { padding: 12px 18px; border-radius: 9px; color: #f8fafc; background: #0e7490; text-decoration: none; font-weight: 700; }
+      .actions a:hover { background: #0891b2; }
+      .actions span { color: #94a3b8; font-size: 13px; }
+      .catalog-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+      h2 { margin: 0; font-size: 21px; }
+      #demo-count { color: #94a3b8; font-size: 13px; }
+      #demo-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; }
+      .demo-card {
+        position: relative; min-height: 112px; display: flex; flex-direction: column; justify-content: flex-end;
+        gap: 8px; padding: 18px 16px 15px 54px; border: 1px solid #243449; border-radius: 12px;
+        background: rgba(15, 23, 42, .76); color: #f1f5f9; text-decoration: none;
+        transition: border-color .16s ease, transform .16s ease, background .16s ease;
+      }
+      .demo-card:hover { border-color: #22d3ee; background: #111f32; transform: translateY(-2px); }
+      .demo-card strong { font-size: 14px; line-height: 1.4; }
+      .demo-card span:last-child { color: #90a0b5; font: 11px/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
+      .demo-number { position: absolute; top: 18px; left: 16px; color: #67e8f9; font: 600 12px/1.4 ui-monospace, monospace; }
+      footer { margin-top: 32px; color: #8391a6; font-size: 12px; }
+      @media (max-width: 560px) { main { padding-top: 42px; } .intro { font-size: 15px; } }
+    </style>
+    <script src="autoplay.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">SimpleWebsiteListOfGeminiThreeJS</div>
+      <h1>One collection.<br />A tour through 3D.</h1>
+      <p class="intro">
+        Explore interactive scenes, animated stories, educational network labs, and visual simulations.
+        The tour advances automatically every 15 seconds; pause it, choose a 10-second interval, or jump
+        to any page below.
+      </p>
+      <div class="actions">
+        <a id="start-tour" href="#">Start the tour now</a>
+        <span>Or let the tour begin automatically in 15 seconds.</span>
+      </div>
+      <section aria-labelledby="catalog-title">
+        <div class="catalog-head">
+          <h2 id="catalog-title">Demo catalog</h2>
+          <span id="demo-count">Loading pages…</span>
+        </div>
+        <div id="demo-list" aria-live="polite"></div>
+      </section>
+      <footer>WebGL demos may need a modern browser and an internet connection for libraries loaded from CDNs.</footer>
+    </main>
+  </body>
+</html>

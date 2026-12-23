@@ -1,0 +1,2873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STARLINK: FROM SPACE TO YOUR DEVICE — Interactive 3D Satellite Internet & EM Simulation</title>
+  <style>
+    :root {
+      --bg-deep: #04070f;
+      --panel-bg: rgba(8, 15, 30, 0.78);
+      --panel-border: rgba(56, 189, 248, 0.25);
+      --panel-border-strong: rgba(56, 189, 248, 0.55);
+      --cyan: #38bdf8;
+      --cyan-bright: #00f0ff;
+      --orange: #f97316;
+      --emerald: #10b981;
+      --purple: #c084fc;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 3D Canvas Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 50%, #091326 0%, #03060c 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* 3D Floating HTML Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .scene-label {
+      position: absolute;
+      transform: translate(-50%, -120%);
+      background: rgba(6, 12, 24, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e2e8f0;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: border-color 0.2s, background 0.2s, transform 0.2s;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .scene-label:hover {
+      border-color: var(--cyan-bright);
+      background: rgba(14, 30, 58, 0.95);
+      transform: translate(-50%, -125%) scale(1.05);
+    }
+
+    .scene-label.active-sat {
+      border-color: var(--cyan-bright);
+      color: var(--cyan-bright);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.4);
+    }
+
+    .scene-label.gateway {
+      border-color: var(--orange);
+      color: #fed7aa;
+    }
+
+    .scene-label.terminal {
+      border-color: var(--emerald);
+      color: #a7f3d0;
+    }
+
+    /* Glassmorphism Panels */
+    .glass {
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    /* UI Layout Grid */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: grid;
+      grid-template-rows: 54px 1fr auto;
+      grid-template-columns: 270px 1fr 320px;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    #ui-overlay > * {
+      pointer-events: auto;
+    }
+
+    /* Top Bar */
+    #top-bar {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(249, 115, 22, 0.2));
+      border: 1px solid var(--cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      letter-spacing: 0.06em;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .status-center {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .stage-pill {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #e0f2fe;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 380px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--emerald);
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 58, 138, 0.45);
+      color: #fff;
+    }
+
+    .btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--cyan-bright);
+      color: var(--cyan-bright);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border: 1px solid #38bdf8;
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 0 16px rgba(14, 165, 233, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #0369a1, #0284c7);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.55);
+    }
+
+    .btn-orange {
+      background: linear-gradient(135deg, #c2410c, #f97316);
+      border: 1px solid #fb923c;
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.3);
+    }
+
+    .btn-orange:hover {
+      background: linear-gradient(135deg, #ea580c, #fb923c);
+    }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+
+    select.select-input {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--text-main);
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Left Sidebar */
+    #left-sidebar {
+      grid-column: 1;
+      grid-row: 2;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .panel-header {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sidebar-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .sidebar-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.3);
+      border-radius: 4px;
+    }
+
+    .phase-item {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      text-align: left;
+      width: 100%;
+      color: var(--text-main);
+    }
+
+    .phase-item:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(30, 41, 59, 0.75);
+    }
+
+    .phase-item.active {
+      border-color: var(--cyan-bright);
+      background: rgba(14, 116, 144, 0.25);
+      box-shadow: inset 3px 0 0 var(--cyan-bright);
+    }
+
+    .phase-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.15);
+      padding: 2px 6px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .phase-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .progress-bar-wrap {
+      height: 5px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 4px 0 2px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 11%;
+      background: linear-gradient(90deg, var(--cyan), var(--orange));
+      transition: width 0.35s ease;
+    }
+
+    /* Center Viewport (pass-through for 3D OrbitControls) */
+    #center-hud {
+      grid-column: 2;
+      grid-row: 2;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px;
+      position: relative;
+    }
+
+    #request-banner {
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--orange);
+      background: rgba(15, 23, 42, 0.88);
+      box-shadow: 0 4px 20px rgba(249, 115, 22, 0.25);
+      max-width: 92%;
+    }
+
+    #request-banner.visible {
+      display: flex;
+    }
+
+    .legend-chip-bar {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 10.5px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    /* Right Sidebar */
+    #right-sidebar {
+      grid-column: 3;
+      grid-row: 2;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .mode-toggle {
+      display: flex;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+
+    .mode-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      color: var(--cyan-bright);
+    }
+
+    .info-card {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 9px;
+      padding: 10px;
+    }
+
+    .info-card h4 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--cyan);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .edu-text {
+      font-size: 12px;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+
+    .edu-quote {
+      margin-top: 8px;
+      padding: 7px 9px;
+      border-left: 2px solid var(--orange);
+      background: rgba(249, 115, 22, 0.08);
+      border-radius: 0 6px 6px 0;
+      font-size: 11.5px;
+      color: #fed7aa;
+    }
+
+    .formula-box {
+      margin-top: 8px;
+      padding: 7px 9px;
+      background: rgba(2, 6, 23, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan-bright);
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .tele-cell {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 6px;
+      padding: 6px 7px;
+    }
+
+    .tele-label {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .tele-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #f8fafc;
+      margin-top: 2px;
+    }
+
+    .tele-val.accent {
+      color: var(--cyan-bright);
+    }
+
+    .tele-val.orange {
+      color: #fb923c;
+    }
+
+    .disclaimer-note {
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      padding: 6px 8px;
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 6px;
+      border: 1px dashed rgba(148, 163, 184, 0.25);
+    }
+
+    /* Bottom Control Bar */
+    #bottom-bar {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bottom-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: rgba(148, 163, 184, 0.22);
+      margin: 0 2px;
+    }
+
+    .slider-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 10.5px;
+    }
+
+    .slider-inline label {
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .slider-inline input[type="range"] {
+      width: 78px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .slider-inline span {
+      font-family: var(--font-mono);
+      color: var(--cyan-bright);
+      min-width: 48px;
+      text-align: right;
+    }
+
+    #timeline-slider {
+      flex: 1;
+      min-width: 140px;
+      accent-color: var(--orange);
+      cursor: pointer;
+    }
+
+    /* Scientific Lab Modal */
+    #lab-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 16, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #lab-modal.open {
+      display: flex;
+    }
+
+    .lab-window {
+      width: min(1040px, 96vw);
+      max-height: 90vh;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--panel-border-strong);
+    }
+
+    .lab-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .lab-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 18px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      background: rgba(4, 9, 20, 0.65);
+    }
+
+    .lab-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+    }
+
+    .lab-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .lab-slider-group {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+
+    .lab-slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      margin-bottom: 6px;
+    }
+
+    .lab-slider-group input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .lab-canvas-wrap {
+      background: #030712;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #lab-canvas {
+      width: 100%;
+      height: 310px;
+      border-radius: 6px;
+      background: #02050d;
+    }
+
+    /* Fallback Screen */
+    #fallback-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #04070f;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #fallback-screen.visible {
+      display: flex;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1120px) {
+      #ui-overlay {
+        grid-template-columns: 220px 1fr 270px;
+      }
+      .brand-sub { display: none; }
+    }
+
+    @media (max-width: 860px) {
+      #ui-overlay {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+      }
+      #left-sidebar, #right-sidebar {
+        display: none;
+      }
+      #left-sidebar.mobile-open, #right-sidebar.mobile-open {
+        display: flex;
+        position: fixed;
+        top: 66px;
+        bottom: 120px;
+        width: min(320px, 90vw);
+        z-index: 30;
+      }
+      #left-sidebar.mobile-open { left: 10px; }
+      #right-sidebar.mobile-open { right: 10px; }
+      .lab-body {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Container -->
+  <div id="canvas-container"></div>
+  <!-- Floating 3D Labels Layer -->
+  <div id="labels-layer"></div>
+
+  <!-- Graceful Fallback -->
+  <div id="fallback-screen">
+    <div class="glass" style="max-width: 520px; padding: 28px; border-radius: 14px;">
+      <h2 style="color: var(--cyan-bright); margin-bottom: 10px;">WebGL / 3D Engine Unavailable</h2>
+      <p id="fallback-reason" style="color: var(--text-muted); margin-bottom: 16px;">
+        Your browser could not initialize WebGL or load the Three.js library from CDN. Please ensure hardware acceleration is enabled and you have an active internet connection.
+      </p>
+      <button class="btn btn-primary" onclick="location.reload()">Retry Initialization</button>
+    </div>
+  </div>
+
+  <!-- Main Aerospace UI Overlay -->
+  <div id="ui-overlay">
+    <!-- TOP BAR -->
+    <header id="top-bar" class="glass">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00f0ff" stroke-width="2">
+            <circle cx="12" cy="12" r="9" stroke-opacity="0.45"/>
+            <ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-25 12 12)"/>
+            <circle cx="19" cy="7" r="2" fill="#f97316" stroke="none"/>
+          </svg>
+        </div>
+        <div style="min-width:0;">
+          <div class="brand-title">STARLINK: FROM SPACE TO YOUR DEVICE</div>
+          <div class="brand-sub">3D Satellite Internet &amp; Electromagnetic Signal Simulation</div>
+        </div>
+      </div>
+
+      <div class="status-center">
+        <div id="top-stage-label" class="stage-pill">Phase 4: Signal Travels to a LEO Satellite</div>
+        <div class="status-badge">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="sim-status-text">RUNNING</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <select id="graphics-preset" class="select-input" title="Graphics Quality Preset">
+          <option value="low">Graphics: Low</option>
+          <option value="medium" selected>Graphics: Medium</option>
+          <option value="high">Graphics: High</option>
+        </select>
+        <button class="btn btn-sm" id="btn-mobile-left" title="Toggle Phases Panel" style="display:none;">Phases</button>
+        <button class="btn btn-sm" id="btn-mobile-right" title="Toggle Telemetry Panel" style="display:none;">Telemetry</button>
+        <button class="btn btn-sm" id="btn-fullscreen" title="Toggle Fullscreen">Fullscreen</button>
+      </div>
+    </header>
+
+    <!-- LEFT SIDEBAR -->
+    <aside id="left-sidebar" class="glass">
+      <div class="panel-header">
+        <span>Communication Stages</span>
+        <span id="phase-progress-text" style="font-family:var(--font-mono); color:var(--text-muted);">4 / 9</span>
+      </div>
+      <div style="padding: 8px 10px 4px;">
+        <div class="progress-bar-wrap">
+          <div id="phase-progress-bar" class="progress-bar-fill"></div>
+        </div>
+      </div>
+      <div class="sidebar-scroll" id="phase-list">
+        <!-- Populated by JS -->
+      </div>
+      <div style="padding: 10px; border-top: 1px solid rgba(148,163,184,0.15); display:flex; flex-direction:column; gap:7px;">
+        <button id="btn-start-request" class="btn btn-orange" style="width:100%; padding:9px;">
+          ▶ START INTERNET REQUEST
+        </button>
+        <button id="btn-open-lab" class="btn btn-primary" style="width:100%; padding:8px;">
+          ⚛ Scientific Visualization Lab
+        </button>
+      </div>
+    </aside>
+
+    <!-- CENTER HUD -->
+    <main id="center-hud">
+      <div id="request-banner" class="glass">
+        <span style="color:var(--orange); font-family:var(--font-mono); font-weight:700;" id="req-step-badge">STEP 1/12</span>
+        <span id="req-step-text" style="font-size:12px; color:#fff;">Laptop sends an HTTPS request over indoor Wi-Fi...</span>
+        <button id="btn-stop-request" class="btn btn-sm">Stop</button>
+      </div>
+
+      <div class="legend-chip-bar glass">
+        <span class="legend-item"><span class="legend-swatch" style="background:#00f0ff;"></span>Uplink RF Wave</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#10b981;"></span>Downlink RF Wave</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#c084fc;"></span>Optical Laser (ISL)</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#f97316;"></span>Fiber / H-Field</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#facc15;"></span>Indoor Wi-Fi</span>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside id="right-sidebar" class="glass">
+      <div class="panel-header">
+        <span>Inspector &amp; Physics</span>
+        <div class="mode-toggle">
+          <button class="mode-btn active" id="mode-beginner">Beginner</button>
+          <button class="mode-btn" id="mode-advanced">Advanced</button>
+        </div>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- Selected Object Card -->
+        <div class="info-card">
+          <h4>
+            <span id="selected-obj-title">Active Satellite: LEO-104</span>
+            <span id="selected-obj-tag" style="font-family:var(--font-mono); color:var(--orange); font-size:10px;">TRACKING</span>
+          </h4>
+          <p id="selected-obj-desc" class="edu-text" style="font-size:11.5px; color:var(--text-muted);">
+            Illustrative Low Earth Orbit relay satellite maintaining a line-of-sight RF link with the residential user terminal.
+          </p>
+        </div>
+
+        <!-- Educational Explanation Card -->
+        <div class="info-card">
+          <h4 id="edu-card-title">Phase 4: LEO Satellite Link</h4>
+          <div id="edu-content" class="edu-text"></div>
+          <div id="edu-quote" class="edu-quote"></div>
+          <div id="edu-formula" class="formula-box" style="display:none;"></div>
+        </div>
+
+        <!-- Real-Time Physics Telemetry -->
+        <div class="info-card">
+          <h4>
+            <span>Real-Time Physics (SI)</span>
+            <span style="font-size:9.5px; color:var(--text-muted);">ILLUSTRATIVE</span>
+          </h4>
+          <div class="telemetry-grid">
+            <div class="tele-cell">
+              <div class="tele-label">Orbital Altitude (h)</div>
+              <div class="tele-val accent" id="tele-alt">550.0 km</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Slant Range (R)</div>
+              <div class="tele-val orange" id="tele-slant">742.1 km</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Orbital Velocity (v)</div>
+              <div class="tele-val" id="tele-vel">7,585 m/s</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Orbital Period (T)</div>
+              <div class="tele-val" id="tele-period">95.6 min</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">1-Way Prop. (d/c)</div>
+              <div class="tele-val accent" id="tele-oneway">2.48 ms</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">RTT Prop. / Total</div>
+              <div class="tele-val" id="tele-rtt">4.95 / ~32 ms</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Freq. / Wavelength</div>
+              <div class="tele-val" id="tele-freq">12.0 GHz / 25.0 mm</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Elev. / Azimuth</div>
+              <div class="tele-val" id="tele-elaz">48.2° / 132°</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Beam Steering (θ₀)</div>
+              <div class="tele-val orange" id="tele-steer">15.0°</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-label">Free-Space Loss</div>
+              <div class="tele-val" id="tele-fspl">171.4 dB</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="disclaimer-note">
+          <strong>Scientific Note:</strong> All orbital altitudes, frequencies, and latency values are <em>illustrative educational models</em> and do not represent live Starlink operational telemetry. Actual commercial architectures vary.
+        </div>
+      </div>
+    </aside>
+
+    <!-- BOTTOM CONTROL BAR -->
+    <footer id="bottom-bar" class="glass">
+      <!-- Row 1: Playback, Timeline, Speed, Quick Sliders -->
+      <div class="bottom-row">
+        <div class="control-group">
+          <button class="btn btn-sm" id="btn-prev-stage" title="Previous Stage">⏮ Prev</button>
+          <button class="btn btn-sm btn-primary" id="btn-play-pause" title="Play / Pause">⏸ Pause</button>
+          <button class="btn btn-sm" id="btn-next-stage" title="Next Stage">Next ⏭</button>
+          <button class="btn btn-sm" id="btn-reset" title="Reset Simulation">↺ Reset</button>
+          <div class="divider"></div>
+          <button class="btn btn-sm speed-btn" data-speed="0.25">0.25×</button>
+          <button class="btn btn-sm speed-btn active" data-speed="1">1×</button>
+          <button class="btn btn-sm speed-btn" data-speed="3">3×</button>
+        </div>
+
+        <div class="control-group" style="flex:1; min-width: 180px; max-width: 360px;">
+          <span style="font-size:10.5px; color:var(--text-muted); font-family:var(--font-mono);">TIMELINE</span>
+          <input type="range" id="timeline-slider" min="1" max="9" step="1" value="4" />
+        </div>
+
+        <div class="control-group">
+          <div class="slider-inline">
+            <label for="quick-alt">Alt</label>
+            <input type="range" id="quick-alt" min="340" max="1200" step="10" value="550" />
+            <span id="quick-alt-val">550 km</span>
+          </div>
+          <div class="slider-inline">
+            <label for="quick-freq">Freq</label>
+            <input type="range" id="quick-freq" min="2" max="30" step="0.5" value="12" />
+            <span id="quick-freq-val">12.0 GHz</span>
+          </div>
+          <div class="slider-inline">
+            <label for="quick-steer">θ₀</label>
+            <input type="range" id="quick-steer" min="-45" max="45" step="1" value="15" />
+            <span id="quick-steer-val">15°</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Camera Focus & Visibility Toggles -->
+      <div class="bottom-row">
+        <div class="control-group">
+          <span style="font-size:10px; color:var(--cyan); font-weight:700; letter-spacing:0.06em;">CAMERA:</span>
+          <button class="btn btn-sm cam-btn active" data-cam="global">Global Earth</button>
+          <button class="btn btn-sm cam-btn" data-cam="satellite">Active Sat</button>
+          <button class="btn btn-sm cam-btn" data-cam="terminal">User Terminal</button>
+          <button class="btn btn-sm cam-btn" data-cam="gateway">Gateway</button>
+          <button class="btn btn-sm cam-btn" data-cam="phased">Phased Array</button>
+          <button class="btn btn-sm cam-btn" data-cam="emwave">EM Wave</button>
+          <button class="btn btn-sm cam-btn" data-cam="indoor">Indoor Home</button>
+        </div>
+
+        <div class="control-group">
+          <span style="font-size:10px; color:var(--orange); font-weight:700; letter-spacing:0.06em;">LAYERS:</span>
+          <button class="btn btn-sm toggle-btn active" id="tog-orbits">Orbits</button>
+          <button class="btn btn-sm toggle-btn active" id="tog-beams">Beams</button>
+          <button class="btn btn-sm toggle-btn active" id="tog-em">EM Fields</button>
+          <button class="btn btn-sm toggle-btn active" id="tog-labels">Labels</button>
+          <button class="btn btn-sm toggle-btn active" id="tog-coverage">Coverage</button>
+          <button class="btn btn-sm toggle-btn active" id="tog-isl">Route: ISL Multi-Hop</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- SCIENTIFIC VISUALIZATION LAB MODAL -->
+  <div id="lab-modal">
+    <div class="lab-window glass">
+      <div class="lab-header">
+        <div>
+          <h3 style="color:var(--cyan-bright); font-size:15px; letter-spacing:0.04em;">SCIENTIFIC VISUALIZATION LABORATORY</h3>
+          <p style="font-size:11px; color:var(--text-muted);">Interactive Physics, Electromagnetic Waves, Phased Arrays, Orbital Mechanics &amp; Link Budget</p>
+        </div>
+        <button class="btn btn-sm" id="btn-close-lab">✕ Close Lab</button>
+      </div>
+
+      <div class="lab-tabs">
+        <button class="btn btn-sm lab-tab active" data-tab="em">A. Electromagnetic Waves</button>
+        <button class="btn btn-sm lab-tab" data-tab="prop">B. Signal Propagation</button>
+        <button class="btn btn-sm lab-tab" data-tab="array">C. Phased-Array Antenna</button>
+        <button class="btn btn-sm lab-tab" data-tab="orbit">D. Orbital Motion</button>
+        <button class="btn btn-sm lab-tab" data-tab="budget">E. Link Budget (FSPL)</button>
+      </div>
+
+      <div class="lab-body">
+        <div class="lab-controls" id="lab-controls-container">
+          <!-- Populated dynamically per tab -->
+        </div>
+        <div class="lab-canvas-wrap">
+          <canvas id="lab-canvas" width="640" height="310"></canvas>
+          <div id="lab-readout" class="formula-box" style="margin-top:0;"></div>
+          <p id="lab-note" style="font-size:11px; color:var(--text-muted);"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js & OrbitControls from CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    'use strict';
+
+    /* =========================================================================
+     * 1. PHYSICAL CONSTANTS & REAL-TIME PHYSICS ENGINE (SI UNITS)
+     * ========================================================================= */
+    class PhysicsEngine {
+      constructor() {
+        this.C = 299792458;             // Speed of light in vacuum (m/s)
+        this.MU_EARTH = 3.986004418e14; // Earth standard gravitational parameter (m^3/s^2)
+        this.R_EARTH = 6371000;         // Mean Earth radius (m)
+        this.SCENE_EARTH_RADIUS = 5.0;  // 3D Scene Earth radius (units)
+      }
+
+      // Circular Keplerian orbital velocity: v = sqrt(mu / r)
+      orbitalVelocity(altitudeKm) {
+        const r = this.R_EARTH + altitudeKm * 1000;
+        return Math.sqrt(this.MU_EARTH / r); // m/s
+      }
+
+      // Circular Keplerian orbital period: T = 2 * pi * sqrt(r^3 / mu)
+      orbitalPeriod(altitudeKm) {
+        const r = this.R_EARTH + altitudeKm * 1000;
+        return 2 * Math.PI * Math.sqrt(Math.pow(r, 3) / this.MU_EARTH); // seconds
+      }
+
+      // Wavelength: lambda = c / f
+      wavelength(freqGHz) {
+        const fHz = freqGHz * 1e9;
+        return this.C / fHz; // meters
+      }
+
+      // Free-Space Path Loss: FSPL(dB) = 20 * log10(4 * pi * R / lambda)
+      fsplDb(distanceMeters, freqGHz) {
+        const lambda = this.wavelength(freqGHz);
+        if (distanceMeters <= 0) return 0;
+        return 20 * Math.log10((4 * Math.PI * distanceMeters) / lambda);
+      }
+
+      // Progressive phase shift for uniform linear array: Δφ = -k * d * sin(θ0)
+      progressivePhaseShiftRad(thetaDeg, dOverLambda = 0.5) {
+        const thetaRad = (thetaDeg * Math.PI) / 180;
+        // k * d = (2*pi/lambda) * (dOverLambda * lambda) = 2*pi*dOverLambda
+        return -2 * Math.PI * dOverLambda * Math.sin(thetaRad);
+      }
+
+      // Normalized Uniform Linear Array Factor |AF(theta)|
+      arrayFactor(thetaRad, theta0Rad, numElements, dOverLambda) {
+        const psi = 2 * Math.PI * dOverLambda * (Math.sin(thetaRad) - Math.sin(theta0Rad));
+        if (Math.abs(psi) < 1e-6) return 1.0;
+        const num = Math.sin((numElements * psi) / 2);
+        const den = numElements * Math.sin(psi / 2);
+        return Math.abs(num / den);
+      }
+
+      // Compute slant range, elevation, and azimuth from 3D unit vectors (scaled to Earth radius)
+      computeLinkGeometry(terminalPos, satPos, altitudeKm) {
+        const scaleToMeters = this.R_EARTH / this.SCENE_EARTH_RADIUS;
+        const dx = satPos.x - terminalPos.x;
+        const dy = satPos.y - terminalPos.y;
+        const dz = satPos.z - terminalPos.z;
+        const sceneDist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const slantRangeM = sceneDist * scaleToMeters;
+
+        // Local surface normal at terminal
+        const up = terminalPos.clone().normalize();
+        const toSat = satPos.clone().sub(terminalPos).normalize();
+        const sinEl = Math.max(-1, Math.min(1, up.dot(toSat)));
+        const elevationDeg = (Math.asin(sinEl) * 180) / Math.PI;
+
+        // Approximate local East/North for azimuth
+        const worldUp = new THREE.Vector3(0, 1, 0);
+        const east = new THREE.Vector3().crossVectors(worldUp, up).normalize();
+        const north = new THREE.Vector3().crossVectors(up, east).normalize();
+        const horiz = toSat.clone().sub(up.clone().multiplyScalar(up.dot(toSat)));
+        let azimuthDeg = (Math.atan2(horiz.dot(east), horiz.dot(north)) * 180) / Math.PI;
+        if (azimuthDeg < 0) azimuthDeg += 360;
+
+        return { slantRangeM, elevationDeg, azimuthDeg };
+      }
+    }
+
+    /* =========================================================================
+     * 2. EDUCATIONAL CONTENT (ALL 9 PHASES — BEGINNER & ADVANCED MODES)
+     * ========================================================================= */
+    const PHASES_DATA = [
+      {
+        id: 1,
+        shortTitle: 'User Requests Internet',
+        title: 'Phase 1: How a User Requests Internet Access',
+        camera: 'indoor',
+        beginner: 'When you click a website on your laptop, your device sends a digital request over indoor Wi-Fi to your home router. The router forwards that request through a cable to the outdoor satellite dish, which electronically aims a radio beam toward a satellite overhead.',
+        advanced: 'An HTTPS request (TCP/TLS/HTTP) originates at the client NIC, traverses IEEE 802.11 (Wi-Fi, 2.4/5 GHz) to the residential gateway/router, and is forwarded via Gigabit Ethernet (PoE) to the outdoor phased-array user terminal. The terminal modulates the IP packets onto a Ku-band RF carrier and electronically steers its beam toward the scheduled LEO satellite.',
+        quote: '"When a user opens a website, their device sends a request through the local network. In a satellite internet system, this request is forwarded to a satellite terminal that establishes a radio-frequency connection with an available satellite."',
+        formula: 'Local Link: IEEE 802.11 Wi-Fi (Indoor)  ≠  Satellite Link: Ku/Ka-Band RF (Outdoor)'
+      },
+      {
+        id: 2,
+        shortTitle: 'Phased-Array Antenna',
+        title: 'Phase 2: Phased-Array Antenna Physics',
+        camera: 'phased',
+        beginner: 'Instead of a motor swinging a heavy dish around, a phased-array antenna uses hundreds of tiny antenna elements. By timing each element slightly earlier or later, their radio waves combine strongly in one chosen direction—steering the beam electronically in milliseconds.',
+        advanced: 'A planar phased-array synthesizes a directional radiation pattern by controlling the progressive phase shift Δφ across radiating elements spaced by distance d. Constructive interference forms the main lobe at steering angle θ₀, while partial cancellations create side lobes. Note: The equation below models an idealized uniform linear array; commercial 2D arrays use complex amplitude tapering and calibration.',
+        quote: '"A phased-array antenna uses multiple antenna elements. By adjusting the relative phase of the signals emitted by these elements, the antenna can steer its combined electromagnetic beam electronically without mechanically rotating the entire antenna."',
+        formula: 'Δφ = -k·d·sin(θ₀),   where k = 2π/λ  (Idealized Uniform Linear Array)'
+      },
+      {
+        id: 3,
+        shortTitle: 'RF Signal Propagation',
+        title: 'Phase 3: Radio-Frequency Signal Propagation',
+        camera: 'emwave',
+        beginner: 'Radio signals are invisible electromagnetic waves—not tiny balls flying through space. They consist of oscillating electric and magnetic fields traveling together at nearly the speed of light, carrying encoded digital information.',
+        advanced: 'In free space, a radiated RF carrier propagates as a transverse electromagnetic (TEM) wave governed by Maxwell’s equations. The electric field (E) and magnetic field (H) oscillate orthogonally to each other and to the propagation vector k at c ≈ 299,792,458 m/s. Digital data is impressed via modulation (e.g., QPSK/16-QAM/OFDM) onto this continuous wave.',
+        quote: '"Radio-frequency signals are electromagnetic waves. They propagate through space at approximately the speed of light in a vacuum."',
+        formula: 'c = f · λ ≈ 299,792,458 m/s   |   E ⊥ H ⊥ k'
+      },
+      {
+        id: 4,
+        shortTitle: 'Signal to LEO Satellite',
+        title: 'Phase 4: Signal Travels to a Low Earth Orbit Satellite',
+        camera: 'global',
+        beginner: 'Low Earth Orbit (LEO) satellites fly much closer to Earth (for example, around 550 km in this illustrative model) than traditional geostationary satellites (35,786 km). Shorter distance means radio waves arrive much faster, reducing lag.',
+        advanced: 'At an illustrative circular LEO altitude of h ≈ 550 km, orbital velocity is v = √(μ/r) ≈ 7.59 km/s with period T ≈ 95.6 min. Crucially, the RF signal travels along the slant range R (which exceeds altitude h whenever elevation angle < 90°). Earth curvature limits line-of-sight visibility and introduces Doppler shift.',
+        quote: '"Low Earth Orbit satellites travel relatively close to Earth compared with geostationary satellites. This generally reduces communication distance and can help reduce latency."',
+        formula: 'v = √(μ/r)   |   T = 2π√(r³/μ)   |   t_prop = R / c   (Illustrative h ≈ 550 km)'
+      },
+      {
+        id: 5,
+        shortTitle: 'Constellation & Handover',
+        title: 'Phase 5: Satellite Constellation and Handover',
+        camera: 'global',
+        beginner: 'Because LEO satellites race across the sky in just a few minutes, your home dish cannot stay connected to just one satellite. Before the current satellite drops below the horizon, the system hands your connection over to another satellite overhead.',
+        advanced: 'Multiple inclined orbital planes create overlapping ground footprints. As the active satellite’s elevation angle decreases toward the minimum mask angle, the network schedules a handover to a higher-elevation satellite. Handover involves beam re-steering, Doppler pre-compensation, and timing synchronization—and is not always instantaneous or completely interruption-free.',
+        quote: '"Because LEO satellites move rapidly relative to users on Earth, satellite internet systems must manage changing communication links. Network handover allows a connection to transition between suitable satellites."',
+        formula: 'Handover Trigger: Elevation(Sat_A) < Mask  →  Acquire Sat_B'
+      },
+      {
+        id: 6,
+        shortTitle: 'Inter-Satellite Lasers',
+        title: 'Phase 6: Inter-Satellite Laser Links (Optical ISL)',
+        camera: 'satellite',
+        beginner: 'Some satellites carry laser terminals that beam data directly to neighboring satellites in space—like fiber-optic cables without the glass. This helps carry traffic across oceans or remote areas before sending it down to Earth.',
+        advanced: 'Optical Inter-Satellite Links (OISL) use narrow-divergence infrared laser beams in vacuum, where light travels ~47% faster than in silica fiber (n ≈ 1.47). Toggle "Route: ISL Multi-Hop" vs "Direct Path" below to compare Terminal→Sat A→Sat B→Sat C→Gateway against Terminal→Sat A→Gateway. Usage depends on satellite hardware, topology, and routing policies.',
+        quote: '"Some satellites use optical inter-satellite links, which allow them to exchange data directly with other satellites using laser light rather than relying on a ground gateway for every transfer."',
+        formula: 'Optical ISL (Vacuum): c ≈ 3.00×10⁸ m/s  vs  Fiber (Glass): v ≈ 2.04×10⁸ m/s'
+      },
+      {
+        id: 7,
+        shortTitle: 'Ground Gateway & Backbone',
+        title: 'Phase 7: Ground Gateway and Internet Backbone',
+        camera: 'gateway',
+        beginner: 'Satellites do not hold the whole internet in space. The satellite beams your request down to a Ground Gateway station on Earth, which connects via high-speed fiber-optic cables to ISPs and the website’s data center.',
+        advanced: 'The satellite transmits a feeder downlink (often Ka/E-band) to a ground gateway’s tracking parabolic antennas inside radomes. RF front-ends demodulate the signal into baseband IP packets, which enter carrier-grade routers, terrestrial fiber-optic backbones, BGP peering exchanges, and finally the destination server.',
+        quote: '"Satellite connectivity does not replace the entire internet infrastructure. Ground gateways and terrestrial networks can connect satellite networks to the wider internet."',
+        formula: 'Satellite Downlink → Gateway RF → Routers → Terrestrial Fiber → Data Center'
+      },
+      {
+        id: 8,
+        shortTitle: 'Server Response & Download',
+        title: 'Phase 8: Server Response and Download',
+        camera: 'global',
+        beginner: 'Once the website server prepares the page, the journey reverses! The response travels through terrestrial fiber to the gateway, up to the satellite, and down to your home dish (downlink) in a fraction of a second.',
+        advanced: 'Total application response time (RTT) combines: (1) two-way free-space propagation delay (2R/c), (2) terrestrial fiber latency, (3) serialization, queuing, FEC decoding, and server processing time. Note the clear distinction between Uplink (terminal → satellite) and Downlink (satellite → terminal) frequency bands and directions.',
+        quote: '"Uplink carries data from the user terminal up to the satellite, while downlink carries the server’s response from the satellite back down to the user terminal."',
+        formula: 'Total RTT = 2·t_prop(Space) + 2·t_prop(Fiber) + t_processing + t_queuing'
+      },
+      {
+        id: 9,
+        shortTitle: 'Internet to Smartphone',
+        title: 'Phase 9: How the Internet Reaches a Smartphone',
+        camera: 'indoor',
+        beginner: 'Your smartphone does not talk directly to the Starlink satellite in normal home use. Instead, the outdoor dish receives the satellite signal, sends it via Ethernet cable to your indoor Wi-Fi router, and the router broadcasts Wi-Fi to your phone, laptop, and smart TV.',
+        advanced: 'The outdoor user terminal terminates the satellite RF link and bridges IP traffic over wired Ethernet to the indoor wireless access point / router. The router performs NAT/DHCP and distributes local connectivity over 2.4/5/6 GHz Wi-Fi to client devices (smartphones, laptops, IoT/TVs).',
+        quote: '"The satellite connection delivers internet connectivity to the user’s network equipment. The router then distributes local network access to connected devices through Wi-Fi or Ethernet."',
+        formula: 'Satellite (RF) → Outdoor Terminal → Ethernet → Indoor Router → Wi-Fi → Smartphone'
+      }
+    ];
+
+    /* =========================================================================
+     * 3. PROCEDURAL TEXTURE GENERATOR (NO EXTERNAL IMAGES)
+     * ========================================================================= */
+    class ProceduralTextures {
+      static createEarthDayTexture() {
+        const w = 1024, h = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        // Deep ocean gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#0a2240');
+        grad.addColorStop(0.5, '#0b3566');
+        grad.addColorStop(1, '#081d38');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Simple deterministic pseudo-random continents
+        let seed = 42;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        // Draw stylized continents (Americas, Eurasia, Africa, Australia)
+        const blobs = [
+          // North America
+          { x: 230, y: 145, rx: 85, ry: 55, c: '#2d6a4f' },
+          { x: 270, y: 185, rx: 45, ry: 35, c: '#40916c' },
+          // South America
+          { x: 315, y: 315, rx: 48, ry: 80, c: '#2d6a4f' },
+          // Europe
+          { x: 525, y: 135, rx: 55, ry: 35, c: '#3a7d44' },
+          // Africa
+          { x: 545, y: 265, rx: 68, ry: 85, c: '#8c6d46' },
+          { x: 555, y: 295, rx: 45, ry: 55, c: '#386641' },
+          // Asia
+          { x: 695, y: 155, rx: 145, ry: 68, c: '#4f772d' },
+          { x: 745, y: 215, rx: 75, ry: 45, c: '#6a8d3c' },
+          // Australia
+          { x: 830, y: 345, rx: 52, ry: 36, c: '#9c6644' }
+        ];
+
+        blobs.forEach(b => {
+          ctx.save();
+          ctx.beginPath();
+          for (let a = 0; a < Math.PI * 2; a += 0.2) {
+            const jitter = 0.78 + rand() * 0.42;
+            const px = b.x + Math.cos(a) * b.rx * jitter;
+            const py = b.y + Math.sin(a) * b.ry * jitter;
+            if (a === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = b.c;
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Polar ice caps
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+        ctx.fillRect(0, 0, w, 26);
+        ctx.fillRect(0, h - 26, w, 26);
+
+        // Night city lights scattered on land
+        ctx.fillStyle = 'rgba(255, 210, 120, 0.65)';
+        for (let i = 0; i < 420; i++) {
+          const b = blobs[Math.floor(rand() * blobs.length)];
+          const cx = b.x + (rand() - 0.5) * b.rx * 1.4;
+          const cy = b.y + (rand() - 0.5) * b.ry * 1.4;
+          ctx.fillRect(cx, cy, 1.8, 1.8);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      static createCloudTexture() {
+        const w = 512, h = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        let seed = 99;
+        const rand = () => {
+          seed = (seed * 48271) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        for (let i = 0; i < 160; i++) {
+          const x = rand() * w;
+          const y = 20 + rand() * (h - 40);
+          const r = 10 + rand() * 34;
+          const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+          g.addColorStop(0, 'rgba(255,255,255,0.38)');
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+    }
+
+    /* =========================================================================
+     * 4. MAIN 3D SIMULATION ENGINE
+     * ========================================================================= */
+    class StarlinkSimulation {
+      constructor() {
+        this.physics = new PhysicsEngine();
+        this.state = {
+          playing: true,
+          speed: 1.0,
+          phase: 4,
+          mode: 'beginner',
+          altitudeKm: 550,
+          freqGHz: 12.0,
+          steeringAngleDeg: 15,
+          inclinationDeg: 53,
+          showOrbits: true,
+          showBeams: true,
+          showEMFields: true,
+          showLabels: true,
+          showCoverage: true,
+          useISLRoute: true,
+          graphicsPreset: 'medium',
+          activeSatIndex: 0,
+          selectedObject: null,
+          requestActive: false,
+          requestStep: 0,
+          requestTimer: 0,
+          downloadMode: false,
+          simTime: 0
+        };
+
+        // Camera smooth transition state
+        this.camTransition = {
+          active: false,
+          targetPos: new THREE.Vector3(),
+          targetLook: new THREE.Vector3()
+        };
+
+        // Specialized 3D stage offsets (well separated in space)
+        this.STAGES = {
+          PHASED_ARRAY: new THREE.Vector3(60, 0, 0),
+          EM_WAVE: new THREE.Vector3(-60, 0, 0),
+          INDOOR_HOME: new THREE.Vector3(0, -60, 0)
+        };
+
+        this.satellites = [];
+        this.orbitLines = [];
+        this.labels = [];
+        this.raycaster = new THREE.Raycaster();
+        this.mouse = new THREE.Vector2();
+
+        this.initThree();
+        this.buildStarfield();
+        this.buildEarth();
+        this.buildGroundInfrastructure();
+        this.buildConstellation();
+        this.buildSignalLinks();
+        this.buildPhasedArrayStage();
+        this.buildEMWaveStage();
+        this.buildIndoorHomeStage();
+
+        this.ui = new UIController(this);
+        this.lab = new ScientificLab(this);
+
+        this.applyPhase(4, true);
+        this.animate();
+      }
+
+      initThree() {
+        const container = document.getElementById('canvas-container');
+        this.scene = new THREE.Scene();
+
+        this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.05, 600);
+        this.camera.position.set(11, 7.5, 13.5);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        container.appendChild(this.renderer.domElement);
+
+        this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.07;
+        this.controls.minDistance = 1.8;
+        this.controls.maxDistance = 65;
+
+        // Lighting
+        const ambient = new THREE.AmbientLight(0x334155, 0.9);
+        this.scene.add(ambient);
+
+        this.sunLight = new THREE.DirectionalLight(0xffffff, 1.7);
+        this.sunLight.position.set(22, 10, 18);
+        this.scene.add(this.sunLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+        rimLight.position.set(-18, -8, -15);
+        this.scene.add(rimLight);
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Click raycasting for satellites
+        this.renderer.domElement.addEventListener('pointerdown', (e) => {
+          this.camTransition.active = false; // user takes manual control
+          const rect = this.renderer.domElement.getBoundingClientRect();
+          this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          this.raycaster.setFromCamera(this.mouse, this.camera);
+          const satMeshes = this.satellites.map(s => s.hitMesh);
+          const hits = this.raycaster.intersectObjects(satMeshes, false);
+          if (hits.length > 0) {
+            const idx = hits[0].object.userData.satIndex;
+            this.selectSatellite(idx);
+          }
+        });
+      }
+
+      setGraphicsPreset(preset) {
+        this.state.graphicsPreset = preset;
+        const dpr = preset === 'low' ? 1.0 : preset === 'medium' ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2.0);
+        this.renderer.setPixelRatio(dpr);
+        this.starField.visible = preset !== 'low';
+        this.cloudMesh.visible = preset !== 'low';
+      }
+
+      buildStarfield() {
+        const count = 1600;
+        const geom = new THREE.BufferGeometry();
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          const r = 120 + Math.random() * 140;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          pos[i * 3 + 1] = r * Math.cos(phi);
+          pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        }
+        geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.45, transparent: true, opacity: 0.75 });
+        this.starField = new THREE.Points(geom, mat);
+        this.scene.add(this.starField);
+      }
+
+      buildEarth() {
+        this.earthGroup = new THREE.Group();
+        this.scene.add(this.earthGroup);
+
+        const R = this.physics.SCENE_EARTH_RADIUS;
+        const earthGeo = new THREE.SphereGeometry(R, 64, 48);
+        const earthMat = new THREE.MeshPhongMaterial({
+          map: ProceduralTextures.createEarthDayTexture(),
+          specular: new THREE.Color(0x1e3a5f),
+          shininess: 18
+        });
+        this.earthMesh = new THREE.Mesh(earthGeo, earthMat);
+        this.earthGroup.add(this.earthMesh);
+
+        // Cloud layer
+        const cloudGeo = new THREE.SphereGeometry(R * 1.012, 48, 36);
+        const cloudMat = new THREE.MeshLambertMaterial({
+          map: ProceduralTextures.createCloudTexture(),
+          transparent: true,
+          opacity: 0.55,
+          depthWrite: false
+        });
+        this.cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+        this.earthGroup.add(this.cloudMesh);
+
+        // GLSL Fresnel Atmospheric Glow Shader
+        const atmoGeo = new THREE.SphereGeometry(R * 1.075, 48, 36);
+        const atmoMat = new THREE.ShaderMaterial({
+          vertexShader: `
+            varying vec3 vNormal;
+            void main() {
+              vNormal = normalize(normalMatrix * normal);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vNormal;
+            void main() {
+              float intensity = pow(0.65 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.0);
+              gl_FragColor = vec4(0.22, 0.74, 0.97, 1.0) * intensity * 1.25;
+            }
+          `,
+          blending: THREE.AdditiveBlending,
+          side: THREE.BackSide,
+          transparent: true,
+          depthWrite: false
+        });
+        this.atmoMesh = new THREE.Mesh(atmoGeo, atmoMat);
+        this.earthGroup.add(this.atmoMesh);
+      }
+
+      latLonToVec3(latDeg, lonDeg, radius) {
+        const phi = (90 - latDeg) * (Math.PI / 180);
+        const theta = (lonDeg + 180) * (Math.PI / 180);
+        return new THREE.Vector3(
+          -radius * Math.sin(phi) * Math.cos(theta),
+          radius * Math.cos(phi),
+          radius * Math.sin(phi) * Math.sin(theta)
+        );
+      }
+
+      buildGroundInfrastructure() {
+        const R = this.physics.SCENE_EARTH_RADIUS;
+
+        // 1. User Terminal Site (Residential Building + Dish)
+        this.terminalPos = this.latLonToVec3(38, -95, R);
+        this.terminalGroup = new THREE.Group();
+        this.terminalGroup.position.copy(this.terminalPos);
+        this.terminalGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.terminalPos.clone().normalize());
+
+        // Miniature residential house on Earth
+        const house = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.12, 0.18),
+          new THREE.MeshPhongMaterial({ color: 0xe2e8f0 })
+        );
+        house.position.y = 0.06;
+        this.terminalGroup.add(house);
+
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(0.16, 0.09, 4),
+          new THREE.MeshPhongMaterial({ color: 0x334155 })
+        );
+        roof.position.y = 0.16;
+        roof.rotation.y = Math.PI / 4;
+        this.terminalGroup.add(roof);
+
+        // Phased-array flat dish on roof
+        const dish = new THREE.Mesh(
+          new THREE.BoxGeometry(0.11, 0.015, 0.08),
+          new THREE.MeshPhongMaterial({ color: 0x00f0ff, emissive: 0x005577 })
+        );
+        dish.position.set(0.06, 0.22, 0);
+        dish.rotation.z = -0.25;
+        this.terminalGroup.add(dish);
+        this.earthGroup.add(this.terminalGroup);
+
+        // 2. Ground Gateway Station
+        this.gatewayPos = this.latLonToVec3(47, -120, R);
+        this.gatewayGroup = new THREE.Group();
+        this.gatewayGroup.position.copy(this.gatewayPos);
+        this.gatewayGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.gatewayPos.clone().normalize());
+
+        for (let i = -1; i <= 1; i++) {
+          const radome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.075, 16, 12),
+            new THREE.MeshPhongMaterial({ color: 0xf8fafc, emissive: 0x331a00 })
+          );
+          radome.position.set(i * 0.16, 0.07, 0);
+          this.gatewayGroup.add(radome);
+        }
+        this.earthGroup.add(this.gatewayGroup);
+
+        // 3. Data Center / ISP Backbone
+        this.datacenterPos = this.latLonToVec3(39, -77, R);
+        this.datacenterGroup = new THREE.Group();
+        this.datacenterGroup.position.copy(this.datacenterPos);
+        this.datacenterGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.datacenterPos.clone().normalize());
+        const dcMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.16, 0.16),
+          new THREE.MeshPhongMaterial({ color: 0x1e293b, emissive: 0x0284c7, emissiveIntensity: 0.4 })
+        );
+        dcMesh.position.y = 0.08;
+        this.datacenterGroup.add(dcMesh);
+        this.earthGroup.add(this.datacenterGroup);
+
+        // Terrestrial Fiber-Optic Backbone Curve between Gateway and Data Center
+        const mid = this.gatewayPos.clone().add(this.datacenterPos).multiplyScalar(0.5).normalize().multiplyScalar(R * 1.015);
+        const fiberCurve = new THREE.QuadraticBezierCurve3(this.gatewayPos, mid, this.datacenterPos);
+        const fiberGeo = new THREE.TubeGeometry(fiberCurve, 32, 0.018, 6, false);
+        const fiberMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 });
+        this.fiberMesh = new THREE.Mesh(fiberGeo, fiberMat);
+        this.earthGroup.add(this.fiberMesh);
+
+        // Labels for Ground Sites
+        this.createLabel('User Terminal (Home)', this.terminalPos, 'terminal', () => this.focusCamera('terminal'));
+        this.createLabel('Ground Gateway', this.gatewayPos, 'gateway', () => this.focusCamera('gateway'));
+        this.createLabel('Internet Data Center', this.datacenterPos, 'gateway', () => this.focusCamera('gateway'));
+      }
+
+      buildConstellation() {
+        this.constellationGroup = new THREE.Group();
+        this.scene.add(this.constellationGroup);
+
+        const numPlanes = 4;
+        const satsPerPlane = 6;
+        const satGeo = new THREE.BoxGeometry(0.22, 0.05, 0.14);
+        const solarGeo = new THREE.BoxGeometry(0.55, 0.015, 0.16);
+        const satMat = new THREE.MeshPhongMaterial({ color: 0xe2e8f0, shininess: 60 });
+        const solarMat = new THREE.MeshPhongMaterial({ color: 0x1d4ed8, emissive: 0x0f172a, shininess: 90 });
+
+        let idCounter = 101;
+        for (let p = 0; p < numPlanes; p++) {
+          const raan = (p / numPlanes) * Math.PI * 2;
+          const inc = (this.state.inclinationDeg * Math.PI) / 180;
+
+          // Orbital path ring
+          const ringPoints = [];
+          for (let i = 0; i <= 96; i++) {
+            const a = (i / 96) * Math.PI * 2;
+            ringPoints.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)));
+          }
+          const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPoints);
+          const ringMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22 });
+          const ring = new THREE.Line(ringGeo, ringMat);
+          ring.rotation.order = 'YXZ';
+          ring.rotation.y = raan;
+          ring.rotation.x = inc;
+          this.constellationGroup.add(ring);
+          this.orbitLines.push({ mesh: ring, raan });
+
+          for (let s = 0; s < satsPerPlane; s++) {
+            const satGroup = new THREE.Group();
+            const bus = new THREE.Mesh(satGeo, satMat);
+            const solar = new THREE.Mesh(solarGeo, solarMat);
+            solar.position.x = 0.36;
+            satGroup.add(bus, solar);
+
+            // Invisible larger hit mesh for easy clicking
+            const hitMesh = new THREE.Mesh(
+              new THREE.SphereGeometry(0.32, 8, 8),
+              new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitMesh.userData.satIndex = this.satellites.length;
+            satGroup.add(hitMesh);
+
+            // Coverage footprint cone
+            const covGeo = new THREE.ConeGeometry(0.75, 1.0, 24, 1, true);
+            covGeo.translate(0, -0.5, 0);
+            const covMat = new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.08,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            });
+            const covMesh = new THREE.Mesh(covGeo, covMat);
+            satGroup.add(covMesh);
+
+            this.constellationGroup.add(satGroup);
+
+            const satObj = {
+              id: `LEO-${idCounter++}`,
+              plane: p,
+              raan,
+              phaseOffset: (s / satsPerPlane) * Math.PI * 2 + p * 0.4,
+              group: satGroup,
+              hitMesh,
+              covMesh,
+              position: new THREE.Vector3()
+            };
+            this.satellites.push(satObj);
+
+            const idx = this.satellites.length - 1;
+            satObj.labelEl = this.createLabel(satObj.id, satObj.position, 'sat', () => this.selectSatellite(idx));
+          }
+        }
+        this.updateOrbitalRadius();
+      }
+
+      updateOrbitalRadius() {
+        // Exaggerate visual altitude slightly for clarity while keeping physics exact in SI units
+        const visualAlt = 0.8 + (this.state.altitudeKm / 1200) * 1.9;
+        this.orbitRadius = this.physics.SCENE_EARTH_RADIUS + visualAlt;
+        const incRad = (this.state.inclinationDeg * Math.PI) / 180;
+
+        this.orbitLines.forEach(o => {
+          o.mesh.scale.setScalar(this.orbitRadius);
+          o.mesh.rotation.x = incRad;
+        });
+      }
+
+      buildSignalLinks() {
+        this.linksGroup = new THREE.Group();
+        this.scene.add(this.linksGroup);
+
+        // Uplink / Downlink RF Beam (Cylinder + Wavefront Rings)
+        const beamGeo = new THREE.CylinderGeometry(0.02, 0.07, 1, 12, 1, true);
+        beamGeo.translate(0, 0.5, 0);
+        beamGeo.rotateX(Math.PI / 2);
+
+        this.uplinkMat = new THREE.MeshBasicMaterial({
+          color: 0x00f0ff,
+          transparent: true,
+          opacity: 0.42,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        this.uplinkBeam = new THREE.Mesh(beamGeo, this.uplinkMat);
+        this.linksGroup.add(this.uplinkBeam);
+
+        // Animated wavefront rings along the RF link (not glowing balls!)
+        this.waveRings = [];
+        const ringGeo = new THREE.RingGeometry(0.05, 0.075, 20);
+        for (let i = 0; i < 6; i++) {
+          const rMat = new THREE.MeshBasicMaterial({
+            color: 0x00f0ff,
+            transparent: true,
+            opacity: 0.75,
+            side: THREE.DoubleSide
+          });
+          const rMesh = new THREE.Mesh(ringGeo, rMat);
+          this.linksGroup.add(rMesh);
+          this.waveRings.push({ mesh: rMesh, offset: i / 6 });
+        }
+
+        // Gateway Feeder Link
+        this.gatewayMat = new THREE.MeshBasicMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0.42,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        this.gatewayBeam = new THREE.Mesh(beamGeo, this.gatewayMat);
+        this.linksGroup.add(this.gatewayBeam);
+
+        // Inter-Satellite Laser Links (2 narrow optical beams for multi-hop A -> B -> C)
+        const islGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 8);
+        islGeo.translate(0, 0.5, 0);
+        islGeo.rotateX(Math.PI / 2);
+        const islMat = new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.9 });
+        this.islBeam1 = new THREE.Mesh(islGeo, islMat);
+        this.islBeam2 = new THREE.Mesh(islGeo, islMat);
+        this.linksGroup.add(this.islBeam1, this.islBeam2);
+      }
+
+      /* -----------------------------------------------------------------------
+       * SPECIALIZED STAGE A: PHASED-ARRAY ANTENNA 3D CUTAWAY (PHASE 2)
+       * ----------------------------------------------------------------------- */
+      buildPhasedArrayStage() {
+        this.phasedGroup = new THREE.Group();
+        this.phasedGroup.position.copy(this.STAGES.PHASED_ARRAY);
+        this.scene.add(this.phasedGroup);
+
+        // Dish housing base
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(6.4, 0.35, 3.6),
+          new THREE.MeshPhongMaterial({ color: 0x1e293b, shininess: 40 })
+        );
+        base.position.y = -0.2;
+        this.phasedGroup.add(base);
+
+        // Individual antenna radiating elements (8 elements)
+        this.arrayElements = [];
+        const numEl = 8;
+        const spacing = 0.68;
+        for (let i = 0; i < numEl; i++) {
+          const x = (i - (numEl - 1) / 2) * spacing;
+          const patch = new THREE.Mesh(
+            new THREE.BoxGeometry(0.32, 0.08, 0.32),
+            new THREE.MeshPhongMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 })
+          );
+          patch.position.set(x, 0.04, 0);
+          this.phasedGroup.add(patch);
+
+          // Expanding individual wavefront arc
+          const arcGeo = new THREE.RingGeometry(0.25, 0.31, 24, 1, 0, Math.PI);
+          const arcMat = new THREE.MeshBasicMaterial({
+            color: 0x00f0ff,
+            transparent: true,
+            opacity: 0.55,
+            side: THREE.DoubleSide
+          });
+          const arc = new THREE.Mesh(arcGeo, arcMat);
+          arc.position.set(x, 0.08, 0);
+          this.phasedGroup.add(arc);
+
+          this.arrayElements.push({ patch, arc, index: i, x });
+        }
+
+        // Dynamic 3D Radiation Pattern (Main Lobe + Side Lobes)
+        this.lobePointsCount = 90;
+        const lobeGeo = new THREE.BufferGeometry();
+        lobeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((this.lobePointsCount + 2) * 3), 3));
+        const lobeMat = new THREE.LineBasicMaterial({ color: 0xf97316, linewidth: 2 });
+        this.lobeLine = new THREE.Line(lobeGeo, lobeMat);
+        this.lobeLine.position.y = 0.1;
+        this.phasedGroup.add(this.lobeLine);
+
+        // Main Beam Direction Arrow
+        this.steerArrow = new THREE.ArrowHelper(
+          new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3(0, 0.1, 0),
+          4.2,
+          0x00f0ff,
+          0.55,
+          0.32
+        );
+        this.phasedGroup.add(this.steerArrow);
+
+        this.updatePhasedArrayVisuals(0);
+      }
+
+      updatePhasedArrayVisuals(time) {
+        const theta0Deg = this.state.steeringAngleDeg;
+        const theta0Rad = (theta0Deg * Math.PI) / 180;
+        const dPhi = this.physics.progressivePhaseShiftRad(theta0Deg, 0.5);
+
+        // Update individual element wavefronts with progressive phase shift
+        this.arrayElements.forEach((el) => {
+          const phase = (time * 2.2 + el.index * (dPhi / (Math.PI * 2))) % 1.0;
+          const normPhase = phase < 0 ? phase + 1.0 : phase;
+          const scale = 0.5 + normPhase * 7.5;
+          el.arc.scale.set(scale, scale, 1);
+          el.arc.material.opacity = (1.0 - normPhase) * 0.55;
+          el.patch.material.emissiveIntensity = 0.25 + 0.75 * Math.abs(Math.sin(time * 4 + el.index * dPhi));
+        });
+
+        // Update Main Beam Arrow
+        const dir = new THREE.Vector3(Math.sin(theta0Rad), Math.cos(theta0Rad), 0).normalize();
+        this.steerArrow.setDirection(dir);
+
+        // Update Polar Radiation Pattern (Main Lobe + Side Lobes)
+        const pos = this.lobeLine.geometry.attributes.position.array;
+        for (let i = 0; i <= this.lobePointsCount; i++) {
+          const theta = -Math.PI / 2 + (i / this.lobePointsCount) * Math.PI;
+          const af = this.physics.arrayFactor(theta, theta0Rad, 8, 0.5);
+          const r = af * 4.0;
+          pos[i * 3] = r * Math.sin(theta);
+          pos[i * 3 + 1] = r * Math.cos(theta);
+          pos[i * 3 + 2] = 0.05;
+        }
+        pos[(this.lobePointsCount + 1) * 3] = 0;
+        pos[(this.lobePointsCount + 1) * 3 + 1] = 0;
+        pos[(this.lobePointsCount + 1) * 3 + 2] = 0.05;
+        this.lobeLine.geometry.attributes.position.needsUpdate = true;
+      }
+
+      /* -----------------------------------------------------------------------
+       * SPECIALIZED STAGE B: ELECTROMAGNETIC WAVE PROPAGATION (PHASE 3)
+       * ----------------------------------------------------------------------- */
+      buildEMWaveStage() {
+        this.emGroup = new THREE.Group();
+        this.emGroup.position.copy(this.STAGES.EM_WAVE);
+        this.scene.add(this.emGroup);
+
+        // Propagation axis (k vector)
+        const axisArrow = new THREE.ArrowHelper(
+          new THREE.Vector3(1, 0, 0),
+          new THREE.Vector3(-4.5, 0, 0),
+          9.5,
+          0xffffff,
+          0.45,
+          0.25
+        );
+        this.emGroup.add(axisArrow);
+
+        // Transmitting antenna element on left
+        const tx = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12, 0.12, 1.8, 12),
+          new THREE.MeshPhongMaterial({ color: 0x94a3b8 })
+        );
+        tx.position.set(-4.6, 0, 0);
+        this.emGroup.add(tx);
+
+        // E-field (vertical, cyan) & H-field (horizontal, orange) wave curves
+        this.emSamples = 80;
+        const eGeo = new THREE.BufferGeometry();
+        eGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.emSamples * 3), 3));
+        this.eFieldLine = new THREE.Line(eGeo, new THREE.LineBasicMaterial({ color: 0x00f0ff }));
+        this.emGroup.add(this.eFieldLine);
+
+        const hGeo = new THREE.BufferGeometry();
+        hGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.emSamples * 3), 3));
+        this.hFieldLine = new THREE.Line(hGeo, new THREE.LineBasicMaterial({ color: 0xf97316 }));
+        this.emGroup.add(this.hFieldLine);
+
+        // Perpendicular E & H field vector spokes
+        this.emSpokesE = [];
+        this.emSpokesH = [];
+        for (let i = 0; i < 20; i++) {
+          const gE = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+          const lE = new THREE.Line(gE, new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.65 }));
+          this.emGroup.add(lE);
+          this.emSpokesE.push(lE);
+
+          const gH = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+          const lH = new THREE.Line(gH, new THREE.LineBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.65 }));
+          this.emGroup.add(lH);
+          this.emSpokesH.push(lH);
+        }
+
+        // Expanding wavefront rings showing beam divergence
+        this.emWavefronts = [];
+        for (let i = 0; i < 5; i++) {
+          const wf = new THREE.Mesh(
+            new THREE.RingGeometry(0.95, 1.0, 28),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+          );
+          wf.rotation.y = Math.PI / 2;
+          this.emGroup.add(wf);
+          this.emWavefronts.push({ mesh: wf, offset: i / 5 });
+        }
+      }
+
+      updateEMWaveVisuals(time) {
+        this.emGroup.visible = this.state.showEMFields;
+        const kVisual = 0.8 + (this.state.freqGHz / 30) * 2.2;
+        const ePos = this.eFieldLine.geometry.attributes.position.array;
+        const hPos = this.hFieldLine.geometry.attributes.position.array;
+
+        for (let i = 0; i < this.emSamples; i++) {
+          const t = i / (this.emSamples - 1);
+          const x = -4.2 + t * 8.6;
+          const amp = 1.35 * Math.sin(kVisual * x - time * 4.0);
+          ePos[i * 3] = x;
+          ePos[i * 3 + 1] = amp;
+          ePos[i * 3 + 2] = 0;
+
+          hPos[i * 3] = x;
+          hPos[i * 3 + 1] = 0;
+          hPos[i * 3 + 2] = amp;
+        }
+        this.eFieldLine.geometry.attributes.position.needsUpdate = true;
+        this.hFieldLine.geometry.attributes.position.needsUpdate = true;
+
+        for (let i = 0; i < this.emSpokesE.length; i++) {
+          const x = -4.0 + (i / (this.emSpokesE.length - 1)) * 8.2;
+          const amp = 1.35 * Math.sin(kVisual * x - time * 4.0);
+          const ep = this.emSpokesE[i].geometry.attributes.position.array;
+          ep[0] = x; ep[1] = 0; ep[2] = 0;
+          ep[3] = x; ep[4] = amp; ep[5] = 0;
+          this.emSpokesE[i].geometry.attributes.position.needsUpdate = true;
+
+          const hp = this.emSpokesH[i].geometry.attributes.position.array;
+          hp[0] = x; hp[1] = 0; hp[2] = 0;
+          hp[3] = x; hp[4] = 0; hp[5] = amp;
+          this.emSpokesH[i].geometry.attributes.position.needsUpdate = true;
+        }
+
+        this.emWavefronts.forEach(wf => {
+          const p = (time * 0.35 + wf.offset) % 1.0;
+          wf.mesh.position.x = -4.0 + p * 8.4;
+          const s = 0.5 + p * 1.4;
+          wf.mesh.scale.setScalar(s);
+          wf.mesh.material.opacity = (1 - p) * 0.35;
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+       * SPECIALIZED STAGE C: INDOOR / OUTDOOR RESIDENTIAL CUTAWAY (PHASES 1 & 9)
+       * ----------------------------------------------------------------------- */
+      buildIndoorHomeStage() {
+        this.indoorGroup = new THREE.Group();
+        this.indoorGroup.position.copy(this.STAGES.INDOOR_HOME);
+        this.scene.add(this.indoorGroup);
+
+        // Floor & Cutaway Back Wall
+        const floor = new THREE.Mesh(
+          new THREE.BoxGeometry(7.5, 0.2, 5.2),
+          new THREE.MeshPhongMaterial({ color: 0x1e293b })
+        );
+        floor.position.y = -0.1;
+        this.indoorGroup.add(floor);
+
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(7.5, 3.2, 0.18),
+          new THREE.MeshPhongMaterial({ color: 0x0f172a })
+        );
+        wall.position.set(0, 1.5, -2.5);
+        this.indoorGroup.add(wall);
+
+        // Roof overhang with Outdoor Phased-Array Terminal
+        const roof = new THREE.Mesh(
+          new THREE.BoxGeometry(7.8, 0.22, 5.4),
+          new THREE.MeshPhongMaterial({ color: 0x334155, transparent: true, opacity: 0.55 })
+        );
+        roof.position.set(0, 3.2, 0);
+        this.indoorGroup.add(roof);
+
+        const dish = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 0.08, 0.75),
+          new THREE.MeshPhongMaterial({ color: 0xf8fafc, emissive: 0x0284c7, emissiveIntensity: 0.35 })
+        );
+        dish.position.set(-2.2, 3.65, -0.5);
+        dish.rotation.z = -0.35;
+        this.indoorGroup.add(dish);
+
+        // Ethernet Cable (Dish -> Router)
+        const cableCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-2.2, 3.55, -0.5),
+          new THREE.Vector3(-2.2, 1.2, -2.2),
+          new THREE.Vector3(-1.4, 0.5, -1.6)
+        ]);
+        const cable = new THREE.Mesh(
+          new THREE.TubeGeometry(cableCurve, 24, 0.035, 6, false),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        this.indoorGroup.add(cable);
+
+        // Indoor Wi-Fi Router
+        const router = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.7, 0.22),
+          new THREE.MeshPhongMaterial({ color: 0xe2e8f0, emissive: 0xfacc15, emissiveIntensity: 0.25 })
+        );
+        router.position.set(-1.4, 0.35, -1.6);
+        this.indoorGroup.add(router);
+
+        // Laptop on Desk
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.0), new THREE.MeshPhongMaterial({ color: 0x475569 }));
+        desk.position.set(1.6, 0.85, -1.0);
+        this.indoorGroup.add(desk);
+
+        const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 0.55), new THREE.MeshPhongMaterial({ color: 0x94a3b8 }));
+        laptopBase.position.set(1.6, 0.93, -1.0);
+        this.indoorGroup.add(laptopBase);
+
+        const laptopScreen = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.5, 0.04),
+          new THREE.MeshPhongMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.7 })
+        );
+        laptopScreen.position.set(1.6, 1.18, -1.25);
+        this.indoorGroup.add(laptopScreen);
+
+        // Smartphone
+        const phone = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.42, 0.04),
+          new THREE.MeshPhongMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.6 })
+        );
+        phone.position.set(0.3, 0.65, 1.2);
+        phone.rotation.x = -0.4;
+        this.indoorGroup.add(phone);
+
+        // Smart TV on back wall
+        const tv = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 1.1, 0.08),
+          new THREE.MeshPhongMaterial({ color: 0x1e293b, emissive: 0x38bdf8, emissiveIntensity: 0.3 })
+        );
+        tv.position.set(0.2, 1.85, -2.35);
+        this.indoorGroup.add(tv);
+
+        // Indoor Wi-Fi Wave Rings (Yellow — visually distinct from Satellite RF)
+        this.wifiRings = [];
+        for (let i = 0; i < 4; i++) {
+          const wr = new THREE.Mesh(
+            new THREE.RingGeometry(0.3, 0.35, 32),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+          );
+          wr.position.set(-1.4, 0.65, -1.6);
+          wr.rotation.x = Math.PI / 2;
+          this.indoorGroup.add(wr);
+          this.wifiRings.push({ mesh: wr, offset: i / 4 });
+        }
+
+        // Outdoor Satellite Uplink Beam leaving the roof dish
+        const roofBeam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.15, 0.05, 3.2, 16, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+        );
+        roofBeam.position.set(-1.6, 5.1, -0.5);
+        roofBeam.rotation.z = -0.35;
+        this.indoorGroup.add(roofBeam);
+      }
+
+      updateIndoorVisuals(time) {
+        this.wifiRings.forEach(wr => {
+          const p = (time * 0.6 + wr.offset) % 1.0;
+          const s = 0.5 + p * 9.5;
+          wr.mesh.scale.setScalar(s);
+          wr.mesh.material.opacity = (1 - p) * 0.55;
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+       * LABELS & CAMERA CONTROLS
+       * ----------------------------------------------------------------------- */
+      createLabel(text, worldPosRef, type, onClick) {
+        const el = document.createElement('div');
+        el.className = `scene-label ${type}`;
+        el.textContent = text;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (onClick) onClick();
+        });
+        document.getElementById('labels-layer').appendChild(el);
+        const obj = { el, worldPosRef, type };
+        this.labels.push(obj);
+        return el;
+      }
+
+      updateLabels() {
+        const show = this.state.showLabels;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const tempV = new THREE.Vector3();
+
+        this.labels.forEach(item => {
+          if (!show) {
+            item.el.style.display = 'none';
+            return;
+          }
+          tempV.copy(item.worldPosRef);
+          tempV.project(this.camera);
+          const behind = tempV.z > 1.0;
+          if (behind) {
+            item.el.style.display = 'none';
+          } else {
+            const x = (tempV.x * 0.5 + 0.5) * w;
+            const y = (-tempV.y * 0.5 + 0.5) * h;
+            item.el.style.display = 'block';
+            item.el.style.left = `${x}px`;
+            item.el.style.top = `${y}px`;
+          }
+        });
+      }
+
+      focusCamera(targetName) {
+        let pos = new THREE.Vector3(11, 7.5, 13.5);
+        let look = new THREE.Vector3(0, 0, 0);
+
+        if (targetName === 'global') {
+          pos.set(11, 7.5, 13.5);
+          look.set(0, 0, 0);
+        } else if (targetName === 'satellite') {
+          const sat = this.satellites[this.state.activeSatIndex];
+          if (sat) {
+            look.copy(sat.position);
+            pos.copy(sat.position).add(sat.position.clone().normalize().multiplyScalar(3.5)).add(new THREE.Vector3(2, 1.5, 2));
+          }
+        } else if (targetName === 'terminal') {
+          look.copy(this.terminalPos);
+          pos.copy(this.terminalPos).multiplyScalar(1.45).add(new THREE.Vector3(0.8, 0.8, 0.8));
+        } else if (targetName === 'gateway') {
+          look.copy(this.gatewayPos);
+          pos.copy(this.gatewayPos).multiplyScalar(1.5).add(new THREE.Vector3(-0.8, 0.8, 1.0));
+        } else if (targetName === 'phased') {
+          look.copy(this.STAGES.PHASED_ARRAY).add(new THREE.Vector3(0, 1.4, 0));
+          pos.copy(this.STAGES.PHASED_ARRAY).add(new THREE.Vector3(0, 2.2, 7.5));
+        } else if (targetName === 'emwave') {
+          look.copy(this.STAGES.EM_WAVE);
+          pos.copy(this.STAGES.EM_WAVE).add(new THREE.Vector3(0, 3.2, 9.2));
+        } else if (targetName === 'indoor') {
+          look.copy(this.STAGES.INDOOR_HOME).add(new THREE.Vector3(0, 1.5, 0));
+          pos.copy(this.STAGES.INDOOR_HOME).add(new THREE.Vector3(4.5, 3.6, 6.8));
+        }
+
+        this.camTransition.targetPos.copy(pos);
+        this.camTransition.targetLook.copy(look);
+        this.camTransition.active = true;
+
+        document.querySelectorAll('.cam-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.cam === targetName);
+        });
+      }
+
+      selectSatellite(index) {
+        this.state.activeSatIndex = index;
+        const sat = this.satellites[index];
+        if (!sat) return;
+        document.getElementById('selected-obj-title').textContent = `Selected Satellite: ${sat.id}`;
+        document.getElementById('selected-obj-tag').textContent = `PLANE ${sat.plane + 1}`;
+        document.getElementById('selected-obj-desc').textContent =
+          `Illustrative LEO satellite in orbital plane ${sat.plane + 1} (${this.state.inclinationDeg}° inclination). Click "Active Sat" camera to inspect closely.`;
+      }
+
+      applyPhase(phaseNum, moveCamera = true) {
+        this.state.phase = Math.max(1, Math.min(9, phaseNum));
+        this.state.downloadMode = (this.state.phase === 8);
+        const data = PHASES_DATA[this.state.phase - 1];
+        if (moveCamera) this.focusCamera(data.camera);
+        if (this.ui) this.ui.syncPhaseUI();
+      }
+
+      /* -----------------------------------------------------------------------
+       * 12-STEP SIMULATED INTERNET REQUEST FLOW
+       * ----------------------------------------------------------------------- */
+      startInternetRequest() {
+        this.state.requestActive = true;
+        this.state.requestStep = 1;
+        this.state.requestTimer = 0;
+        this.state.playing = true;
+        document.getElementById('request-banner').classList.add('visible');
+        this.applyRequestStep(1);
+      }
+
+      stopInternetRequest() {
+        this.state.requestActive = false;
+        document.getElementById('request-banner').classList.remove('visible');
+      }
+
+      applyRequestStep(step) {
+        const steps = [
+          { text: '1. Laptop sends an HTTPS request over indoor Wi-Fi.', phase: 1, dl: false },
+          { text: '2. Home Wi-Fi router forwards packets via Ethernet to the outdoor terminal.', phase: 1, dl: false },
+          { text: '3. Phased-array terminal electronically steers its RF beam toward the LEO satellite.', phase: 2, dl: false },
+          { text: '4. Electromagnetic RF uplink wave propagates at c ≈ 299,792,458 m/s.', phase: 3, dl: false },
+          { text: '5. LEO satellite receives the RF uplink signal.', phase: 4, dl: false },
+          { text: '6. Satellite network routes traffic via optical inter-satellite laser links (or direct).', phase: 6, dl: false },
+          { text: '7. Ground Gateway receives downlink and routes traffic onto terrestrial fiber.', phase: 7, dl: false },
+          { text: '8. Destination web server processes the HTTPS request and generates a response.', phase: 7, dl: true },
+          { text: '9. Response travels back through terrestrial fiber to the Ground Gateway.', phase: 8, dl: true },
+          { text: '10. Satellite network relays the response and transmits the RF downlink.', phase: 8, dl: true },
+          { text: '11. User terminal receives downlink and forwards data to the indoor router.', phase: 9, dl: true },
+          { text: '12. Indoor Wi-Fi delivers website content to the laptop & smartphone!', phase: 9, dl: true }
+        ];
+        const info = steps[step - 1];
+        if (!info) return;
+        document.getElementById('req-step-badge').textContent = `STEP ${step}/12`;
+        document.getElementById('req-step-text').textContent = info.text;
+        this.state.downloadMode = info.dl;
+        this.applyPhase(info.phase, true);
+      }
+
+      /* -----------------------------------------------------------------------
+       * MAIN ANIMATION LOOP
+       * ----------------------------------------------------------------------- */
+      orientBeam(mesh, fromVec, toVec) {
+        const dist = fromVec.distanceTo(toVec);
+        mesh.position.copy(fromVec);
+        mesh.scale.set(1, 1, dist);
+        mesh.lookAt(toVec);
+      }
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+
+        const dt = 0.016 * (this.state.playing ? this.state.speed : 0);
+        this.state.simTime += dt;
+        const t = this.state.simTime;
+
+        // 1. Rotate Earth clouds subtly
+        this.cloudMesh.rotation.y += dt * 0.015;
+
+        // 2. Update Keplerian Satellite Positions & Automatic Handover
+        const periodSec = this.physics.orbitalPeriod(this.state.altitudeKm);
+        // Scale angular speed so orbital motion is smoothly observable in real time
+        const angularSpeed = (2 * Math.PI / periodSec) * 160;
+        const incRad = (this.state.inclinationDeg * Math.PI) / 180;
+
+        let bestSatIdx = this.state.activeSatIndex;
+        let bestDot = -2;
+        const termNorm = this.terminalPos.clone().normalize();
+
+        this.satellites.forEach((sat, idx) => {
+          const angle = sat.phaseOffset + t * angularSpeed;
+          const local = new THREE.Vector3(
+            Math.cos(angle) * this.orbitRadius,
+            0,
+            Math.sin(angle) * this.orbitRadius
+          );
+          local.applyAxisAngle(new THREE.Vector3(1, 0, 0), incRad);
+          local.applyAxisAngle(new THREE.Vector3(0, 1, 0), sat.raan);
+
+          sat.position.copy(local);
+          sat.group.position.copy(local);
+          sat.group.lookAt(0, 0, 0);
+          sat.covMesh.visible = this.state.showCoverage;
+
+          // Evaluate suitability for handover (highest elevation above terminal)
+          const d = local.clone().normalize().dot(termNorm);
+          if (d > bestDot) {
+            bestDot = d;
+            bestSatIdx = idx;
+          }
+          sat.labelEl.classList.remove('active-sat');
+        });
+
+        // Automatic Handover when active satellite moves out of optimal coverage
+        const currentSat = this.satellites[this.state.activeSatIndex];
+        const currentDot = currentSat ? currentSat.position.clone().normalize().dot(termNorm) : -2;
+        if (currentDot < 0.72 && bestSatIdx !== this.state.activeSatIndex) {
+          this.state.activeSatIndex = bestSatIdx;
+          document.getElementById('selected-obj-title').textContent = `Active Satellite: ${this.satellites[bestSatIdx].id}`;
+          document.getElementById('selected-obj-tag').textContent = 'HANDOVER COMPLETE';
+        }
+
+        const activeSat = this.satellites[this.state.activeSatIndex];
+        if (activeSat) activeSat.labelEl.classList.add('active-sat');
+
+        // 3. Update Signal Beams (Uplink, Downlink, ISL, Gateway)
+        this.linksGroup.visible = this.state.showBeams;
+        this.orbitLines.forEach(o => (o.mesh.visible = this.state.showOrbits));
+
+        if (activeSat && this.state.showBeams) {
+          const isDL = this.state.downloadMode;
+          const beamColor = isDL ? 0x10b981 : 0x00f0ff;
+          this.uplinkMat.color.setHex(beamColor);
+          this.orientBeam(this.uplinkBeam, this.terminalPos, activeSat.position);
+
+          // Animate wavefront rings along terminal <-> satellite link
+          this.waveRings.forEach(r => {
+            const p = (t * 0.75 + r.offset) % 1.0;
+            const frac = isDL ? (1.0 - p) : p;
+            r.mesh.position.lerpVectors(this.terminalPos, activeSat.position, frac);
+            r.mesh.lookAt(activeSat.position);
+            r.mesh.material.color.setHex(beamColor);
+            const s = 0.7 + frac * 1.4;
+            r.mesh.scale.setScalar(s);
+          });
+
+          // Multi-hop ISL vs Direct Gateway Path
+          if (this.state.useISLRoute) {
+            const satB = this.satellites[(this.state.activeSatIndex + 1) % this.satellites.length];
+            const satC = this.satellites[(this.state.activeSatIndex + 2) % this.satellites.length];
+            this.islBeam1.visible = true;
+            this.islBeam2.visible = true;
+            this.orientBeam(this.islBeam1, activeSat.position, satB.position);
+            this.orientBeam(this.islBeam2, satB.position, satC.position);
+            this.orientBeam(this.gatewayBeam, satC.position, this.gatewayPos);
+          } else {
+            this.islBeam1.visible = false;
+            this.islBeam2.visible = false;
+            this.orientBeam(this.gatewayBeam, activeSat.position, this.gatewayPos);
+          }
+        }
+
+        // 4. Update Specialized 3D Stages
+        this.updatePhasedArrayVisuals(t);
+        this.updateEMWaveVisuals(t);
+        this.updateIndoorVisuals(t);
+
+        // 5. Update 12-Step Internet Request Timer
+        if (this.state.requestActive && this.state.playing) {
+          this.state.requestTimer += 0.016 * this.state.speed;
+          if (this.state.requestTimer >= 2.6) {
+            this.state.requestTimer = 0;
+            this.state.requestStep++;
+            if (this.state.requestStep > 12) {
+              this.stopInternetRequest();
+            } else {
+              this.applyRequestStep(this.state.requestStep);
+            }
+          }
+        }
+
+        // 6. Smooth Camera Transition
+        if (this.camTransition.active) {
+          this.camera.position.lerp(this.camTransition.targetPos, 0.075);
+          this.controls.target.lerp(this.camTransition.targetLook, 0.075);
+          if (this.camera.position.distanceTo(this.camTransition.targetPos) < 0.08) {
+            this.camTransition.active = false;
+          }
+        }
+
+        this.controls.update();
+        this.renderer.render(this.scene, this.camera);
+        this.updateLabels();
+
+        // Update Telemetry & Lab Canvas
+        if (this.ui) this.ui.updateTelemetry(activeSat);
+        if (this.lab && this.lab.isOpen) this.lab.render(t);
+      }
+    }
+
+    /* =========================================================================
+     * 5. UI CONTROLLER
+     * ========================================================================= */
+    class UIController {
+      constructor(sim) {
+        this.sim = sim;
+        this.buildPhaseList();
+        this.bindEvents();
+        this.syncPhaseUI();
+      }
+
+      buildPhaseList() {
+        const list = document.getElementById('phase-list');
+        list.innerHTML = '';
+        PHASES_DATA.forEach(p => {
+          const btn = document.createElement('button');
+          btn.className = 'phase-item';
+          btn.dataset.phase = p.id;
+          btn.innerHTML = `<span class="phase-num">0${p.id}</span><span class="phase-title">${p.shortTitle}</span>`;
+          btn.addEventListener('click', () => this.sim.applyPhase(p.id, true));
+          list.appendChild(btn);
+        });
+      }
+
+      syncPhaseUI() {
+        const p = PHASES_DATA[this.sim.state.phase - 1];
+        document.getElementById('top-stage-label').textContent = p.title;
+        document.getElementById('phase-progress-text').textContent = `${p.id} / 9`;
+        document.getElementById('phase-progress-bar').style.width = `${(p.id / 9) * 100}%`;
+        document.getElementById('timeline-slider').value = p.id;
+
+        document.querySelectorAll('.phase-item').forEach(el => {
+          el.classList.toggle('active', Number(el.dataset.phase) === p.id);
+        });
+
+        document.getElementById('edu-card-title').textContent = p.title;
+        document.getElementById('edu-content').textContent =
+          this.sim.state.mode === 'beginner' ? p.beginner : p.advanced;
+        document.getElementById('edu-quote').textContent = p.quote;
+
+        const fBox = document.getElementById('edu-formula');
+        if (p.formula) {
+          fBox.style.display = 'block';
+          fBox.textContent = p.formula;
+        } else {
+          fBox.style.display = 'none';
+        }
+      }
+
+      updateTelemetry(activeSat) {
+        const phys = this.sim.physics;
+        const st = this.sim.state;
+        const vel = phys.orbitalVelocity(st.altitudeKm);
+        const periodMin = phys.orbitalPeriod(st.altitudeKm) / 60;
+        const lambdaMm = phys.wavelength(st.freqGHz) * 1000;
+
+        let slantM = st.altitudeKm * 1000;
+        let elDeg = 90;
+        let azDeg = 0;
+        if (activeSat) {
+          const g = phys.computeLinkGeometry(this.sim.terminalPos, activeSat.position, st.altitudeKm);
+          slantM = Math.max(st.altitudeKm * 1000, g.slantRangeM);
+          elDeg = Math.max(5, g.elevationDeg);
+          azDeg = g.azimuthDeg;
+        }
+
+        const oneWayMs = (slantM / phys.C) * 1000;
+        const rttPropMs = oneWayMs * 2;
+        const totalAppMs = rttPropMs + 24.5; // Illustrative routing + processing overhead
+        const fspl = phys.fsplDb(slantM, st.freqGHz);
+
+        document.getElementById('tele-alt').textContent = `${st.altitudeKm.toFixed(0)} km`;
+        document.getElementById('tele-slant').textContent = `${(slantM / 1000).toFixed(1)} km`;
+        document.getElementById('tele-vel').textContent = `${vel.toFixed(0)} m/s`;
+        document.getElementById('tele-period').textContent = `${periodMin.toFixed(1)} min`;
+        document.getElementById('tele-oneway').textContent = `${oneWayMs.toFixed(2)} ms`;
+        document.getElementById('tele-rtt').textContent = `${rttPropMs.toFixed(1)} / ~${totalAppMs.toFixed(0)} ms`;
+        document.getElementById('tele-freq').textContent = `${st.freqGHz.toFixed(1)} GHz / ${lambdaMm.toFixed(1)} mm`;
+        document.getElementById('tele-elaz').textContent = `${elDeg.toFixed(1)}° / ${azDeg.toFixed(0)}°`;
+        document.getElementById('tele-steer').textContent = `${st.steeringAngleDeg.toFixed(0)}°`;
+        document.getElementById('tele-fspl').textContent = `${fspl.toFixed(1)} dB`;
+      }
+
+      bindEvents() {
+        // Play / Pause
+        const btnPlay = document.getElementById('btn-play-pause');
+        btnPlay.addEventListener('click', () => {
+          this.sim.state.playing = !this.sim.state.playing;
+          btnPlay.textContent = this.sim.state.playing ? '⏸ Pause' : '▶ Resume';
+          document.getElementById('sim-status-text').textContent = this.sim.state.playing ? 'RUNNING' : 'PAUSED';
+        });
+
+        // Prev / Next / Reset
+        document.getElementById('btn-prev-stage').addEventListener('click', () => this.sim.applyPhase(this.sim.state.phase - 1, true));
+        document.getElementById('btn-next-stage').addEventListener('click', () => this.sim.applyPhase(this.sim.state.phase + 1, true));
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          this.sim.stopInternetRequest();
+          this.sim.state.altitudeKm = 550;
+          this.sim.state.freqGHz = 12.0;
+          this.sim.state.steeringAngleDeg = 15;
+          this.sim.state.speed = 1.0;
+          this.sim.state.playing = true;
+          document.getElementById('quick-alt').value = 550;
+          document.getElementById('quick-alt-val').textContent = '550 km';
+          document.getElementById('quick-freq').value = 12;
+          document.getElementById('quick-freq-val').textContent = '12.0 GHz';
+          document.getElementById('quick-steer').value = 15;
+          document.getElementById('quick-steer-val').textContent = '15°';
+          this.sim.updateOrbitalRadius();
+          this.sim.applyPhase(4, true);
+        });
+
+        // Speed buttons
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.sim.state.speed = parseFloat(btn.dataset.speed);
+            document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+          });
+        });
+
+        // Timeline scrubber
+        document.getElementById('timeline-slider').addEventListener('input', (e) => {
+          this.sim.applyPhase(parseInt(e.target.value, 10), true);
+        });
+
+        // Quick Sliders
+        document.getElementById('quick-alt').addEventListener('input', (e) => {
+          this.sim.state.altitudeKm = parseFloat(e.target.value);
+          document.getElementById('quick-alt-val').textContent = `${this.sim.state.altitudeKm} km`;
+          this.sim.updateOrbitalRadius();
+        });
+        document.getElementById('quick-freq').addEventListener('input', (e) => {
+          this.sim.state.freqGHz = parseFloat(e.target.value);
+          document.getElementById('quick-freq-val').textContent = `${this.sim.state.freqGHz.toFixed(1)} GHz`;
+        });
+        document.getElementById('quick-steer').addEventListener('input', (e) => {
+          this.sim.state.steeringAngleDeg = parseFloat(e.target.value);
+          document.getElementById('quick-steer-val').textContent = `${this.sim.state.steeringAngleDeg}°`;
+        });
+
+        // Camera Focus Buttons
+        document.querySelectorAll('.cam-btn').forEach(btn => {
+          btn.addEventListener('click', () => this.sim.focusCamera(btn.dataset.cam));
+        });
+
+        // Visibility Toggles
+        const bindToggle = (id, key, labelFn) => {
+          const el = document.getElementById(id);
+          el.addEventListener('click', () => {
+            this.sim.state[key] = !this.sim.state[key];
+            el.classList.toggle('active', this.sim.state[key]);
+            if (labelFn) el.textContent = labelFn(this.sim.state[key]);
+          });
+        };
+        bindToggle('tog-orbits', 'showOrbits');
+        bindToggle('tog-beams', 'showBeams');
+        bindToggle('tog-em', 'showEMFields');
+        bindToggle('tog-labels', 'showLabels');
+        bindToggle('tog-coverage', 'showCoverage');
+        bindToggle('tog-isl', 'useISLRoute', (v) => v ? 'Route: ISL Multi-Hop' : 'Route: Direct Gateway');
+
+        // Beginner / Advanced Mode Toggle
+        const btnBeg = document.getElementById('mode-beginner');
+        const btnAdv = document.getElementById('mode-advanced');
+        btnBeg.addEventListener('click', () => {
+          this.sim.state.mode = 'beginner';
+          btnBeg.classList.add('active');
+          btnAdv.classList.remove('active');
+          this.syncPhaseUI();
+        });
+        btnAdv.addEventListener('click', () => {
+          this.sim.state.mode = 'advanced';
+          btnAdv.classList.add('active');
+          btnBeg.classList.remove('active');
+          this.syncPhaseUI();
+        });
+
+        // 12-Step Request Buttons
+        document.getElementById('btn-start-request').addEventListener('click', () => this.sim.startInternetRequest());
+        document.getElementById('btn-stop-request').addEventListener('click', () => this.sim.stopInternetRequest());
+
+        // Graphics Preset
+        document.getElementById('graphics-preset').addEventListener('change', (e) => {
+          this.sim.setGraphicsPreset(e.target.value);
+        });
+
+        // Fullscreen
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          } else {
+            document.exitFullscreen().catch(() => {});
+          }
+        });
+      }
+    }
+
+    /* =========================================================================
+     * 6. SCIENTIFIC VISUALIZATION LABORATORY (5 INTERACTIVE TABS)
+     * ========================================================================= */
+    class ScientificLab {
+      constructor(sim) {
+        this.sim = sim;
+        this.isOpen = false;
+        this.activeTab = 'em';
+        this.canvas = document.getElementById('lab-canvas');
+        this.ctx = this.canvas.getContext('2d');
+
+        // Lab parameters
+        this.params = {
+          emFreqGHz: 12.0,
+          propDistKm: 750,
+          arrayAngle: 15,
+          arrayElements: 8,
+          arraySpacing: 0.5,
+          orbitAltKm: 550,
+          orbitIncDeg: 53,
+          txPowerDbm: 35,
+          txGainDbi: 32,
+          rxGainDbi: 34,
+          budgetFreqGHz: 12,
+          budgetDistKm: 750,
+          atmLossDb: 1.5,
+          rxSensDbm: -110
+        };
+
+        document.getElementById('btn-open-lab').addEventListener('click', () => this.open());
+        document.getElementById('btn-close-lab').addEventListener('click', () => this.close());
+        document.querySelectorAll('.lab-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.activeTab = btn.dataset.tab;
+            document.querySelectorAll('.lab-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            this.buildControls();
+          });
+        });
+        this.buildControls();
+      }
+
+      open() {
+        this.isOpen = true;
+        document.getElementById('lab-modal').classList.add('open');
+        this.buildControls();
+      }
+
+      close() {
+        this.isOpen = false;
+        document.getElementById('lab-modal').classList.remove('open');
+      }
+
+      addSlider(container, label, key, min, max, step, unit, onChange) {
+        const div = document.createElement('div');
+        div.className = 'lab-slider-group';
+        div.innerHTML = `
+          <div class="lab-slider-top">
+            <span>${label}</span>
+            <span style="font-family:var(--font-mono); color:var(--cyan-bright);" id="val-${key}">${this.params[key]} ${unit}</span>
+          </div>
+          <input type="range" min="${min}" max="${max}" step="${step}" value="${this.params[key]}" />
+        `;
+        const input = div.querySelector('input');
+        input.addEventListener('input', (e) => {
+          this.params[key] = parseFloat(e.target.value);
+          div.querySelector(`#val-${key}`).textContent = `${this.params[key]} ${unit}`;
+          if (onChange) onChange(this.params[key]);
+        });
+        container.appendChild(div);
+      }
+
+      buildControls() {
+        const c = document.getElementById('lab-controls-container');
+        c.innerHTML = '';
+        const note = document.getElementById('lab-note');
+
+        if (this.activeTab === 'em') {
+          this.addSlider(c, 'Carrier Frequency (f)', 'emFreqGHz', 1, 30, 0.5, 'GHz', (v) => {
+            this.sim.state.freqGHz = v;
+          });
+          note.textContent = 'Higher frequencies have shorter wavelengths (λ = c / f). Ku-band satellite links (~12 GHz) have ~25 mm wavelengths, whereas 2.4 GHz Wi-Fi has a ~125 mm wavelength.';
+        } else if (this.activeTab === 'prop') {
+          this.addSlider(c, 'Slant Range Distance (d)', 'propDistKm', 340, 36000, 50, 'km');
+          note.textContent = 'Compare LEO (~550–1,200 km) against Geostationary Orbit (~35,786 km). Free-space propagation delay t = d/c is only one part of total application latency.';
+        } else if (this.activeTab === 'array') {
+          this.addSlider(c, 'Beam Steering Angle (θ₀)', 'arrayAngle', -45, 45, 1, '°', (v) => {
+            this.sim.state.steeringAngleDeg = v;
+          });
+          this.addSlider(c, 'Antenna Elements (N)', 'arrayElements', 2, 16, 1, 'el');
+          this.addSlider(c, 'Element Spacing (d/λ)', 'arraySpacing', 0.25, 1.0, 0.05, 'λ');
+          note.textContent = 'Increasing element count N narrows the main lobe and increases directional gain. Spacing d > 0.5λ can introduce grating lobes at wide steering angles.';
+        } else if (this.activeTab === 'orbit') {
+          this.addSlider(c, 'Orbital Altitude (h)', 'orbitAltKm', 340, 2000, 10, 'km', (v) => {
+            this.sim.state.altitudeKm = v;
+            this.sim.updateOrbitalRadius();
+          });
+          this.addSlider(c, 'Orbital Inclination (i)', 'orbitIncDeg', 0, 98, 1, '°', (v) => {
+            this.sim.state.inclinationDeg = v;
+            this.sim.updateOrbitalRadius();
+          });
+          note.textContent = 'Circular Keplerian mechanics: higher orbits require lower orbital velocity v = √(μ/r) and take longer to complete one revolution T = 2π√(r³/μ).';
+        } else if (this.activeTab === 'budget') {
+          this.addSlider(c, 'Transmit Power (Pt)', 'txPowerDbm', 20, 50, 1, 'dBm');
+          this.addSlider(c, 'Tx + Rx Antenna Gain', 'txGainDbi', 15, 45, 1, 'dBi');
+          this.addSlider(c, 'Frequency (f)', 'budgetFreqGHz', 2, 30, 0.5, 'GHz');
+          this.addSlider(c, 'Slant Range (R)', 'budgetDistKm', 400, 2000, 20, 'km');
+          this.addSlider(c, 'Atmospheric Loss', 'atmLossDb', 0.2, 8.0, 0.2, 'dB');
+          note.textContent = 'Simplified educational link budget: Pr = Pt + Gt + Gr - FSPL - L_atm. Real systems also account for rain fade, polarization mismatch, pointing loss, and noise temperature.';
+        }
+      }
+
+      render(time) {
+        const ctx = this.ctx;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        const phys = this.sim.physics;
+        const readout = document.getElementById('lab-readout');
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Subtle grid
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        for (let y = 0; y < h; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+        if (this.activeTab === 'em') {
+          const f = this.params.emFreqGHz;
+          const lambdaMm = phys.wavelength(f) * 1000;
+          ctx.strokeStyle = '#00f0ff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let x = 0; x < w; x++) {
+            const y = h / 2 + Math.sin((x / w) * f * 2.2 - time * 5) * 75;
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          readout.textContent = `c = f · λ   →   f = ${f.toFixed(1)} GHz  |  λ = ${lambdaMm.toFixed(2)} mm  |  c ≈ 299,792,458 m/s`;
+        } else if (this.activeTab === 'prop') {
+          const dKm = this.params.propDistKm;
+          const oneWayMs = (dKm * 1000 / phys.C) * 1000;
+          const rttMs = oneWayMs * 2;
+          const totalMs = rttMs + 22;
+
+          // Bar comparison
+          const bars = [
+            { label: '1-Way Propagation (d/c)', val: oneWayMs, color: '#00f0ff' },
+            { label: 'Round-Trip Prop. (2d/c)', val: rttMs, color: '#38bdf8' },
+            { label: 'Illustrative Total App RTT', val: totalMs, color: '#f97316' }
+          ];
+          const maxV = Math.max(totalMs, 10);
+          bars.forEach((b, i) => {
+            const y = 55 + i * 75;
+            const bw = Math.max(8, (b.val / maxV) * (w - 220));
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px monospace';
+            ctx.fillText(b.label, 20, y - 8);
+            ctx.fillStyle = b.color;
+            ctx.fillRect(20, y, bw, 28);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(`${b.val.toFixed(2)} ms`, 28 + bw, y + 18);
+          });
+          readout.textContent = `Distance: ${dKm} km  |  1-Way: ${oneWayMs.toFixed(2)} ms  |  RTT Prop: ${rttMs.toFixed(2)} ms  |  Total Est: ${totalMs.toFixed(1)} ms`;
+        } else if (this.activeTab === 'array') {
+          const cx = w / 2, cy = h - 30, maxR = h - 55;
+          const t0Rad = (this.params.arrayAngle * Math.PI) / 180;
+          ctx.strokeStyle = '#f97316';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i <= 180; i++) {
+            const th = -Math.PI / 2 + (i / 180) * Math.PI;
+            const af = phys.arrayFactor(th, t0Rad, this.params.arrayElements, this.params.arraySpacing);
+            const r = af * maxR;
+            const px = cx + r * Math.sin(th);
+            const py = cy - r * Math.cos(th);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          const dPhiDeg = (phys.progressivePhaseShiftRad(this.params.arrayAngle, this.params.arraySpacing) * 180) / Math.PI;
+          readout.textContent = `Δφ = -k·d·sin(θ₀) = ${dPhiDeg.toFixed(1)}°  |  N = ${this.params.arrayElements} elements  |  d = ${this.params.arraySpacing}λ`;
+        } else if (this.activeTab === 'orbit') {
+          const hKm = this.params.orbitAltKm;
+          const v = phys.orbitalVelocity(hKm);
+          const Tmin = phys.orbitalPeriod(hKm) / 60;
+          const cx = w / 2, cy = h / 2;
+          const earthR = 55;
+          const orbitR = earthR + 22 + (hKm / 2000) * 65;
+
+          ctx.fillStyle = '#0b3566';
+          ctx.beginPath(); ctx.arc(cx, cy, earthR, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+          ctx.beginPath(); ctx.arc(cx, cy, orbitR, 0, Math.PI * 2); ctx.stroke();
+
+          const ang = time * (2000 / (Tmin * 60));
+          const sx = cx + Math.cos(ang) * orbitR;
+          const sy = cy + Math.sin(ang) * orbitR;
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.fill();
+          readout.textContent = `Altitude: ${hKm} km  |  v = √(μ/r) = ${v.toFixed(1)} m/s  |  Period T = ${Tmin.toFixed(1)} min`;
+        } else if (this.activeTab === 'budget') {
+          const fspl = phys.fsplDb(this.params.budgetDistKm * 1000, this.params.budgetFreqGHz);
+          const pr = this.params.txPowerDbm + this.params.txGainDbi + this.params.rxGainDbi - fspl - this.params.atmLossDb;
+          const margin = pr - this.params.rxSensDbm;
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '13px monospace';
+          ctx.fillText(`Free-Space Path Loss (FSPL): -${fspl.toFixed(2)} dB`, 24, 65);
+          ctx.fillText(`Received Signal Power (Pr):   ${pr.toFixed(2)} dBm`, 24, 105);
+          ctx.fillText(`Receiver Sensitivity:         ${this.params.rxSensDbm} dBm`, 24, 145);
+          ctx.fillStyle = margin >= 0 ? '#10b981' : '#ef4444';
+          ctx.font = 'bold 16px monospace';
+          ctx.fillText(`LINK MARGIN: ${margin >= 0 ? '+' : ''}${margin.toFixed(2)} dB (${margin >= 0 ? 'LINK CLOSED' : 'LINK LOST'})`, 24, 200);
+          readout.textContent = `FSPL(dB) = 20·log₁₀(4πR/λ) = ${fspl.toFixed(2)} dB  |  Margin = ${margin.toFixed(2)} dB`;
+        }
+      }
+    }
+
+    /* =========================================================================
+     * 7. BOOTSTRAP WITH GRACEFUL FALLBACK
+     * ========================================================================= */
+    window.onload = function () {
+      try {
+        if (typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined') {
+          throw new Error('Three.js or OrbitControls CDN failed to load.');
+        }
+        const testCanvas = document.createElement('canvas');
+        const gl = testCanvas.getContext('webgl') || testCanvas.getContext('experimental-webgl');
+        if (!gl) {
+          throw new Error('WebGL is not supported or disabled in this browser.');
+        }
+        window.starlinkApp = new StarlinkSimulation();
+      } catch (err) {
+        document.getElementById('fallback-reason').textContent = err.message;
+        document.getElementById('fallback-screen').classList.add('visible');
+      }
+    };
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

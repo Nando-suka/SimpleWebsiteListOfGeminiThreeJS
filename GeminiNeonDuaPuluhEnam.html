@@ -1,0 +1,2223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEPTEMBER 11, 2001 — A DAY THAT CHANGED THE WORLD</title>
+
+  <!-- Tailwind CSS for responsive documentary UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cinzel (titles), Cormorant Garamond (editorial), Inter (UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --bg-obsidian: #080a0f;
+      --panel-bg: rgba(11, 14, 21, 0.78);
+      --panel-border: rgba(212, 194, 160, 0.22);
+      --accent-gold: #c9b082;
+      --accent-soft: #9fb2c8;
+      --text-primary: #f1f3f5;
+      --text-muted: #a6b0bf;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-obsidian);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-cinzel { font-family: 'Cinzel', Georgia, serif; }
+    .font-editorial { font-family: 'Cormorant Garamond', Georgia, serif; }
+
+    /* Fullscreen WebGL Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Subtle cinematic vignette & film atmosphere */
+    .cinema-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      background: radial-gradient(circle at center, transparent 52%, rgba(4, 6, 10, 0.62) 100%);
+    }
+
+    /* Scene transition fade curtain */
+    #scene-fade {
+      position: fixed;
+      inset: 0;
+      background: #06080c;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 40;
+      transition: opacity 0.9s ease;
+    }
+
+    /* Glassmorphism documentary panels */
+    .doc-glass {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .doc-btn {
+      background: rgba(20, 25, 36, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e6ebf2;
+      transition: all 0.22s ease;
+    }
+
+    .doc-btn:hover {
+      background: rgba(201, 176, 130, 0.18);
+      border-color: rgba(201, 176, 130, 0.55);
+      color: #ffffff;
+    }
+
+    .doc-btn.active {
+      background: rgba(201, 176, 130, 0.24);
+      border-color: var(--accent-gold);
+      color: #fff8eb;
+    }
+
+    .nav-link {
+      position: relative;
+      color: #b7c0ce;
+      transition: color 0.2s ease;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      color: #f4e6cc;
+    }
+
+    .nav-link.active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -6px;
+      height: 1.5px;
+      background: var(--accent-gold);
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(201, 176, 130, 0.35);
+      border-radius: 999px;
+    }
+
+    /* Smooth panel animations */
+    .fade-in-up {
+      animation: fadeInUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Progress bar shimmer */
+    #chapter-progress-bar {
+      transition: width 0.25s linear;
+    }
+
+    /* Stat card bar */
+    .stat-bar-fill {
+      transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Tooltip for 3D hover */
+    #raycast-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 35;
+      transform: translate(-50%, -130%);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Subtle Cinema Vignette -->
+  <div class="cinema-vignette"></div>
+
+  <!-- Scene Crossfade Curtain -->
+  <div id="scene-fade"></div>
+
+  <!-- 3D Interactive Marker Hover Tooltip -->
+  <div id="raycast-tooltip" class="doc-glass px-3 py-1.5 rounded-lg text-xs tracking-wider uppercase text-amber-100 font-medium">
+    Click to inspect
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- OPENING TITLE OVERLAY                                                 -->
+  <!-- ===================================================================== -->
+  <div id="opening-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-6 bg-gradient-to-b from-black/75 via-black/45 to-black/80 transition-opacity duration-1000">
+    <div class="max-w-3xl space-y-6 fade-in-up">
+      <p class="text-xs sm:text-sm tracking-[0.42em] uppercase text-amber-200/80 font-medium">
+        Interactive 3D Historical Documentary
+      </p>
+      <h1 class="font-cinzel text-4xl sm:text-6xl md:text-7xl font-semibold tracking-[0.14em] text-white drop-shadow-2xl">
+        SEPTEMBER 11, 2001
+      </h1>
+      <div class="w-28 h-px bg-gradient-to-r from-transparent via-amber-200/70 to-transparent mx-auto"></div>
+      <p class="font-editorial italic text-xl sm:text-3xl text-slate-200 tracking-wide">
+        A Day That Changed The World
+      </p>
+      <p class="text-xs sm:text-sm tracking-[0.32em] uppercase text-slate-400">
+        New York City &mdash; United States
+      </p>
+      <p class="text-sm sm:text-base text-slate-300/90 max-w-xl mx-auto leading-relaxed pt-2">
+        An architectural and humanitarian remembrance of the events of September 11, 2001&mdash;honoring the lives lost, the courage of emergency responders, and the enduring resilience of a city and the world.
+      </p>
+      <div class="pt-6 flex flex-wrap items-center justify-center gap-4">
+        <button id="btn-opening-start" class="px-8 py-3.5 rounded-full bg-amber-200/15 hover:bg-amber-200/25 border border-amber-200/60 text-amber-50 font-cinzel text-sm tracking-[0.22em] uppercase transition-all shadow-lg hover:shadow-amber-200/10">
+          Start Documentary
+        </button>
+        <button id="btn-opening-explore" class="px-6 py-3.5 rounded-full doc-btn text-xs tracking-[0.2em] uppercase">
+          Free Exploration
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-400/80 pt-3 tracking-wide">
+        Drag to orbit &bull; Scroll to zoom &bull; Optional ambient audio available in controls
+      </p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION BAR                                                    -->
+  <!-- ===================================================================== -->
+  <header id="top-nav" class="fixed top-0 left-0 right-0 z-30 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 bg-gradient-to-b from-black/80 via-black/50 to-transparent">
+    <div class="flex items-center gap-3 shrink-0 cursor-pointer" id="brand-home">
+      <div class="w-2 h-7 rounded-full bg-amber-200/80"></div>
+      <div>
+        <div class="font-cinzel text-xs sm:text-sm tracking-[0.2em] text-white font-semibold">SEPTEMBER 11, 2001</div>
+        <div class="text-[10px] tracking-[0.22em] uppercase text-slate-400 hidden sm:block">Historical Documentary</div>
+      </div>
+    </div>
+
+    <!-- Main 8 Navigation Sections -->
+    <nav class="hidden xl:flex items-center gap-5 text-[11px] tracking-[0.14em] uppercase font-medium">
+      <button class="nav-link active" data-nav="overview">Historical Overview</button>
+      <button class="nav-link" data-nav="timeline">September 11 Timeline</button>
+      <button class="nav-link" data-nav="wtc">World Trade Center</button>
+      <button class="nav-link" data-nav="emergency">Emergency Response</button>
+      <button class="nav-link" data-nav="humanitarian">Humanitarian Impact</button>
+      <button class="nav-link" data-nav="gallery">Historical Gallery</button>
+      <button class="nav-link" data-nav="global">Global Consequences</button>
+      <button class="nav-link" data-nav="memorial">Memorial</button>
+    </nav>
+
+    <!-- Right status readout: Historical Clock & Mobile Nav -->
+    <div class="flex items-center gap-3">
+      <div class="doc-glass px-3 py-1.5 rounded-lg text-right">
+        <div id="doc-date-display" class="text-[10px] tracking-[0.18em] uppercase text-amber-200/90 font-medium">PRE-SEPTEMBER 11, 2001</div>
+        <div id="doc-time-display" class="text-xs font-mono text-slate-200">08:00 AM EDT</div>
+      </div>
+      <button id="btn-mobile-menu" class="xl:hidden doc-btn p-2 rounded-lg text-xs" aria-label="Menu">
+        &#9776;
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div id="mobile-nav-drawer" class="fixed top-16 right-4 z-40 doc-glass rounded-xl p-3 hidden flex-col gap-1.5 w-60 text-xs tracking-wider uppercase">
+    <button class="text-left px-3 py-2 rounded-lg hover:bg-white/10" data-nav="overview">Historical Overview</button>
+    <button class="text-left px-3 py-2 rounded-lg hover:bg-white/10" data-nav="timeline">September 11 Timeline</button>
+    <button class="text-left px-3 py-2 rounded-lg hover:bg-white/10" data-nav="wtc">World Trade Center</button>
+    <button class="text-left px-3 py-2 rounded-lg hover:bg-white/10" data-nav="emergency">Emergency Response</button>
+    <button class="text-left px-3 py-2 rounded-lg hover:bg-white/10" data-nav="humanitarian">Humanitarian Impact</button>
+    <button class="text-left px-3 py-2 rounded-lg hover:bg-white/10" data-nav="gallery">Historical Gallery</button>
+    <button class="text-left px-3 py-2 rounded-lg hover:bg-white/10" data-nav="global">Global Consequences</button>
+    <button class="text-left px-3 py-2 rounded-lg hover:bg-white/10" data-nav="memorial">Memorial</button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- DOCUMENTARY NARRATION PANEL (LEFT)                                    -->
+  <!-- ===================================================================== -->
+  <aside id="narration-panel" class="fixed left-4 sm:left-6 top-20 z-20 w-[calc(100vw-2rem)] sm:w-[390px] max-h-[calc(100vh-14.5rem)] overflow-y-auto doc-glass rounded-2xl p-5 sm:p-6 transition-all duration-500">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <span id="chapter-badge" class="text-[10px] tracking-[0.24em] uppercase text-amber-200/90 font-semibold">
+        Chapter 1 of 8
+      </span>
+      <button id="btn-toggle-panel" class="text-[11px] text-slate-400 hover:text-white transition" title="Minimize/Expand Panel">
+        Hide
+      </button>
+    </div>
+
+    <h2 id="chapter-title" class="font-cinzel text-lg sm:text-xl text-white tracking-wide leading-snug mb-1">
+      New York Before September 11
+    </h2>
+    <p id="chapter-subtitle" class="font-editorial italic text-sm text-amber-100/80 mb-3">
+      Lower Manhattan &bull; The Original World Trade Center
+    </p>
+
+    <!-- Chapter Auto-Advance Progress Bar -->
+    <div class="w-full h-1 bg-white/10 rounded-full overflow-hidden mb-4">
+      <div id="chapter-progress-bar" class="h-full bg-amber-200/80 w-0"></div>
+    </div>
+
+    <div id="chapter-body" class="space-y-3 text-xs sm:text-[13px] leading-relaxed text-slate-200/95">
+      <!-- Populated dynamically -->
+    </div>
+
+    <!-- Key Historical Facts Box -->
+    <div id="chapter-facts" class="mt-4 pt-3 border-t border-white/10 space-y-1.5 text-[11px] text-slate-300">
+      <!-- Populated dynamically -->
+    </div>
+
+    <!-- Interactive prompt for Chapter 5 -->
+    <div id="ch5-hint" class="hidden mt-4 p-3 rounded-xl bg-amber-200/10 border border-amber-200/30 text-[11px] text-amber-100">
+      <strong>Interactive 3D Scene:</strong> Click the glowing responder beacons (FDNY, NYPD, PAPD, EMS, Volunteers) in the 3D scene to read dedicated historical accounts.
+    </div>
+
+    <!-- Quick Action Buttons inside Panel -->
+    <div class="mt-4 flex flex-wrap gap-2">
+      <button id="btn-open-humanitarian" class="hidden px-3 py-1.5 rounded-lg bg-amber-200/15 border border-amber-200/40 text-[11px] text-amber-100 hover:bg-amber-200/25 transition">
+        View Verified Impact Statistics
+      </button>
+      <button id="btn-open-gallery-inline" class="px-3 py-1.5 rounded-lg doc-btn text-[11px]">
+        Archival Photographs
+      </button>
+    </div>
+  </aside>
+
+  <!-- Minimized Panel Restore Button -->
+  <button id="btn-restore-panel" class="hidden fixed left-4 sm:left-6 top-20 z-20 doc-glass px-4 py-2 rounded-xl text-xs tracking-wider uppercase text-amber-100 hover:bg-white/10">
+    Show Narration
+  </button>
+
+  <!-- ===================================================================== -->
+  <!-- CLOSING MEMORIAL TRIBUTE BANNER (CHAPTER 8)                           -->
+  <!-- ===================================================================== -->
+  <div id="closing-tribute" class="hidden fixed inset-x-0 bottom-36 z-20 pointer-events-none flex justify-center px-6">
+    <div class="doc-glass px-8 py-5 rounded-2xl max-w-2xl text-center border-amber-200/30 fade-in-up">
+      <p class="font-editorial italic text-lg sm:text-2xl text-amber-50 leading-relaxed">
+        &ldquo;Remembering the lives lost. Honoring the courage of those who helped. Preserving history for future generations.&rdquo;
+      </p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- RESPONDER DETAIL CARD MODAL (CHAPTER 5 3D CLICK)                      -->
+  <!-- ===================================================================== -->
+  <div id="responder-modal" class="hidden fixed right-4 sm:right-6 top-20 z-30 w-[calc(100vw-2rem)] sm:w-80 doc-glass rounded-2xl p-5 border-amber-200/35 fade-in-up">
+    <div class="flex items-start justify-between gap-2 mb-2">
+      <div>
+        <div id="resp-agency" class="text-[10px] tracking-[0.22em] uppercase text-amber-200 font-semibold">AGENCY</div>
+        <h3 id="resp-title" class="font-cinzel text-base text-white mt-0.5">Emergency Responders</h3>
+      </div>
+      <button id="btn-close-responder" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+    </div>
+    <p id="resp-desc" class="text-xs leading-relaxed text-slate-200/95 mb-3"></p>
+    <div id="resp-stat" class="p-2.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-amber-100/90"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- HUMANITARIAN IMPACT OVERLAY MODAL (CHAPTER 6)                         -->
+  <!-- ===================================================================== -->
+  <div id="humanitarian-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+    <div class="doc-glass rounded-2xl max-w-4xl w-full max-h-[88vh] overflow-y-auto p-6 sm:p-8 border-amber-200/30">
+      <div class="flex items-start justify-between gap-4 border-b border-white/10 pb-4 mb-6">
+        <div>
+          <div class="text-[11px] tracking-[0.26em] uppercase text-amber-200/90">Chapter 6 &bull; Verified Historical Record</div>
+          <h2 class="font-cinzel text-2xl sm:text-3xl text-white mt-1">The Human Impact of September 11</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">
+            Each number represents individual lives, families, and communities forever changed.
+          </p>
+        </div>
+        <button id="btn-close-humanitarian" class="doc-btn px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider">Close</button>
+      </div>
+
+      <!-- Primary Verified Statistics Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+          <div class="text-[10px] tracking-[0.2em] uppercase text-slate-400">Lives Lost on 9/11</div>
+          <div class="font-cinzel text-3xl text-amber-100 mt-1 stat-counter" data-target="2977">2,977</div>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+            2,753 at the World Trade Center, 184 at the Pentagon, and 40 aboard Flight 93 in Shanksville, Pennsylvania (excluding the 19 hijackers).
+          </p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+          <div class="text-[10px] tracking-[0.2em] uppercase text-slate-400">Emergency Responders Lost</div>
+          <div class="font-cinzel text-3xl text-amber-100 mt-1 stat-counter" data-target="412">412</div>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+            343 FDNY firefighters &amp; paramedics, 37 Port Authority Police (PAPD), 23 NYPD officers, 8 private EMS personnel, and 1 NY Fire Patrolman.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+          <div class="text-[10px] tracking-[0.2em] uppercase text-slate-400">Injured on September 11</div>
+          <div class="font-cinzel text-3xl text-amber-100 mt-1">6,000+</div>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+            Thousands of civilians and responders treated for trauma, burns, smoke inhalation, and acute respiratory injuries across New York hospitals.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+          <div class="text-[10px] tracking-[0.2em] uppercase text-slate-400">Unidentified WTC Victims</div>
+          <div class="font-cinzel text-3xl text-amber-100 mt-1">~1,103</div>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+            Approximately 40% of World Trade Center victims remain unidentified despite ongoing forensic DNA efforts by the NYC Office of Chief Medical Examiner.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+          <div class="text-[10px] tracking-[0.2em] uppercase text-slate-400">Long-Term Illness Deaths</div>
+          <div class="font-cinzel text-3xl text-amber-100 mt-1">9,000+</div>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+            Subsequent deaths among responders and survivors linked to toxic dust exposure, respiratory diseases, and 9/11-related cancers (WTC Health Program).
+          </p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+          <div class="text-[10px] tracking-[0.2em] uppercase text-slate-400">Children Who Lost a Parent</div>
+          <div class="font-cinzel text-3xl text-amber-100 mt-1">3,000+</div>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+            Over 3,000 children lost a parent on September 11, including more than 100 children born after their fathers were killed in the attacks.
+          </p>
+        </div>
+      </div>
+
+      <!-- Respectful Visual Breakdown -->
+      <div class="p-5 rounded-xl bg-white/[0.03] border border-white/10 space-y-3 mb-5">
+        <div class="text-xs tracking-[0.18em] uppercase text-amber-200/90 font-medium">
+          Breakdown of Lives Lost by Location (2,977 Total Victims)
+        </div>
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <div class="flex justify-between text-slate-300 mb-1">
+              <span>World Trade Center &amp; Flights 11 / 175</span>
+              <span class="font-mono">2,753 (92.5%)</span>
+            </div>
+            <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+              <div class="stat-bar-fill h-full bg-amber-200/80" style="width: 92.5%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-slate-300 mb-1">
+              <span>The Pentagon &amp; Flight 77</span>
+              <span class="font-mono">184 (6.2%)</span>
+            </div>
+            <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+              <div class="stat-bar-fill h-full bg-slate-300/80" style="width: 6.2%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-slate-300 mb-1">
+              <span>Shanksville, PA &mdash; Flight 93</span>
+              <span class="font-mono">40 (1.3%)</span>
+            </div>
+            <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+              <div class="stat-bar-fill h-full bg-slate-400/80" style="width: 1.3%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-slate-400 leading-relaxed">
+        Sources: National September 11 Memorial &amp; Museum, 9/11 Commission Report, NYC Office of Chief Medical Examiner, and CDC/NIOSH World Trade Center Health Program.
+      </p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- HISTORICAL IMAGE GALLERY MODAL                                        -->
+  <!-- ===================================================================== -->
+  <div id="gallery-modal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+    <div class="doc-glass rounded-2xl max-w-5xl w-full max-h-[88vh] overflow-y-auto p-6 sm:p-8 border-amber-200/30">
+      <div class="flex items-start justify-between gap-4 border-b border-white/10 pb-4 mb-6">
+        <div>
+          <div class="text-[11px] tracking-[0.26em] uppercase text-amber-200/90">Public Domain Historical Archive</div>
+          <h2 class="font-cinzel text-2xl sm:text-3xl text-white mt-1">Archival Photograph Gallery</h2>
+          <p class="text-xs text-slate-400 mt-1">
+            Verified historical records from U.S. Federal archives (FEMA, National Park Service, U.S. Navy, Library of Congress) and Wikimedia Commons.
+          </p>
+        </div>
+        <button id="btn-close-gallery" class="doc-btn px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider">Close</button>
+      </div>
+
+      <div id="gallery-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Populated by JS with graceful fallback reference cards -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM INTERACTIVE TIMELINE & DOCUMENTARY CONTROL DOCK                -->
+  <!-- ===================================================================== -->
+  <footer id="bottom-dock" class="fixed bottom-0 left-0 right-0 z-30 px-4 sm:px-6 pb-3 pt-6 bg-gradient-to-t from-black/90 via-black/70 to-transparent">
+    <!-- Interactive Horizontal Timeline (6 Milestones) -->
+    <div class="max-w-5xl mx-auto mb-3">
+      <div class="flex items-center justify-between gap-1 sm:gap-2 overflow-x-auto pb-1">
+        <button class="timeline-node flex-1 min-w-[115px] text-left px-3 py-1.5 rounded-lg doc-btn active" data-timeline="0">
+          <div class="text-[9px] tracking-[0.16em] uppercase text-amber-200/80">1966 &ndash; 2001</div>
+          <div class="text-[11px] font-medium truncate">Before Sept 11</div>
+        </button>
+        <button class="timeline-node flex-1 min-w-[115px] text-left px-3 py-1.5 rounded-lg doc-btn" data-timeline="1">
+          <div class="text-[9px] tracking-[0.16em] uppercase text-amber-200/80">Sept 11, 2001</div>
+          <div class="text-[11px] font-medium truncate">September 11</div>
+        </button>
+        <button class="timeline-node flex-1 min-w-[115px] text-left px-3 py-1.5 rounded-lg doc-btn" data-timeline="2">
+          <div class="text-[9px] tracking-[0.16em] uppercase text-amber-200/80">Sept 11 &ndash; 14</div>
+          <div class="text-[11px] font-medium truncate">Emergency Response</div>
+        </button>
+        <button class="timeline-node flex-1 min-w-[115px] text-left px-3 py-1.5 rounded-lg doc-btn" data-timeline="3">
+          <div class="text-[9px] tracking-[0.16em] uppercase text-amber-200/80">2001 &ndash; 2002</div>
+          <div class="text-[11px] font-medium truncate">Recovery &amp; Investigation</div>
+        </button>
+        <button class="timeline-node flex-1 min-w-[115px] text-left px-3 py-1.5 rounded-lg doc-btn" data-timeline="4">
+          <div class="text-[9px] tracking-[0.16em] uppercase text-amber-200/80">2004 &ndash; 2011</div>
+          <div class="text-[11px] font-medium truncate">Memorial Development</div>
+        </button>
+        <button class="timeline-node flex-1 min-w-[115px] text-left px-3 py-1.5 rounded-lg doc-btn" data-timeline="5">
+          <div class="text-[9px] tracking-[0.16em] uppercase text-amber-200/80">2011 &ndash; Present</div>
+          <div class="text-[11px] font-medium truncate">Present Day</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Control Bar -->
+    <div class="max-w-5xl mx-auto doc-glass rounded-xl px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- Playback Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-start-doc" class="doc-btn px-3 py-1.5 rounded-lg text-[11px] font-medium uppercase tracking-wider">
+          Start Documentary
+        </button>
+        <button id="btn-prev-chapter" class="doc-btn px-2.5 py-1.5 rounded-lg text-xs" title="Previous Chapter">
+          &larr; Prev
+        </button>
+        <button id="btn-play-pause" class="doc-btn px-3 py-1.5 rounded-lg text-xs font-medium min-w-[76px]">
+          Pause
+        </button>
+        <button id="btn-next-chapter" class="doc-btn px-2.5 py-1.5 rounded-lg text-xs" title="Next Chapter">
+          Next &rarr;
+        </button>
+      </div>
+
+      <!-- Camera Selector & Utility Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <select id="camera-select" class="doc-btn px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900/90 focus:outline-none cursor-pointer" aria-label="Camera View">
+          <option value="0">1. Wide Aerial Manhattan Overview</option>
+          <option value="1">2. Historical Skyline Perspective</option>
+          <option value="2">3. Street-Level City Perspective</option>
+          <option value="3">4. Distant Documentary Perspective</option>
+          <option value="4">5. Emergency Response Overview</option>
+          <option value="5">6. Memorial Close-Up</option>
+          <option value="6">7. Modern Manhattan Panoramic View</option>
+        </select>
+
+        <button id="btn-sound-toggle" class="doc-btn px-3 py-1.5 rounded-lg text-[11px] uppercase tracking-wider">
+          Sound: Off
+        </button>
+
+        <button id="btn-fullscreen" class="doc-btn px-2.5 py-1.5 rounded-lg text-[11px] uppercase tracking-wider">
+          Fullscreen
+        </button>
+
+        <button id="btn-overview" class="doc-btn px-2.5 py-1.5 rounded-lg text-[11px] uppercase tracking-wider">
+          Overview
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC & THREE.JS ENGINE                                   -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===================================================================
+         1. HISTORICAL DATA: CHAPTERS, TIMELINE, CAMERA PRESETS, ARCHIVES
+         =================================================================== */
+
+      const CHAPTERS = [
+        {
+          id: 0,
+          badge: 'Chapter 1 of 8',
+          title: 'New York Before September 11',
+          subtitle: 'Lower Manhattan &bull; The Original World Trade Center',
+          dateLabel: 'BEFORE SEPTEMBER 11, 2001',
+          timeLabel: '08:00 AM EDT',
+          scene: 'historical',
+          cameraPreset: 0,
+          duration: 24,
+          sky: { zenith: 0x1b4f8a, horizon: 0x89b4d9, ground: 0x2a3542, sunColor: 0xfff5e4, sunIntensity: 1.35, fogColor: 0x7ea6cc, fogDensity: 0.0022 },
+          body: [
+            'Designed by architect Minoru Yamasaki and structural engineer Leslie Robertson, the original World Trade Center opened in April 1973 as a defining symbol of international commerce and architectural ambition.',
+            'Rising 1,368 feet (North Tower, 1 WTC) and 1,362 feet (South Tower, 2 WTC) above Austin J. Tobin Plaza, the Twin Towers housed over 430 companies across 10 million square feet of office space, with their own ZIP code: 10048.',
+            'Each weekday, roughly 50,000 people worked inside the complex and another 140,000 passed through its concourse and PATH transit hub. For nearly three decades, the twin aluminum-clad silhouettes anchored the Lower Manhattan skyline.'
+          ],
+          facts: [
+            'Construction: 1966 &ndash; 1973 (110 stories each)',
+            'North Tower Spire: 360 ft broadcast antenna added in 1979',
+            'Plaza Centerpiece: Fritz Koenig&rsquo;s bronze sculpture, The Sphere'
+          ],
+          timelineIndex: 0
+        },
+        {
+          id: 1,
+          badge: 'Chapter 2 of 8',
+          title: 'The Morning of September 11, 2001',
+          subtitle: 'Tuesday Morning &bull; Clear Skies Over New York',
+          dateLabel: 'SEPTEMBER 11, 2001',
+          timeLabel: '08:30 AM EDT',
+          scene: 'historical',
+          cameraPreset: 2,
+          duration: 22,
+          sky: { zenith: 0x164c8f, horizon: 0x91bce0, ground: 0x2b3643, sunColor: 0xfff7e8, sunIntensity: 1.4, fogColor: 0x8cb3d6, fogDensity: 0.0018 },
+          body: [
+            'Tuesday, September 11, 2001 dawned with remarkably clear, cloudless blue skies and crisp autumn air across the northeastern United States. It was also Primary Election Day in New York City.',
+            'Along West Street, Church Street, and Broadway, commuters emerged from subway stations and ferries. Yellow cabs moved steadily through Lower Manhattan as offices opened, children walked to school, and the city began an ordinary workday.',
+            'At 8:46 AM EDT, that ordinary morning was shattered forever.'
+          ],
+          facts: [
+            'Weather: Clear skies, visibility 10 miles, 68&deg;F (20&deg;C)',
+            '08:46 AM EDT: First strike at the North Tower (1 WTC)',
+            '09:03 AM EDT: Second strike at the South Tower (2 WTC)'
+          ],
+          timelineIndex: 1
+        },
+        {
+          id: 2,
+          badge: 'Chapter 3 of 8',
+          title: 'The World Trade Center Tragedy',
+          subtitle: 'A City Transformed &bull; Mobilization &amp; Courage',
+          dateLabel: 'SEPTEMBER 11, 2001',
+          timeLabel: '09:15 AM EDT',
+          scene: 'historical',
+          cameraPreset: 1,
+          duration: 24,
+          sky: { zenith: 0x2c435c, horizon: 0x7c8691, ground: 0x26292e, sunColor: 0xdfd3c3, sunIntensity: 1.0, fogColor: 0x6f7782, fogDensity: 0.0038 },
+          body: [
+            'Within minutes, thick columns of smoke rose above Lower Manhattan, visible for miles across New York Harbor, Brooklyn, and New Jersey. Confusion and disbelief swept through the streets.',
+            'Inside the towers, thousands of office workers assisted one another down crowded stairwells in one of the largest civilian evacuations in history. Over 14,000 people safely escaped the complex.',
+            'Simultaneously, hundreds of FDNY firefighters, NYPD officers, Port Authority Police, and EMS medics rushed toward the World Trade Center, ascending the stairwells to guide civilians to safety.'
+          ],
+          facts: [
+            'Evacuation: Over 14,000 civilians escaped the Twin Towers',
+            'Response: Largest mobilization in FDNY and NYPD history',
+            'National Ground Stop: FAA halted all U.S. civilian air traffic at 9:42 AM'
+          ],
+          timelineIndex: 1
+        },
+        {
+          id: 3,
+          badge: 'Chapter 4 of 8',
+          title: 'The Collapse and the Human Tragedy',
+          subtitle: 'Distant Documentary View &bull; A Changed Skyline',
+          dateLabel: 'SEPTEMBER 11, 2001',
+          timeLabel: '10:28 AM EDT',
+          scene: 'historical',
+          cameraPreset: 3,
+          duration: 26,
+          sky: { zenith: 0x3b4048, horizon: 0x858482, ground: 0x2d2d2f, sunColor: 0xc9c2b8, sunIntensity: 0.78, fogColor: 0x7c7b79, fogDensity: 0.0052 },
+          body: [
+            'At 9:59 AM, after burning for 56 minutes, the South Tower collapsed. Twenty-nine minutes later, at 10:28 AM, the North Tower fell. Later that afternoon, at 5:20 PM, 7 World Trade Center also collapsed.',
+            'An immense pall of dust and ash enveloped Lower Manhattan, turning daylight into twilight. In the span of less than two hours, the skyline of New York City had been permanently altered.',
+            'With bridges and tunnels closed, hundreds of tugboats, ferries, and private vessels converged on Manhattan&rsquo;s piers in an extraordinary spontaneous maritime evacuation, carrying an estimated 500,000 people to safety across the harbor.'
+          ],
+          facts: [
+            '09:59 AM: Collapse of South Tower (2 WTC)',
+            '10:28 AM: Collapse of North Tower (1 WTC)',
+            'Maritime Rescue: ~500,000 evacuated by boat in under 9 hours'
+          ],
+          timelineIndex: 1
+        },
+        {
+          id: 4,
+          badge: 'Chapter 5 of 8',
+          title: 'Emergency Response and Rescue Operations',
+          subtitle: 'Interactive Staging Area &bull; Service &amp; Sacrifice',
+          dateLabel: 'SEPTEMBER 11 &ndash; 14, 2001',
+          timeLabel: 'RESCUE OPERATIONS',
+          scene: 'historical',
+          cameraPreset: 4,
+          duration: 28,
+          sky: { zenith: 0x333e4c, horizon: 0x767c85, ground: 0x22262b, sunColor: 0xd8cec0, sunIntensity: 0.9, fogColor: 0x6b717a, fogDensity: 0.0040 },
+          body: [
+            'In the immediate aftermath, Lower Manhattan became the focal point of an unprecedented search, rescue, and recovery effort. Firefighters, police officers, paramedics, ironworkers, and structural engineers worked around the clock.',
+            'Temporary triage centers and command posts lined West Street and nearby parks. Volunteers from across New York and the nation arrived with water, medical supplies, and support.',
+            'Recovery operations at Ground Zero continued for nearly nine months, concluding formally on May 30, 2002.'
+          ],
+          facts: [
+            'Click the glowing 3D responder markers to inspect agency roles',
+            'Recovery Duration: September 11, 2001 &ndash; May 30, 2002',
+            'Over 90,000 workers and volunteers assisted at the site'
+          ],
+          timelineIndex: 2
+        },
+        {
+          id: 5,
+          badge: 'Chapter 6 of 8',
+          title: 'The Human Impact',
+          subtitle: 'Verified Record &bull; Lives Remembered',
+          dateLabel: 'SEPTEMBER 11, 2001 &amp; BEYOND',
+          timeLabel: 'MEMORIAL VIGIL',
+          scene: 'historical',
+          cameraPreset: 4,
+          duration: 26,
+          sky: { zenith: 0x162030, horizon: 0x3d4859, ground: 0x14171d, sunColor: 0xe6c8a0, sunIntensity: 0.65, fogColor: 0x2c3442, fogDensity: 0.0036 },
+          body: [
+            'In total, 2,977 innocent people from more than 90 nations lost their lives on September 11, 2001: 2,753 at the World Trade Center, 184 at the Pentagon, and 40 aboard Flight 93.',
+            'Among the dead were 412 emergency responders who gave their lives trying to save others. Over 6,000 people were injured on the day, and more than 3,000 children lost a parent.',
+            'The humanitarian toll did not end in 2001. Thousands of responders, recovery workers, and Lower Manhattan residents have since suffered severe respiratory illnesses, cancers, and psychological trauma.'
+          ],
+          facts: [
+            '2,977 victims from over 90 countries killed on September 11',
+            '412 emergency responders lost on 9/11 (343 FDNY, 37 PAPD, 23 NYPD, 9 EMS/Patrol)',
+            '9,000+ subsequent deaths linked to 9/11-related illnesses'
+          ],
+          timelineIndex: 3
+        },
+        {
+          id: 6,
+          badge: 'Chapter 7 of 8',
+          title: 'The World After September 11',
+          subtitle: 'Global Security, Diplomacy &amp; Historical Legacy',
+          dateLabel: '2001 &ndash; PRESENT',
+          timeLabel: 'GLOBAL IMPACT',
+          scene: 'historical',
+          cameraPreset: 0,
+          duration: 26,
+          sky: { zenith: 0x223854, horizon: 0x6f839c, ground: 0x1e2530, sunColor: 0xebd9c3, sunIntensity: 0.95, fogColor: 0x64778e, fogDensity: 0.0028 },
+          body: [
+            'The attacks of September 11 reshaped domestic policy and international relations for decades. In the United States, Congress passed the USA PATRIOT Act, established the Transportation Security Administration (TSA), and created the Department of Homeland Security (DHS).',
+            'International aviation security was permanently transformed through reinforced cockpit doors, federalized passenger screening, and global intelligence sharing.',
+            'NATO invoked Article 5&mdash;collective defense&mdash;for the first time in its history. The United States and coalition partners launched military operations in Afghanistan in October 2001, initiating the broader Global War on Terror and reshaping geopolitics across the Middle East and beyond.'
+          ],
+          facts: [
+            'Nov 2001: Aviation and Transportation Security Act creates TSA',
+            'Nov 2002: Department of Homeland Security (DHS) established',
+            'Oct 2001: Coalition intervention in Afghanistan begins'
+          ],
+          timelineIndex: 4
+        },
+        {
+          id: 7,
+          badge: 'Chapter 8 of 8',
+          title: 'Remembrance and Memorial',
+          subtitle: 'Reflecting Absence &bull; One World Trade Center',
+          dateLabel: 'PRESENT DAY',
+          timeLabel: 'NATIONAL 9/11 MEMORIAL',
+          scene: 'modern',
+          cameraPreset: 5,
+          duration: 32,
+          sky: { zenith: 0x1a2b4c, horizon: 0xc48b63, ground: 0x1a1e26, sunColor: 0xffcfa0, sunIntensity: 1.15, fogColor: 0x6b6068, fogDensity: 0.0020 },
+          body: [
+            'Today, the 16-acre World Trade Center site stands as a place of quiet remembrance and renewed life. Designed by Michael Arad and Peter Walker, the National September 11 Memorial&mdash;titled "Reflecting Absence"&mdash;opened on September 11, 2011.',
+            'Two vast recessed black-granite reflecting pools occupy the exact footprints of the North and South Towers, fed by the largest man-made waterfalls in North America. Around their bronze parapets, the names of all 2,983 victims of the 2001 and 1993 attacks are inscribed.',
+            'Surrounded by over 400 Swamp White Oak trees, the Memorial Museum Pavilion, the Oculus, and the 1,776-foot One World Trade Center, the site preserves memory for future generations.'
+          ],
+          facts: [
+            'Memorial Dedicated: September 11, 2011 (10th Anniversary)',
+            'One World Trade Center: 1,776 ft (opened November 2014)',
+            'Survivor Tree: A Callery pear tree recovered from the rubble now thrives on the plaza'
+          ],
+          timelineIndex: 5
+        }
+      ];
+
+      const CAMERA_PRESETS = [
+        { name: 'Wide Aerial Manhattan Overview', pos: [145, 115, 165], target: [0, 26, 0], scene: 'historical' },
+        { name: 'Historical Skyline Perspective', pos: [115, 48, 125], target: [0, 38, 0], scene: 'historical' },
+        { name: 'Street-Level City Perspective', pos: [42, 8.5, 58], target: [-6, 36, -6], scene: 'historical' },
+        { name: 'Distant Documentary Perspective', pos: [215, 62, 225], target: [0, 24, 0], scene: 'historical' },
+        { name: 'Emergency Response Overview', pos: [52, 26, 62], target: [18, 4, 24], scene: 'historical' },
+        { name: 'Memorial Close-Up', pos: [38, 22, 46], target: [-6, 2, 0], scene: 'modern' },
+        { name: 'Modern Manhattan Panoramic View', pos: [140, 95, 155], target: [0, 34, 0], scene: 'modern' }
+      ];
+
+      const TIMELINE_TO_CHAPTER = [0, 1, 4, 5, 6, 7];
+
+      const RESPONDER_DATA = {
+        FDNY: {
+          agency: 'FDNY',
+          title: 'Fire Department of New York',
+          desc: 'Hundreds of FDNY firefighters, officers, and paramedics responded to the World Trade Center within minutes of the first strike, climbing dozens of stories carrying heavy gear to rescue trapped civilians.',
+          stat: '343 FDNY members gave their lives on September 11, 2001.'
+        },
+        NYPD: {
+          agency: 'NYPD',
+          title: 'New York City Police Department',
+          desc: 'NYPD officers, Emergency Service Unit (ESU) teams, and aviation units coordinated street evacuations, perimeter security, and inside-tower rescue operations across Lower Manhattan.',
+          stat: '23 NYPD officers died in the line of duty on September 11.'
+        },
+        PAPD: {
+          agency: 'PAPD',
+          title: 'Port Authority Police Department',
+          desc: 'Responsible for the World Trade Center complex and PATH transit hub, PAPD officers were among the very first inside the towers guiding commuters and office workers to safety.',
+          stat: '37 PAPD officers lost their lives on September 11.'
+        },
+        EMS: {
+          agency: 'EMS',
+          title: 'Emergency Medical Services',
+          desc: 'FDNY EMS and private hospital ambulance crews established immediate triage zones along West Street and Vesey Street, treating thousands of injured civilians and responders.',
+          stat: '8 private EMS personnel and FDNY paramedics were lost on 9/11.'
+        },
+        VOLUNTEERS: {
+          agency: 'COMMUNITY',
+          title: 'Civilian Volunteers & Maritime Crews',
+          desc: 'Ironworkers, construction crews, nurses, harbor ferry captains, and everyday New Yorkers volunteered immediately—evacuating ~500,000 people by water and supporting months of recovery.',
+          stat: 'Over 90,000 workers and volunteers assisted in the aftermath.'
+        }
+      };
+
+      const ARCHIVAL_GALLERY = [
+        {
+          title: 'The Original World Trade Center Twin Towers',
+          date: 'March 2001',
+          source: 'Wikimedia Commons / Public Domain Archive',
+          caption: 'The North and South Towers rising above Lower Manhattan six months prior to September 11, 2001.',
+          url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/World_Trade_Center_2001.jpg/800px-World_Trade_Center_2001.jpg'
+        },
+        {
+          title: 'Lower Manhattan Skyline Before September 11',
+          date: '2000',
+          source: 'National Park Service / Public Domain',
+          caption: 'View of the Financial District and World Trade Center complex from New York Harbor.',
+          url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/World_Trade_Center%2C_New_York_City_-_aerial_view_%28March_2001%29.jpg/800px-World_Trade_Center%2C_New_York_City_-_aerial_view_%28March_2001%29.jpg'
+        },
+        {
+          title: 'Emergency Response & Smoke Over Lower Manhattan',
+          date: 'September 11, 2001',
+          source: 'U.S. Navy / Public Domain',
+          caption: 'Distant view of smoke rising over Lower Manhattan as emergency services mobilized across the city.',
+          url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/UA_Flight_175_hits_WTC_south_tower_9-11_edit.jpeg/800px-UA_Flight_175_hits_WTC_south_tower_9-11_edit.jpeg'
+        },
+        {
+          title: 'Firefighters & Rescue Workers at Ground Zero',
+          date: 'September 14, 2001',
+          source: 'FEMA News Photo / Public Domain',
+          caption: 'FDNY firefighters and urban search-and-rescue teams working tirelessly amid the recovery zone.',
+          url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/FEMA_-_3988_-_Photograph_by_Andrea_Booher_taken_on_09-14-2001_in_New_York.jpg/800px-FEMA_-_3988_-_Photograph_by_Andrea_Booher_taken_on_09-14-2001_in_New_York.jpg'
+        },
+        {
+          title: 'Ground Zero Recovery Operations',
+          date: 'September 2001',
+          source: 'FEMA / U.S. Federal Government (Public Domain)',
+          caption: 'Coordinated search, structural stabilization, and recovery operations in Lower Manhattan.',
+          url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/FEMA_-_4031_-_Photograph_by_Andrea_Booher_taken_on_09-17-2001_in_New_York.jpg/800px-FEMA_-_4031_-_Photograph_by_Andrea_Booher_taken_on_09-17-2001_in_New_York.jpg'
+        },
+        {
+          title: 'National September 11 Memorial & One World Trade Center',
+          date: 'Present Day',
+          source: 'Wikimedia Commons / Public Domain',
+          caption: 'The Reflecting Absence memorial pools and One World Trade Center standing in remembrance.',
+          url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/One_World_Trade_Center_and_9-11_Memorial.jpg/800px-One_World_Trade_Center_and_9-11_Memorial.jpg'
+        }
+      ];
+
+      /* ===================================================================
+         2. PROCEDURAL TEXTURES & CUSTOM GLSL SHADERS
+         =================================================================== */
+
+      // Procedural Twin Towers aluminum-clad vertical trussed facade texture
+      function createWTCTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 1024;
+        const ctx = canvas.getContext('2d');
+
+        // Base brushed silver-aluminum
+        ctx.fillStyle = '#adb6c2';
+        ctx.fillRect(0, 0, 512, 1024);
+
+        // Vertical narrow windows & closely spaced aluminum columns
+        const cols = 48;
+        const colW = 512 / cols;
+        for (let i = 0; i < cols; i++) {
+          const x = i * colW;
+          // Recessed dark glass slit
+          ctx.fillStyle = '#253140';
+          ctx.fillRect(x + colW * 0.35, 0, colW * 0.38, 1024);
+          // Aluminum column highlight
+          ctx.fillStyle = i % 2 === 0 ? '#cdd5df' : '#bcc5d1';
+          ctx.fillRect(x, 0, colW * 0.35, 1024);
+        }
+
+        // Subtle horizontal floor spandrels
+        ctx.fillStyle = 'rgba(175, 185, 198, 0.35)';
+        for (let y = 0; y < 1024; y += 9.3) {
+          ctx.fillRect(0, y, 512, 2.2);
+        }
+
+        // Iconic dark mechanical floor bands (around 1/3, 2/3, and top)
+        ctx.fillStyle = 'rgba(26, 33, 44, 0.78)';
+        ctx.fillRect(0, 315, 512, 28);
+        ctx.fillRect(0, 645, 512, 28);
+        ctx.fillRect(0, 22, 512, 26);
+
+        // Lobby trident-arch base band
+        ctx.fillStyle = '#d4dce6';
+        ctx.fillRect(0, 960, 512, 64);
+        ctx.fillStyle = '#1e2733';
+        for (let i = 0; i < 16; i++) {
+          ctx.fillRect(i * 32 + 8, 968, 16, 56);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      // Procedural Manhattan building facade texture (glass or masonry)
+      function createBuildingTexture(type) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        if (type === 'glass') {
+          ctx.fillStyle = '#384c63';
+          ctx.fillRect(0, 0, 256, 512);
+          for (let y = 0; y < 512; y += 16) {
+            for (let x = 0; x < 256; x += 16) {
+              const shade = 45 + Math.floor(Math.random() * 45);
+              ctx.fillStyle = `rgb(${shade}, ${shade + 18}, ${shade + 35})`;
+              ctx.fillRect(x + 2, y + 2, 12, 10);
+            }
+          }
+        } else if (type === 'modernGlass') {
+          const grad = ctx.createLinearGradient(0, 0, 256, 512);
+          grad.addColorStop(0, '#7ea8cc');
+          grad.addColorStop(0.5, '#4b7196');
+          grad.addColorStop(1, '#2b4766');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 256, 512);
+          ctx.strokeStyle = 'rgba(220, 238, 255, 0.25)';
+          ctx.lineWidth = 1;
+          for (let y = 0; y < 512; y += 14) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+          }
+          for (let x = 0; x < 256; x += 16) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+          }
+        } else {
+          // Art deco / masonry
+          ctx.fillStyle = type === 'brick' ? '#6d574b' : '#8a867e';
+          ctx.fillRect(0, 0, 256, 512);
+          for (let y = 6; y < 512; y += 18) {
+            for (let x = 6; x < 256; x += 16) {
+              const lit = Math.random() > 0.82;
+              ctx.fillStyle = lit ? '#d9caa8' : '#262d36';
+              ctx.fillRect(x, y, 8, 11);
+            }
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      // Soft radial smoke/dust particle texture
+      function createSmokeTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+        grad.addColorStop(0, 'rgba(220, 222, 226, 0.55)');
+        grad.addColorStop(0.45, 'rgba(165, 168, 174, 0.25)');
+        grad.addColorStop(1, 'rgba(120, 124, 130, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      // Atmospheric Sky Dome GLSL ShaderMaterial
+      function createSkyDome() {
+        const skyGeo = new THREE.SphereGeometry(620, 32, 24);
+        const skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: {
+            uZenith: { value: new THREE.Color(0x1b4f8a) },
+            uHorizon: { value: new THREE.Color(0x89b4d9) },
+            uGround: { value: new THREE.Color(0x2a3542) },
+            uSunDir: { value: new THREE.Vector3(0.55, 0.42, 0.45).normalize() },
+            uSunColor: { value: new THREE.Color(0xfff5e4) }
+          },
+          vertexShader: `
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uZenith;
+            uniform vec3 uHorizon;
+            uniform vec3 uGround;
+            uniform vec3 uSunDir;
+            uniform vec3 uSunColor;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 dir = normalize(vWorldPos);
+              float h = dir.y;
+              vec3 col = h >= 0.0
+                ? mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.55))
+                : mix(uHorizon, uGround, clamp(-h * 4.0, 0.0, 1.0));
+              float sunAmt = max(dot(dir, uSunDir), 0.0);
+              col += uSunColor * pow(sunAmt, 42.0) * 0.42;
+              col += uSunColor * pow(sunAmt, 6.0) * 0.12;
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+        return new THREE.Mesh(skyGeo, skyMat);
+      }
+
+      // Animated Hudson / East River Water ShaderMaterial
+      function createWaterPlane() {
+        const waterGeo = new THREE.PlaneGeometry(1100, 1100, 48, 48);
+        const waterMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: { value: 0 },
+            uDeepColor: { value: new THREE.Color(0x142638) },
+            uShallowColor: { value: new THREE.Color(0x2c4b66) },
+            uSkyTint: { value: new THREE.Color(0x7ea6cc) }
+          },
+          vertexShader: `
+            uniform float uTime;
+            varying vec2 vUv;
+            varying float vWave;
+            void main() {
+              vUv = uv;
+              vec3 pos = position;
+              float w = sin(pos.x * 0.06 + uTime * 1.1) * 0.22 + cos(pos.y * 0.08 + uTime * 0.9) * 0.18;
+              pos.z += w;
+              vWave = w;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uDeepColor;
+            uniform vec3 uShallowColor;
+            uniform vec3 uSkyTint;
+            varying vec2 vUv;
+            varying float vWave;
+            void main() {
+              float t = clamp(vWave * 1.4 + 0.5, 0.0, 1.0);
+              vec3 col = mix(uDeepColor, uShallowColor, t);
+              col = mix(col, uSkyTint, 0.18 + t * 0.12);
+              gl_FragColor = vec4(col, 0.96);
+            }
+          `,
+          transparent: true
+        });
+        const mesh = new THREE.Mesh(waterGeo, waterMat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = -0.6;
+        return mesh;
+      }
+
+      // Animated Memorial Pool Waterfall ShaderMaterial (Chapter 8)
+      function createWaterfallMaterial() {
+        return new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: { value: 0 }
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            varying vec2 vUv;
+            void main() {
+              float flow = fract(vUv.y * 5.0 + uTime * 0.55);
+              float streak = sin(vUv.x * 65.0) * 0.5 + 0.5;
+              float foam = smoothstep(0.65, 1.0, flow) * 0.35 + streak * 0.18;
+              vec3 base = vec3(0.08, 0.12, 0.17);
+              vec3 water = vec3(0.55, 0.68, 0.78);
+              vec3 col = mix(base, water, foam + 0.15);
+              gl_FragColor = vec4(col, 0.92);
+            }
+          `,
+          transparent: true,
+          side: THREE.DoubleSide
+        });
+      }
+
+      /* ===================================================================
+         3. THREE.JS CORE SETUP & DUAL SCENES
+         =================================================================== */
+
+      const container = document.getElementById('canvas-container');
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      container.appendChild(renderer.domElement);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1400);
+      camera.position.set(145, 115, 165);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.055;
+      controls.maxPolarAngle = Math.PI / 2 - 0.03;
+      controls.minDistance = 16;
+      controls.maxDistance = 360;
+      controls.target.set(0, 26, 0);
+
+      // Pause gentle auto-orbit while user interacts
+      let userInteracting = false;
+      controls.addEventListener('start', () => { userInteracting = true; });
+      controls.addEventListener('end', () => { userInteracting = false; });
+
+      // Two Separate Scenes
+      const historicalScene = new THREE.Scene();
+      historicalScene.fog = new THREE.FogExp2(0x7ea6cc, 0.0022);
+
+      const modernScene = new THREE.Scene();
+      modernScene.fog = new THREE.FogExp2(0x6b6068, 0.0020);
+
+      let activeScene = historicalScene;
+      let activeSceneName = 'historical';
+
+      // Shared textures
+      const wtcTex = createWTCTexture();
+      const glassTex = createBuildingTexture('glass');
+      const modernGlassTex = createBuildingTexture('modernGlass');
+      const brickTex = createBuildingTexture('brick');
+      const stoneTex = createBuildingTexture('stone');
+      const smokeTex = createSmokeTexture();
+
+      // Sky domes & water planes for both scenes
+      const histSky = createSkyDome();
+      historicalScene.add(histSky);
+      const histWater = createWaterPlane();
+      historicalScene.add(histWater);
+
+      const modSky = createSkyDome();
+      modernScene.add(modSky);
+      const modWater = createWaterPlane();
+      modernScene.add(modWater);
+
+      // Lighting for Historical Scene
+      const histAmbient = new THREE.HemisphereLight(0xcfe4ff, 0x2d3540, 0.72);
+      historicalScene.add(histAmbient);
+      const histSun = new THREE.DirectionalLight(0xfff5e4, 1.35);
+      histSun.position.set(120, 150, 95);
+      histSun.castShadow = true;
+      histSun.shadow.mapSize.set(2048, 2048);
+      histSun.shadow.camera.near = 20;
+      histSun.shadow.camera.far = 420;
+      histSun.shadow.camera.left = -140;
+      histSun.shadow.camera.right = 140;
+      histSun.shadow.camera.top = 140;
+      histSun.shadow.camera.bottom = -140;
+      histSun.shadow.bias = -0.0005;
+      historicalScene.add(histSun);
+
+      // Lighting for Modern Memorial Scene
+      const modAmbient = new THREE.HemisphereLight(0xe8d0c0, 0x1e2530, 0.7);
+      modernScene.add(modAmbient);
+      const modSun = new THREE.DirectionalLight(0xffcfa0, 1.15);
+      modSun.position.set(-110, 85, 110);
+      modSun.castShadow = true;
+      modSun.shadow.mapSize.set(2048, 2048);
+      modSun.shadow.camera.near = 20;
+      modSun.shadow.camera.far = 420;
+      modSun.shadow.camera.left = -140;
+      modSun.shadow.camera.right = 140;
+      modSun.shadow.camera.top = 140;
+      modSun.shadow.camera.bottom = -140;
+      modSun.shadow.bias = -0.0005;
+      modernScene.add(modSun);
+
+      /* ===================================================================
+         4. BUILD LOWER MANHATTAN ISLAND BASE & SURROUNDING CITY
+         =================================================================== */
+
+      function addManhattanIslandBase(scene) {
+        // Lower Manhattan peninsula landmass
+        const landGeo = new THREE.BoxGeometry(220, 1.4, 240);
+        const landMat = new THREE.MeshStandardMaterial({ color: 0x353940, roughness: 0.92, metalness: 0.05 });
+        const land = new THREE.Mesh(landGeo, landMat);
+        land.position.set(0, -0.7, 0);
+        land.receiveShadow = true;
+        scene.add(land);
+
+        // Waterfront seawall promenade
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x565b63, roughness: 0.85 });
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(224, 0.8, 244), wallMat);
+        wall.position.set(0, -0.9, 0);
+        scene.add(wall);
+
+        // Gridded avenues and streets
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x22252b, roughness: 0.95 });
+        for (let x = -96; x <= 96; x += 24) {
+          const road = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 232), roadMat);
+          road.rotation.x = -Math.PI / 2;
+          road.position.set(x, 0.03, 0);
+          road.receiveShadow = true;
+          scene.add(road);
+        }
+        for (let z = -108; z <= 108; z += 24) {
+          const road = new THREE.Mesh(new THREE.PlaneGeometry(214, 5.0), roadMat);
+          road.rotation.x = -Math.PI / 2;
+          road.position.set(0, 0.035, z);
+          road.receiveShadow = true;
+          scene.add(road);
+        }
+      }
+
+      // Deterministic pseudo-random for consistent skyline across both scenes
+      function seededRandom(seed) {
+        let s = seed;
+        return function () {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+      }
+
+      function populateSurroundingManhattan(scene, isModern) {
+        const rand = seededRandom(20010911);
+        const materials = [
+          new THREE.MeshStandardMaterial({ map: glassTex, roughness: 0.3, metalness: 0.45 }),
+          new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.8, metalness: 0.1 }),
+          new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.72, metalness: 0.12 }),
+          new THREE.MeshStandardMaterial({ map: modernGlassTex, roughness: 0.2, metalness: 0.6 })
+        ];
+
+        for (let gx = -84; gx <= 84; gx += 24) {
+          for (let gz = -96; gz <= 96; gz += 24) {
+            // Keep the central WTC superblock clear
+            if (Math.abs(gx) <= 26 && Math.abs(gz) <= 28) continue;
+
+            // Place 1-2 buildings per city block
+            const count = rand() > 0.4 ? 2 : 1;
+            for (let b = 0; b < count; b++) {
+              const bw = 7 + rand() * 8;
+              const bd = 7 + rand() * 8;
+              const distFromCenter = Math.hypot(gx, gz);
+              let bh = (12 + rand() * 34) * (1.15 - distFromCenter / 260);
+              if (bh < 7) bh = 7;
+
+              // Occasional iconic tall Lower Manhattan financial towers (e.g. 40 Wall St / 70 Pine style)
+              const isTallTower = rand() > 0.88;
+              if (isTallTower) bh += 18 + rand() * 16;
+
+              const matIdx = isModern && rand() > 0.55 ? 3 : Math.floor(rand() * 3);
+              const ox = gx + (count === 2 ? (b === 0 ? -4.5 : 4.5) : (rand() - 0.5) * 3);
+              const oz = gz + (rand() - 0.5) * 4;
+
+              const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), materials[matIdx]);
+              mesh.position.set(ox, bh / 2, oz);
+              mesh.castShadow = true;
+              mesh.receiveShadow = true;
+              scene.add(mesh);
+
+              // Art Deco setback crown on tall buildings
+              if (isTallTower) {
+                const crownH = 5 + rand() * 6;
+                const crown = new THREE.Mesh(
+                  new THREE.BoxGeometry(bw * 0.62, crownH, bd * 0.62),
+                  materials[matIdx]
+                );
+                crown.position.set(ox, bh + crownH / 2, oz);
+                crown.castShadow = true;
+                scene.add(crown);
+              }
+            }
+          }
+        }
+      }
+
+      addManhattanIslandBase(historicalScene);
+      populateSurroundingManhattan(historicalScene, false);
+
+      addManhattanIslandBase(modernScene);
+      populateSurroundingManhattan(modernScene, true);
+
+      /* ===================================================================
+         5. HISTORICAL WORLD TRADE CENTER COMPLEX (CHAPTERS 1–7)
+         =================================================================== */
+
+      const wtcComplexGroup = new THREE.Group();
+      historicalScene.add(wtcComplexGroup);
+
+      // Austin J. Tobin Plaza
+      const plazaMat = new THREE.MeshStandardMaterial({ color: 0x8e9299, roughness: 0.82 });
+      const plaza = new THREE.Mesh(new THREE.BoxGeometry(46, 0.5, 48), plazaMat);
+      plaza.position.set(0, 0.25, 0);
+      plaza.receiveShadow = true;
+      historicalScene.add(plaza);
+
+      // The Sphere sculpture (Fritz Koenig) at center of Tobin Plaza
+      const sphereMat = new THREE.MeshStandardMaterial({ color: 0xb89452, roughness: 0.32, metalness: 0.78 });
+      const theSphere = new THREE.Mesh(new THREE.SphereGeometry(1.5, 24, 24), sphereMat);
+      theSphere.position.set(0, 2.2, 1);
+      theSphere.castShadow = true;
+      historicalScene.add(theSphere);
+
+      // Twin Towers Material
+      const wtcTowerMat = new THREE.MeshStandardMaterial({
+        map: wtcTex,
+        roughness: 0.34,
+        metalness: 0.52
+      });
+
+      // North Tower (1 WTC): 1,368 ft -> 68.4 units, 208 ft square -> 10.4 units
+      const northTowerGroup = new THREE.Group();
+      const northTower = new THREE.Mesh(new THREE.BoxGeometry(10.4, 68.4, 10.4), wtcTowerMat);
+      northTower.position.y = 34.2;
+      northTower.castShadow = true;
+      northTower.receiveShadow = true;
+      northTowerGroup.add(northTower);
+
+      // North Tower 360 ft Broadcast Antenna Spire (18 units)
+      const spireMat = new THREE.MeshStandardMaterial({ color: 0xdce2ea, roughness: 0.3, metalness: 0.75 });
+      const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 4, 8), spireMat);
+      spireBase.position.y = 70.4;
+      northTowerGroup.add(spireBase);
+      const spireMast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.38, 15, 8), spireMat);
+      spireMast.position.y = 79.4;
+      northTowerGroup.add(spireMast);
+      northTowerGroup.position.set(-10, 0.5, -9);
+      wtcComplexGroup.add(northTowerGroup);
+
+      // South Tower (2 WTC): 1,362 ft -> 68.1 units
+      const southTowerGroup = new THREE.Group();
+      const southTower = new THREE.Mesh(new THREE.BoxGeometry(10.4, 68.1, 10.4), wtcTowerMat);
+      southTower.position.y = 34.05;
+      southTower.castShadow = true;
+      southTower.receiveShadow = true;
+      southTowerGroup.add(southTower);
+      // Rooftop observation deck railing
+      const obsDeck = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.9, 8.6), spireMat);
+      obsDeck.position.y = 68.5;
+      southTowerGroup.add(obsDeck);
+      southTowerGroup.position.set(-10, 0.5, 11);
+      wtcComplexGroup.add(southTowerGroup);
+
+      // Surrounding WTC 3 (Marriott), WTC 4, WTC 5, WTC 6, WTC 7
+      const lowWtcMat = new THREE.MeshStandardMaterial({ map: glassTex, roughness: 0.45, metalness: 0.35 });
+      const wtcBuildings = [
+        { pos: [-19, 6, 1], size: [5.5, 12, 13] },    // WTC 3 (Marriott Hotel)
+        { pos: [12, 3.5, 12], size: [11, 7, 11] },    // WTC 4
+        { pos: [12, 3.5, -10], size: [11, 7, 11] },   // WTC 5
+        { pos: [-10, 3.2, -21], size: [10, 6.4, 8] }, // WTC 6
+        { pos: [4, 15, -34], size: [14, 30, 10] }     // WTC 7
+      ];
+      wtcBuildings.forEach(b => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(...b.size), lowWtcMat);
+        m.position.set(...b.pos);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        wtcComplexGroup.add(m);
+      });
+
+      /* ===================================================================
+         6. LIVING CITY ELEMENTS: TRAFFIC, TREES, AMBIENT AIRCRAFT
+         =================================================================== */
+
+      const trafficVehicles = [];
+      const cabMat = new THREE.MeshStandardMaterial({ color: 0xe8b923, roughness: 0.4 });
+      const carMat = new THREE.MeshStandardMaterial({ color: 0x3b4859, roughness: 0.45 });
+      const busMat = new THREE.MeshStandardMaterial({ color: 0xd9e1eb, roughness: 0.5 });
+
+      for (let i = 0; i < 42; i++) {
+        const isCab = i % 3 === 0;
+        const isBus = i % 9 === 0;
+        const geom = isBus ? new THREE.BoxGeometry(1.4, 1.3, 3.6) : new THREE.BoxGeometry(0.95, 0.75, 2.0);
+        const veh = new THREE.Mesh(geom, isBus ? busMat : (isCab ? cabMat : carMat));
+        const alongZ = i % 2 === 0;
+        const lane = (Math.floor(Math.random() * 7) - 3) * 24;
+        const offset = (Math.random() - 0.5) * 190;
+        veh.position.set(alongZ ? lane + 1.2 : offset, 0.45, alongZ ? offset : lane + 1.2);
+        if (!alongZ) veh.rotation.y = Math.PI / 2;
+        historicalScene.add(veh);
+        trafficVehicles.push({
+          mesh: veh,
+          alongZ,
+          speed: (0.14 + Math.random() * 0.16) * (Math.random() > 0.5 ? 1 : -1)
+        });
+      }
+
+      // Distant high-altitude ambient aircraft (strictly ordinary background in Ch. 1–2)
+      const ambientPlanesGroup = new THREE.Group();
+      historicalScene.add(ambientPlanesGroup);
+      const planeMat = new THREE.MeshBasicMaterial({ color: 0xf0f4f8 });
+      for (let i = 0; i < 2; i++) {
+        const plane = new THREE.Group();
+        const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.6, 6), planeMat);
+        fuselage.rotation.z = Math.PI / 2;
+        const wings = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 2.8), planeMat);
+        plane.add(fuselage, wings);
+        plane.position.set(-180 + i * 160, 128 + i * 18, -145 - i * 40);
+        ambientPlanesGroup.add(plane);
+      }
+
+      /* ===================================================================
+         7. RESTRAINED ATMOSPHERIC SMOKE & DUST PARTICLE SYSTEMS
+         =================================================================== */
+
+      const smokeGroup = new THREE.Group();
+      smokeGroup.visible = false;
+      historicalScene.add(smokeGroup);
+
+      const smokeParticles = [];
+      for (let i = 0; i < 95; i++) {
+        const spMat = new THREE.SpriteMaterial({
+          map: smokeTex,
+          color: i % 2 === 0 ? 0x696e75 : 0x8b8f96,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(spMat);
+        const startX = -10 + (Math.random() - 0.5) * 14;
+        const startZ = (Math.random() > 0.5 ? -9 : 11) + (Math.random() - 0.5) * 10;
+        const startY = 48 + Math.random() * 34;
+        sprite.position.set(startX, startY, startZ);
+        const scale = 14 + Math.random() * 24;
+        sprite.scale.set(scale, scale, 1);
+        smokeGroup.add(sprite);
+        smokeParticles.push({
+          sprite,
+          baseX: startX,
+          baseZ: startZ,
+          speedY: 0.04 + Math.random() * 0.05,
+          driftX: 0.06 + Math.random() * 0.05,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      // Chapter 4 Wide Atmospheric Dust Haze
+      const dustCloudGroup = new THREE.Group();
+      dustCloudGroup.visible = false;
+      historicalScene.add(dustCloudGroup);
+      for (let i = 0; i < 65; i++) {
+        const dMat = new THREE.SpriteMaterial({
+          map: smokeTex,
+          color: 0xa6a39e,
+          transparent: true,
+          opacity: 0.36,
+          depthWrite: false
+        });
+        const sp = new THREE.Sprite(dMat);
+        sp.position.set((Math.random() - 0.5) * 95, 6 + Math.random() * 28, (Math.random() - 0.5) * 95);
+        const sc = 26 + Math.random() * 34;
+        sp.scale.set(sc, sc, 1);
+        dustCloudGroup.add(sp);
+      }
+
+      /* ===================================================================
+         8. CHAPTER 5 EMERGENCY RESPONSE & INTERACTIVE RAYCASTER MARKERS
+         =================================================================== */
+
+      const emergencyGroup = new THREE.Group();
+      emergencyGroup.visible = false;
+      historicalScene.add(emergencyGroup);
+
+      const beaconLights = [];
+      const interactiveMarkers = [];
+
+      function addEmergencyVehicle(x, z, rotY, color, isFireTruck) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(isFireTruck ? 1.8 : 1.3, isFireTruck ? 1.6 : 1.1, isFireTruck ? 4.8 : 2.8),
+          new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.25 })
+        );
+        body.position.y = isFireTruck ? 0.85 : 0.6;
+        body.castShadow = true;
+        g.add(body);
+
+        // Restrained pulsing emergency beacon
+        const beaconMat = new THREE.MeshBasicMaterial({ color: isFireTruck ? 0xff4b4b : 0x5aa9ff });
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), beaconMat);
+        beacon.position.set(0, isFireTruck ? 1.8 : 1.3, isFireTruck ? 1.4 : 0.3);
+        g.add(beacon);
+        beaconLights.push({ mesh: beacon, phase: Math.random() * Math.PI * 2 });
+
+        g.position.set(x, 0.05, z);
+        g.rotation.y = rotY;
+        emergencyGroup.add(g);
+      }
+
+      // Staging area vehicles along West Street & Church Street
+      addEmergencyVehicle(14, 24, 0.2, 0xb82525, true);
+      addEmergencyVehicle(20, 28, -0.1, 0xb82525, true);
+      addEmergencyVehicle(26, 20, 0.4, 0x1f3a60, false);
+      addEmergencyVehicle(28, 14, 0.1, 0x1f3a60, false);
+      addEmergencyVehicle(12, 32, 0.3, 0xe8edf2, false);
+      addEmergencyVehicle(18, 35, -0.2, 0xe8edf2, false);
+
+      // Command / Triage Tents
+      const tentMat = new THREE.MeshStandardMaterial({ color: 0xd8d5cc, roughness: 0.85 });
+      [
+        [22, 34],
+        [30, 28]
+      ].forEach(([tx, tz]) => {
+        const tent = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.6, 4), tentMat);
+        tent.position.set(tx, 1.3, tz);
+        tent.rotation.y = Math.PI / 4;
+        tent.castShadow = true;
+        emergencyGroup.add(tent);
+      });
+
+      // Clickable 3D Responder Markers
+      const markerConfigs = [
+        { key: 'FDNY', pos: [17, 4.5, 26], color: 0xe05252 },
+        { key: 'NYPD', pos: [27, 4.5, 17], color: 0x5b9dff },
+        { key: 'PAPD', pos: [8, 4.5, 18], color: 0x7bc4a0 },
+        { key: 'EMS', pos: [15, 4.5, 34], color: 0xf2f4f8 },
+        { key: 'VOLUNTEERS', pos: [26, 4.5, 31], color: 0xd9b97c }
+      ];
+
+      markerConfigs.forEach(cfg => {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.15, 0.16, 12, 28),
+          new THREE.MeshBasicMaterial({ color: cfg.color })
+        );
+        ring.position.set(...cfg.pos);
+        ring.userData = { responderKey: cfg.key };
+        emergencyGroup.add(ring);
+
+        const core = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.65, 0),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        core.position.set(...cfg.pos);
+        core.userData = { responderKey: cfg.key };
+        emergencyGroup.add(core);
+        interactiveMarkers.push(ring, core);
+      });
+
+      // Chapter 6 Respectful Memorial Vigil Candles
+      const vigilGroup = new THREE.Group();
+      vigilGroup.visible = false;
+      historicalScene.add(vigilGroup);
+      const candleFlameMat = new THREE.MeshBasicMaterial({ color: 0xffd28a });
+      for (let i = 0; i < 36; i++) {
+        const angle = (i / 36) * Math.PI * 2;
+        const r = 7 + (i % 3) * 2.2;
+        const cx = 18 + Math.cos(angle) * r;
+        const cz = 24 + Math.sin(angle) * r;
+        const flame = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), candleFlameMat);
+        flame.position.set(cx, 0.8, cz);
+        vigilGroup.add(flame);
+      }
+
+      /* ===================================================================
+         9. MODERN WORLD TRADE CENTER & 9/11 MEMORIAL SCENE (CHAPTER 8)
+         =================================================================== */
+
+      // Stone Memorial Plaza
+      const memPlaza = new THREE.Mesh(
+        new THREE.BoxGeometry(48, 0.6, 50),
+        new THREE.MeshStandardMaterial({ color: 0x7b7d80, roughness: 0.88 })
+      );
+      memPlaza.position.set(0, 0.3, 0);
+      memPlaza.receiveShadow = true;
+      modernScene.add(memPlaza);
+
+      // Waterfall shader material shared by both Reflecting Absence pools
+      const waterfallMat = createWaterfallMaterial();
+
+      function createReflectingPool(x, z) {
+        const poolGroup = new THREE.Group();
+
+        // Outer bronze parapet symbolizing engraved names
+        const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x5c4a38, roughness: 0.42, metalness: 0.68 });
+        const parapetOuter = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.75, 11.6), bronzeMat);
+        parapetOuter.position.y = 0.7;
+        poolGroup.add(parapetOuter);
+
+        // Dark recessed granite basin
+        const basinMat = new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.25, metalness: 0.3 });
+        const basin = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.82, 10.4), basinMat);
+        basin.position.y = 0.72;
+        poolGroup.add(basin);
+
+        // Animated water surface & inner void
+        const waterSurface = new THREE.Mesh(new THREE.PlaneGeometry(10.0, 10.0), waterfallMat);
+        waterSurface.rotation.x = -Math.PI / 2;
+        waterSurface.position.y = 1.15;
+        poolGroup.add(waterSurface);
+
+        const centralVoid = new THREE.Mesh(
+          new THREE.BoxGeometry(3.8, 0.2, 3.8),
+          new THREE.MeshBasicMaterial({ color: 0x05070a })
+        );
+        centralVoid.position.y = 1.16;
+        poolGroup.add(centralVoid);
+
+        poolGroup.position.set(x, 0, z);
+        modernScene.add(poolGroup);
+      }
+
+      // Exact footprints of the North and South Towers
+      createReflectingPool(-10, -9);
+      createReflectingPool(-10, 11);
+
+      // Swamp White Oak Trees around the Memorial Plaza
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3c31, roughness: 0.9 });
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x3b593c, roughness: 0.85 });
+      for (let tx = -20; tx <= 18; tx += 6) {
+        for (let tz = -22; tz <= 22; tz += 6) {
+          // Skip pool footprints & museum pavilion
+          if (tx < -2 && tx > -18 && ((tz > -17 && tz < -1) || (tz > 3 && tz < 19))) continue;
+          if (tx > 0 && tx < 12 && tz > -6 && tz < 8) continue;
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.2, 6), trunkMat);
+          trunk.position.y = 1.4;
+          const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 0), foliageMat);
+          crown.position.y = 3.2;
+          crown.castShadow = true;
+          tree.add(trunk, crown);
+          tree.position.set(tx, 0.3, tz);
+          modernScene.add(tree);
+        }
+      }
+
+      // National September 11 Memorial Museum Pavilion (angular glass)
+      const pavilionMat = new THREE.MeshStandardMaterial({
+        map: modernGlassTex,
+        roughness: 0.2,
+        metalness: 0.55,
+        transparent: true,
+        opacity: 0.9
+      });
+      const pavilion = new THREE.Mesh(new THREE.BoxGeometry(8, 4.5, 11), pavilionMat);
+      pavilion.position.set(6, 2.8, 1);
+      pavilion.rotation.z = -0.14;
+      pavilion.castShadow = true;
+      modernScene.add(pavilion);
+
+      // The Oculus (WTC Transportation Hub) iconic white ribbed silhouette
+      const oculusGroup = new THREE.Group();
+      const oculusMat = new THREE.MeshStandardMaterial({ color: 0xeff3f7, roughness: 0.45, metalness: 0.15 });
+      for (let i = -5; i <= 5; i++) {
+        const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 8.5, 0.55), oculusMat);
+        ribL.position.set(i * 1.1, 4.2, -1.8);
+        ribL.rotation.x = -0.45;
+        const ribR = new THREE.Mesh(new THREE.BoxGeometry(0.35, 8.5, 0.55), oculusMat);
+        ribR.position.set(i * 1.1, 4.2, 1.8);
+        ribR.rotation.x = 0.45;
+        oculusGroup.add(ribL, ribR);
+      }
+      oculusGroup.position.set(14, 0.5, -13);
+      modernScene.add(oculusGroup);
+
+      // One World Trade Center (1,776 ft = 88.8 units total; 68.4 roof + 20.4 spire)
+      const oneWtcGroup = new THREE.Group();
+      const oneWtcMat = new THREE.MeshStandardMaterial({
+        map: modernGlassTex,
+        roughness: 0.16,
+        metalness: 0.72
+      });
+      // Chamfered prismatic octagonal-tapered shaft
+      const oneWtcShaft = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 6.2, 68.4, 8), oneWtcMat);
+      oneWtcShaft.position.y = 34.2;
+      oneWtcShaft.rotation.y = Math.PI / 8;
+      oneWtcShaft.castShadow = true;
+      oneWtcShaft.receiveShadow = true;
+      oneWtcGroup.add(oneWtcShaft);
+
+      // Spire & Beacon Light
+      const oneWtcSpire = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.55, 20.4, 8),
+        new THREE.MeshStandardMaterial({ color: 0xe6edf5, roughness: 0.25, metalness: 0.8 })
+      );
+      oneWtcSpire.position.y = 78.6;
+      oneWtcGroup.add(oneWtcSpire);
+
+      const beaconGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.85, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfff3d6 })
+      );
+      beaconGlow.position.y = 88.8;
+      oneWtcGroup.add(beaconGlow);
+
+      oneWtcGroup.position.set(-10, 0.5, -24);
+      modernScene.add(oneWtcGroup);
+
+      // Modern 3 WTC & 4 WTC glass towers
+      const modTower3 = new THREE.Mesh(new THREE.BoxGeometry(10, 48, 10), oneWtcMat);
+      modTower3.position.set(16, 24.5, 4);
+      modTower3.castShadow = true;
+      modernScene.add(modTower3);
+
+      const modTower4 = new THREE.Mesh(new THREE.BoxGeometry(9.5, 42, 9.5), oneWtcMat);
+      modTower4.position.set(15, 21.5, 18);
+      modTower4.castShadow = true;
+      modernScene.add(modTower4);
+
+      /* ===================================================================
+         10. OPTIONAL PROCEDURAL WEB AUDIO API SOUNDSCAPE
+         =================================================================== */
+
+      let audioCtx = null;
+      let soundEnabled = false;
+      let masterGain = null;
+      let windGain = null;
+      let padOsc1 = null;
+      let padOsc2 = null;
+      let padGain = null;
+
+      function initAudio() {
+        if (audioCtx) return;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        audioCtx = new AudioContext();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.0;
+        masterGain.connect(audioCtx.destination);
+
+        // Soft filtered brown-noise city/wind ambience
+        const bufferSize = audioCtx.sampleRate * 2;
+        const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          data[i] = (lastOut + 0.02 * white) / 1.02;
+          lastOut = data[i];
+          data[i] *= 2.2;
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        noise.loop = true;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 340;
+
+        windGain = audioCtx.createGain();
+        windGain.gain.value = 0.18;
+        noise.connect(filter);
+        filter.connect(windGain);
+        windGain.connect(masterGain);
+        noise.start();
+
+        // Subtle reflective ambient harmonic pad
+        padGain = audioCtx.createGain();
+        padGain.gain.value = 0.06;
+        padGain.connect(masterGain);
+
+        padOsc1 = audioCtx.createOscillator();
+        padOsc1.type = 'sine';
+        padOsc1.frequency.value = 146.83; // D3
+        padOsc1.connect(padGain);
+        padOsc1.start();
+
+        padOsc2 = audioCtx.createOscillator();
+        padOsc2.type = 'triangle';
+        padOsc2.frequency.value = 220.0; // A3
+        const padFilter = audioCtx.createBiquadFilter();
+        padFilter.type = 'lowpass';
+        padFilter.frequency.value = 320;
+        padOsc2.connect(padFilter);
+        padFilter.connect(padGain);
+        padOsc2.start();
+      }
+
+      function toggleSound() {
+        initAudio();
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        soundEnabled = !soundEnabled;
+        const now = audioCtx.currentTime;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.linearRampToValueAtTime(soundEnabled ? 0.45 : 0.0, now + 0.6);
+        document.getElementById('btn-sound-toggle').textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+        document.getElementById('btn-sound-toggle').classList.toggle('active', soundEnabled);
+      }
+
+      /* ===================================================================
+         11. CINEMATIC CAMERA TRANSITIONS & CHAPTER ENGINE
+         =================================================================== */
+
+      let currentChapterIndex = 0;
+      let isPlaying = false;
+      let chapterElapsed = 0;
+
+      // Smooth cubic-eased camera transition state
+      const camTransition = {
+        active: false,
+        progress: 0,
+        duration: 2.2,
+        startPos: new THREE.Vector3(),
+        endPos: new THREE.Vector3(),
+        startTarget: new THREE.Vector3(),
+        endTarget: new THREE.Vector3()
+      };
+
+      function transitionCameraToPreset(presetIndex) {
+        const preset = CAMERA_PRESETS[presetIndex];
+        if (!preset) return;
+        document.getElementById('camera-select').value = String(presetIndex);
+
+        // Switch scene if camera preset belongs to the other scene
+        if (preset.scene !== activeSceneName) {
+          switchSceneWithFade(preset.scene);
+        }
+
+        camTransition.startPos.copy(camera.position);
+        camTransition.endPos.set(...preset.pos);
+        camTransition.startTarget.copy(controls.target);
+        camTransition.endTarget.set(...preset.target);
+        camTransition.progress = 0;
+        camTransition.active = true;
+      }
+
+      function switchSceneWithFade(targetSceneName) {
+        if (targetSceneName === activeSceneName) return;
+        const fade = document.getElementById('scene-fade');
+        fade.style.opacity = '1';
+        setTimeout(() => {
+          activeSceneName = targetSceneName;
+          activeScene = targetSceneName === 'modern' ? modernScene : historicalScene;
+          fade.style.opacity = '0';
+        }, 420);
+      }
+
+      function applyChapterEnvironment(ch) {
+        // Scene selection
+        if (ch.scene !== activeSceneName) {
+          switchSceneWithFade(ch.scene);
+        }
+
+        // Sky & Lighting
+        const skyObj = ch.scene === 'modern' ? modSky : histSky;
+        const sunObj = ch.scene === 'modern' ? modSun : histSun;
+        const sceneObj = ch.scene === 'modern' ? modernScene : historicalScene;
+
+        skyObj.material.uniforms.uZenith.value.setHex(ch.sky.zenith);
+        skyObj.material.uniforms.uHorizon.value.setHex(ch.sky.horizon);
+        skyObj.material.uniforms.uGround.value.setHex(ch.sky.ground);
+        skyObj.material.uniforms.uSunColor.value.setHex(ch.sky.sunColor);
+
+        sunObj.color.setHex(ch.sky.sunColor);
+        sunObj.intensity = ch.sky.sunIntensity;
+        sceneObj.fog.color.setHex(ch.sky.fogColor);
+        sceneObj.fog.density = ch.sky.fogDensity;
+
+        // Chapter-specific 3D visibility (respectful, non-graphic)
+        ambientPlanesGroup.visible = (ch.id === 0 || ch.id === 1);
+        smokeGroup.visible = (ch.id === 2);
+        dustCloudGroup.visible = (ch.id === 3);
+        wtcComplexGroup.visible = (ch.id <= 2); // Towers hidden in haze from Ch. 4 onward
+        emergencyGroup.visible = (ch.id === 4 || ch.id === 5);
+        vigilGroup.visible = (ch.id === 5);
+      }
+
+      function loadChapter(index) {
+        currentChapterIndex = Math.max(0, Math.min(CHAPTERS.length - 1, index));
+        chapterElapsed = 0;
+        const ch = CHAPTERS[currentChapterIndex];
+
+        // Update Narration Panel
+        document.getElementById('chapter-badge').textContent = ch.badge;
+        document.getElementById('chapter-title').textContent = ch.title;
+        document.getElementById('chapter-subtitle').innerHTML = ch.subtitle;
+        document.getElementById('doc-date-display').innerHTML = ch.dateLabel;
+        document.getElementById('doc-time-display').textContent = ch.timeLabel;
+
+        const bodyEl = document.getElementById('chapter-body');
+        bodyEl.innerHTML = ch.body.map(p => `<p>${p}</p>`).join('');
+
+        const factsEl = document.getElementById('chapter-facts');
+        factsEl.innerHTML = ch.facts.map(f => `<div class="flex gap-2"><span class="text-amber-200/80">&bull;</span><span>${f}</span></div>`).join('');
+
+        // Special UI states per chapter
+        document.getElementById('ch5-hint').classList.toggle('hidden', ch.id !== 4);
+        document.getElementById('btn-open-humanitarian').classList.toggle('hidden', ch.id !== 5);
+        document.getElementById('closing-tribute').classList.toggle('hidden', ch.id !== 7);
+        document.getElementById('responder-modal').classList.add('hidden');
+
+        // Update Timeline active state
+        document.querySelectorAll('.timeline-node').forEach((btn, idx) => {
+          btn.classList.toggle('active', idx === ch.timelineIndex);
+        });
+
+        // Update Environment & Camera
+        applyChapterEnvironment(ch);
+        transitionCameraToPreset(ch.cameraPreset);
+      }
+
+      /* ===================================================================
+         12. RAYCASTER FOR CHAPTER 5 INTERACTIVE 3D MARKERS
+         =================================================================== */
+
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      const tooltip = document.getElementById('raycast-tooltip');
+
+      function updateRaycaster(clientX, clientY) {
+        mouse.x = (clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+      }
+
+      renderer.domElement.addEventListener('mousemove', (e) => {
+        if (!emergencyGroup.visible || activeSceneName !== 'historical') {
+          tooltip.style.display = 'none';
+          return;
+        }
+        updateRaycaster(e.clientX, e.clientY);
+        const hits = raycaster.intersectObjects(interactiveMarkers, false);
+        if (hits.length > 0) {
+          const key = hits[0].object.userData.responderKey;
+          tooltip.textContent = `${RESPONDER_DATA[key].agency} — Click to Inspect`;
+          tooltip.style.left = `${e.clientX}px`;
+          tooltip.style.top = `${e.clientY}px`;
+          tooltip.style.display = 'block';
+          renderer.domElement.style.cursor = 'pointer';
+        } else {
+          tooltip.style.display = 'none';
+          renderer.domElement.style.cursor = 'grab';
+        }
+      });
+
+      renderer.domElement.addEventListener('click', (e) => {
+        if (!emergencyGroup.visible || activeSceneName !== 'historical') return;
+        updateRaycaster(e.clientX, e.clientY);
+        const hits = raycaster.intersectObjects(interactiveMarkers, false);
+        if (hits.length > 0) {
+          const key = hits[0].object.userData.responderKey;
+          const info = RESPONDER_DATA[key];
+          document.getElementById('resp-agency').textContent = info.agency;
+          document.getElementById('resp-title').textContent = info.title;
+          document.getElementById('resp-desc').textContent = info.desc;
+          document.getElementById('resp-stat').textContent = info.stat;
+          document.getElementById('responder-modal').classList.remove('hidden');
+        }
+      });
+
+      /* ===================================================================
+         13. ARCHIVAL GALLERY POPULATION WITH GRACEFUL FALLBACK
+         =================================================================== */
+
+      function populateGallery() {
+        const grid = document.getElementById('gallery-grid');
+        grid.innerHTML = ARCHIVAL_GALLERY.map((item, idx) => `
+          <figure class="rounded-xl overflow-hidden bg-white/[0.03] border border-white/10 flex flex-col">
+            <div class="relative aspect-[16/10] bg-slate-900/90 flex items-center justify-center overflow-hidden">
+              <img
+                src="${item.url}"
+                alt="${item.title}"
+                class="w-full h-full object-cover"
+                loading="lazy"
+                onerror="this.style.display='none'; document.getElementById('fallback-${idx}').classList.remove('hidden');"
+              />
+              <div id="fallback-${idx}" class="hidden p-5 text-center space-y-2">
+                <div class="text-[10px] tracking-[0.22em] uppercase text-amber-200/80">Archival Reference Card</div>
+                <div class="font-cinzel text-sm text-white">${item.title}</div>
+                <div class="text-[11px] text-slate-400">External public-domain image unavailable offline. Historical citation preserved below.</div>
+              </div>
+            </div>
+            <figcaption class="p-4 space-y-1.5 flex-1">
+              <div class="flex items-center justify-between gap-2 text-[10px] tracking-[0.16em] uppercase text-amber-200/85">
+                <span>${item.date}</span>
+                <span>Public Domain</span>
+              </div>
+              <h3 class="font-cinzel text-sm text-white">${item.title}</h3>
+              <p class="text-xs text-slate-300 leading-relaxed">${item.caption}</p>
+              <p class="text-[10px] text-slate-400 pt-1">Source: ${item.source}</p>
+            </figcaption>
+          </figure>
+        `).join('');
+      }
+      populateGallery();
+
+      /* ===================================================================
+         14. UI EVENT LISTENERS
+         =================================================================== */
+
+      function dismissOpening(startAutoplay) {
+        const overlay = document.getElementById('opening-overlay');
+        overlay.style.opacity = '0';
+        setTimeout(() => { overlay.style.display = 'none'; }, 900);
+        isPlaying = startAutoplay;
+        document.getElementById('btn-play-pause').textContent = isPlaying ? 'Pause' : 'Resume';
+        loadChapter(0);
+      }
+
+      document.getElementById('btn-opening-start').addEventListener('click', () => dismissOpening(true));
+      document.getElementById('btn-opening-explore').addEventListener('click', () => dismissOpening(false));
+
+      document.getElementById('btn-start-doc').addEventListener('click', () => {
+        isPlaying = true;
+        document.getElementById('btn-play-pause').textContent = 'Pause';
+        loadChapter(0);
+      });
+
+      document.getElementById('btn-play-pause').addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        document.getElementById('btn-play-pause').textContent = isPlaying ? 'Pause' : 'Resume';
+      });
+
+      document.getElementById('btn-prev-chapter').addEventListener('click', () => {
+        loadChapter((currentChapterIndex - 1 + CHAPTERS.length) % CHAPTERS.length);
+      });
+
+      document.getElementById('btn-next-chapter').addEventListener('click', () => {
+        loadChapter((currentChapterIndex + 1) % CHAPTERS.length);
+      });
+
+      document.getElementById('camera-select').addEventListener('change', (e) => {
+        transitionCameraToPreset(parseInt(e.target.value, 10));
+      });
+
+      document.getElementById('btn-sound-toggle').addEventListener('click', toggleSound);
+
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      document.getElementById('btn-overview').addEventListener('click', () => {
+        transitionCameraToPreset(activeSceneName === 'modern' ? 6 : 0);
+      });
+
+      document.getElementById('brand-home').addEventListener('click', () => {
+        loadChapter(0);
+      });
+
+      // Panel minimize / restore
+      document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+        document.getElementById('narration-panel').classList.add('hidden');
+        document.getElementById('btn-restore-panel').classList.remove('hidden');
+      });
+      document.getElementById('btn-restore-panel').addEventListener('click', () => {
+        document.getElementById('narration-panel').classList.remove('hidden');
+        document.getElementById('btn-restore-panel').classList.add('hidden');
+      });
+
+      // Modals
+      document.getElementById('btn-close-responder').addEventListener('click', () => {
+        document.getElementById('responder-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-open-humanitarian').addEventListener('click', () => {
+        document.getElementById('humanitarian-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-humanitarian').addEventListener('click', () => {
+        document.getElementById('humanitarian-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-open-gallery-inline').addEventListener('click', () => {
+        document.getElementById('gallery-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-gallery').addEventListener('click', () => {
+        document.getElementById('gallery-modal').classList.add('hidden');
+      });
+
+      // Timeline buttons
+      document.querySelectorAll('.timeline-node').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-timeline'), 10);
+          loadChapter(TIMELINE_TO_CHAPTER[idx]);
+        });
+      });
+
+      // Top Navigation & Mobile Drawer
+      const mobileDrawer = document.getElementById('mobile-nav-drawer');
+      document.getElementById('btn-mobile-menu').addEventListener('click', () => {
+        mobileDrawer.classList.toggle('hidden');
+        mobileDrawer.classList.toggle('flex');
+      });
+
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-nav');
+          document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+          document.querySelectorAll(`.nav-link[data-nav="${target}"]`).forEach(n => n.classList.add('active'));
+          mobileDrawer.classList.add('hidden');
+          mobileDrawer.classList.remove('flex');
+
+          if (target === 'overview') loadChapter(0);
+          else if (target === 'timeline') loadChapter(1);
+          else if (target === 'wtc') { loadChapter(0); transitionCameraToPreset(1); }
+          else if (target === 'emergency') loadChapter(4);
+          else if (target === 'humanitarian') {
+            loadChapter(5);
+            document.getElementById('humanitarian-modal').classList.remove('hidden');
+          }
+          else if (target === 'gallery') {
+            document.getElementById('gallery-modal').classList.remove('hidden');
+          }
+          else if (target === 'global') loadChapter(6);
+          else if (target === 'memorial') loadChapter(7);
+        });
+      });
+
+      // Resize Handler
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      /* ===================================================================
+         15. MAIN ANIMATION LOOP
+         =================================================================== */
+
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.1);
+        const elapsed = clock.getElapsedTime();
+
+        // Update Water & Waterfall Shaders
+        histWater.material.uniforms.uTime.value = elapsed;
+        modWater.material.uniforms.uTime.value = elapsed;
+        waterfallMat.uniforms.uTime.value = elapsed;
+
+        // Animate City Traffic (Historical Scene)
+        if (activeSceneName === 'historical') {
+          for (let i = 0; i < trafficVehicles.length; i++) {
+            const v = trafficVehicles[i];
+            if (v.alongZ) {
+              v.mesh.position.z += v.speed;
+              if (v.mesh.position.z > 105) v.mesh.position.z = -105;
+              if (v.mesh.position.z < -105) v.mesh.position.z = 105;
+            } else {
+              v.mesh.position.x += v.speed;
+              if (v.mesh.position.x > 95) v.mesh.position.x = -95;
+              if (v.mesh.position.x < -95) v.mesh.position.x = 95;
+            }
+          }
+
+          // Distant ambient high-altitude aircraft (Ch. 1–2)
+          if (ambientPlanesGroup.visible) {
+            ambientPlanesGroup.children.forEach((p, idx) => {
+              p.position.x += 0.12 + idx * 0.03;
+              if (p.position.x > 220) p.position.x = -220;
+            });
+          }
+
+          // Restrained Smoke Plume Drift (Ch. 3)
+          if (smokeGroup.visible) {
+            for (let i = 0; i < smokeParticles.length; i++) {
+              const sp = smokeParticles[i];
+              sp.sprite.position.y += sp.speedY;
+              sp.sprite.position.x += sp.driftX;
+              sp.sprite.position.z += Math.sin(elapsed * 0.6 + sp.phase) * 0.02;
+              if (sp.sprite.position.y > 108) {
+                sp.sprite.position.y = 48 + Math.random() * 14;
+                sp.sprite.position.x = sp.baseX;
+                sp.sprite.position.z = sp.baseZ;
+              }
+            }
+          }
+
+          // Emergency Beacons & Interactive Markers (Ch. 5)
+          if (emergencyGroup.visible) {
+            beaconLights.forEach(b => {
+              const s = 0.75 + Math.sin(elapsed * 5.0 + b.phase) * 0.35;
+              b.mesh.scale.setScalar(s);
+            });
+            interactiveMarkers.forEach((m, idx) => {
+              m.rotation.y = elapsed * (idx % 2 === 0 ? 0.9 : -1.2);
+            });
+          }
+        }
+
+        // Smooth Cubic-Eased Camera Transition
+        if (camTransition.active) {
+          camTransition.progress += dt / camTransition.duration;
+          const t = Math.min(camTransition.progress, 1);
+          const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, ease);
+          controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, ease);
+          if (t >= 1) camTransition.active = false;
+        } else if (!userInteracting && (isPlaying || document.getElementById('opening-overlay').style.display !== 'none')) {
+          // Gentle documentary orbital drift
+          const offset = camera.position.clone().sub(controls.target);
+          offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.032);
+          camera.position.copy(controls.target).add(offset);
+        }
+
+        // Auto-Advance Documentary Chapters when Playing
+        if (isPlaying) {
+          const ch = CHAPTERS[currentChapterIndex];
+          chapterElapsed += dt;
+          const pct = Math.min((chapterElapsed / ch.duration) * 100, 100);
+          document.getElementById('chapter-progress-bar').style.width = `${pct}%`;
+          if (chapterElapsed >= ch.duration) {
+            if (currentChapterIndex < CHAPTERS.length - 1) {
+              loadChapter(currentChapterIndex + 1);
+            } else {
+              isPlaying = false;
+              document.getElementById('btn-play-pause').textContent = 'Resume';
+            }
+          }
+        }
+
+        controls.update();
+        renderer.render(activeScene, camera);
+      }
+
+      // Initialize Chapter 1 environment behind opening title and start loop on window load
+      window.onload = function () {
+        loadChapter(0);
+        animate();
+      };
+    })();
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

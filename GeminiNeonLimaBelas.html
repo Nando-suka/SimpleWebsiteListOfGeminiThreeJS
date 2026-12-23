@@ -1,0 +1,2797 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THE HIDDEN LIFE OF A BUTTERFLY — Perjalanan Kehidupan Kupu-Kupu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-dark: #101914;
+      --panel-bg: rgba(16, 26, 20, 0.78);
+      --panel-border: rgba(214, 226, 200, 0.18);
+      --cream: #f4efe2;
+      --sage: #a8c49a;
+      --green: #3f6e49;
+      --monarch: #e57322;
+      --gold: #d9b15f;
+      --text-main: #f3f0e6;
+      --text-muted: #c6cfc0;
+      --shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background: var(--bg-dark); color: var(--text-main); }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      overflow-x: hidden;
+      line-height: 1.65;
+    }
+
+    h1, h2, h3, .serif { font-family: 'Cormorant Garamond', Georgia, serif; }
+
+    /* Persistent 3D Canvas */
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: auto;
+    }
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Subtle cinematic vignette */
+    #vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 55% 48%, transparent 45%, rgba(10, 17, 13, 0.58) 100%);
+      transition: background 0.6s ease;
+    }
+
+    /* Loading Overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: #0e1712;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader-ring {
+      width: 54px; height: 54px;
+      border-radius: 50%;
+      border: 2px solid rgba(217, 177, 95, 0.22);
+      border-top-color: var(--monarch);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Top Header */
+    header.top-nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px;
+      background: linear-gradient(180deg, rgba(12, 20, 15, 0.88) 0%, rgba(12, 20, 15, 0.32) 85%, transparent 100%);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      text-decoration: none; color: var(--cream);
+    }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--monarch), var(--gold));
+      display: grid; place-items: center; font-size: 18px;
+      box-shadow: 0 4px 14px rgba(229, 115, 34, 0.35);
+    }
+    .brand-text strong {
+      display: block; font-family: 'Cormorant Garamond', serif;
+      font-size: 1.15rem; letter-spacing: 0.06em; line-height: 1.1;
+    }
+    .brand-text span { font-size: 0.72rem; color: var(--sage); letter-spacing: 0.04em; }
+
+    .nav-links {
+      display: flex; align-items: center; gap: 18px;
+    }
+    .nav-links a, .nav-links button {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 0.84rem; font-weight: 500; cursor: pointer;
+      text-decoration: none; transition: color 0.25s;
+      font-family: inherit;
+    }
+    .nav-links a:hover, .nav-links button:hover { color: var(--cream); }
+
+    .mode-switch {
+      display: flex; background: rgba(255,255,255,0.08);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px; padding: 3px;
+    }
+    .mode-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      padding: 6px 14px; border-radius: 999px; font-size: 0.78rem;
+      font-weight: 600; cursor: pointer; transition: all 0.25s;
+      font-family: inherit;
+    }
+    .mode-btn.active {
+      background: var(--monarch); color: #fff;
+      box-shadow: 0 2px 10px rgba(229, 115, 34, 0.4);
+    }
+
+    /* Global Top Progress Line */
+    #scroll-progress-bar {
+      position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+      background: linear-gradient(90deg, var(--sage), var(--gold), var(--monarch));
+      z-index: 120;
+    }
+
+    /* Right Vertical Stage Navigator */
+    #stage-nav {
+      position: fixed; right: 22px; top: 50%; transform: translateY(-50%);
+      z-index: 90; display: flex; flex-direction: column; gap: 14px;
+      pointer-events: auto;
+    }
+    .stage-dot {
+      display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+      background: none; border: none; cursor: pointer; color: var(--text-muted);
+      font-family: inherit; font-size: 0.75rem; font-weight: 500;
+      transition: all 0.25s;
+    }
+    .stage-dot .dot-label {
+      opacity: 0.7; background: rgba(14,22,17,0.72);
+      padding: 3px 9px; border-radius: 99px; border: 1px solid transparent;
+      transition: all 0.25s;
+    }
+    .stage-dot .dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      border: 2px solid var(--sage); background: rgba(16,26,20,0.8);
+      transition: all 0.25s;
+    }
+    .stage-dot.active .dot, .stage-dot:hover .dot {
+      background: var(--monarch); border-color: var(--gold); transform: scale(1.25);
+    }
+    .stage-dot.active .dot-label {
+      opacity: 1; color: var(--cream); border-color: rgba(217, 177, 95, 0.45);
+    }
+
+    /* Cutaway Scientific Banner */
+    #cutaway-badge {
+      position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
+      z-index: 85;
+      background: rgba(20, 32, 24, 0.88);
+      border: 1px solid rgba(217, 177, 95, 0.55);
+      color: var(--gold);
+      padding: 6px 16px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 600; letter-spacing: 0.03em;
+      backdrop-filter: blur(8px);
+      opacity: 0; pointer-events: none; transition: opacity 0.35s;
+      text-align: center;
+    }
+    #cutaway-badge.visible { opacity: 1; }
+
+    /* Story Content Overlay */
+    main#story-container {
+      position: relative;
+      z-index: 10;
+      pointer-events: none;
+    }
+    body.explore-mode main#story-container,
+    body.explore-mode #stage-nav {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    section.story-section {
+      min-height: 135vh;
+      display: flex;
+      align-items: center;
+      padding: 110px 6vw 110px;
+      position: relative;
+    }
+    section.story-section.hero {
+      min-height: 100vh;
+      align-items: flex-end;
+      padding-bottom: 115px;
+    }
+
+    .hero-card {
+      pointer-events: auto;
+      max-width: 650px;
+      background: linear-gradient(145deg, rgba(14, 24, 18, 0.84), rgba(14, 24, 18, 0.58));
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      padding: 34px 36px;
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+    }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.16em;
+      color: var(--gold); font-weight: 700; margin-bottom: 10px;
+    }
+    .hero-card h1 {
+      font-size: clamp(2.3rem, 5vw, 3.7rem);
+      line-height: 1.05; color: var(--cream); font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .hero-subtitle {
+      font-size: 1.06rem; color: var(--sage); font-weight: 500;
+      margin-bottom: 14px;
+    }
+    .hero-desc {
+      font-size: 0.94rem; color: var(--text-muted); margin-bottom: 22px;
+    }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, var(--monarch), #c95812);
+      color: #fff; border: none; border-radius: 999px;
+      padding: 12px 24px; font-weight: 600; font-size: 0.9rem;
+      cursor: pointer; text-decoration: none;
+      box-shadow: 0 10px 24px rgba(229, 115, 34, 0.35);
+      transition: transform 0.2s, box-shadow 0.2s;
+      font-family: inherit;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(229, 115, 34, 0.48); }
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.08);
+      color: var(--cream); border: 1px solid var(--panel-border);
+      border-radius: 999px; padding: 11px 20px; font-weight: 500; font-size: 0.86rem;
+      cursor: pointer; transition: background 0.2s; font-family: inherit;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.16); }
+
+    /* Educational Story Card */
+    .edu-card {
+      pointer-events: auto;
+      width: min(460px, 92vw);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      border-radius: var(--radius);
+      padding: 26px 28px;
+      box-shadow: var(--shadow);
+    }
+    .story-section.align-right { justify-content: flex-end; padding-right: 9vw; }
+    .edu-card h2 {
+      font-size: clamp(1.75rem, 3vw, 2.3rem);
+      color: var(--cream); line-height: 1.15; margin-bottom: 6px;
+    }
+    .latin-tag {
+      font-style: italic; color: var(--sage); font-size: 0.85rem; margin-bottom: 14px; display: block;
+    }
+    .edu-card p { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; }
+    .fact-list {
+      list-style: none; display: grid; gap: 8px; margin: 14px 0;
+    }
+    .fact-list li {
+      font-size: 0.84rem; color: var(--cream);
+      padding-left: 16px; position: relative;
+    }
+    .fact-list li::before {
+      content: ""; position: absolute; left: 0; top: 8px;
+      width: 6px; height: 6px; border-radius: 50%; background: var(--gold);
+    }
+    .sci-note {
+      background: rgba(217, 177, 95, 0.11);
+      border-left: 3px solid var(--gold);
+      padding: 10px 12px; border-radius: 0 10px 10px 0;
+      font-size: 0.8rem; color: #efe3c2; margin-top: 12px;
+    }
+    details.deep-dive {
+      margin-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;
+    }
+    details.deep-dive summary {
+      cursor: pointer; font-size: 0.83rem; font-weight: 600; color: var(--sage);
+      list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    details.deep-dive summary::after { content: "+"; font-size: 1.1rem; }
+    details.deep-dive[open] summary::after { content: "−"; }
+    details.deep-dive .detail-body {
+      margin-top: 8px; font-size: 0.83rem; color: var(--text-muted);
+    }
+
+    .stage-substep {
+      margin-top: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.78rem; color: var(--gold);
+      background: rgba(0,0,0,0.28); padding: 8px 12px; border-radius: 10px;
+    }
+
+    /* Solid Educational Modules Below 3D Story */
+    .edu-modules-wrapper {
+      position: relative;
+      z-index: 20;
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(16, 25, 20, 0.92) 0%, #101914 6%, #0d1510 100%);
+      border-top: 1px solid var(--panel-border);
+      padding: 72px 6vw 130px;
+    }
+    .module-block {
+      max-width: 1120px;
+      margin: 0 auto 78px;
+    }
+    .module-header {
+      margin-bottom: 28px;
+    }
+    .module-header h2 {
+      font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+      color: var(--cream);
+    }
+    .module-header p { color: var(--text-muted); max-width: 720px; font-size: 0.94rem; }
+
+    /* Interactive Life Cycle Diagram */
+    .cycle-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .cycle-node {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px; padding: 20px;
+      cursor: pointer; transition: all 0.25s;
+      text-align: left; color: var(--cream); font-family: inherit;
+    }
+    .cycle-node:hover, .cycle-node.active {
+      border-color: var(--monarch);
+      background: rgba(229, 115, 34, 0.12);
+      transform: translateY(-3px);
+    }
+    .cycle-step-num {
+      font-size: 0.72rem; font-weight: 700; color: var(--gold);
+      letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .cycle-node h3 { font-size: 1.45rem; margin: 4px 0 6px; }
+    .cycle-node p { font-size: 0.83rem; color: var(--text-muted); }
+
+    /* Timeline */
+    .timeline-track {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .timeline-card {
+      background: rgba(255,255,255,0.035);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px; padding: 20px;
+      position: relative;
+    }
+    .timeline-card.current { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(217,177,95,0.35); }
+    .duration-pill {
+      display: inline-block; background: rgba(168, 196, 154, 0.16);
+      color: var(--sage); font-weight: 700; font-size: 0.78rem;
+      padding: 4px 10px; border-radius: 99px; margin-bottom: 10px;
+    }
+    .timeline-card h3 { font-size: 1.35rem; margin-bottom: 6px; color: var(--cream); }
+    .timeline-card p { font-size: 0.84rem; color: var(--text-muted); }
+
+    /* Quiz */
+    .quiz-box {
+      background: rgba(22, 34, 27, 0.78);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px; padding: 28px;
+      max-width: 820px;
+    }
+    .quiz-top {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; font-size: 0.84rem; color: var(--sage);
+    }
+    .quiz-bar {
+      height: 6px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; margin-bottom: 20px;
+    }
+    .quiz-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--sage), var(--monarch)); transition: width 0.35s; }
+    .quiz-question { font-size: 1.15rem; font-weight: 600; color: var(--cream); margin-bottom: 16px; }
+    .quiz-options { display: grid; gap: 10px; }
+    .quiz-opt {
+      text-align: left; padding: 13px 16px; border-radius: 12px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--panel-border);
+      color: var(--cream); font-family: inherit; font-size: 0.9rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .quiz-opt:hover:not(:disabled) { background: rgba(255,255,255,0.1); border-color: var(--gold); }
+    .quiz-opt.correct { background: rgba(63, 140, 82, 0.28); border-color: #62c47b; }
+    .quiz-opt.wrong { background: rgba(196, 67, 67, 0.26); border-color: #e06c6c; }
+    .quiz-feedback {
+      margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+      font-size: 0.86rem; display: none;
+    }
+    .quiz-feedback.show { display: block; background: rgba(255,255,255,0.06); color: var(--cream); }
+
+    /* References */
+    .ref-list {
+      display: grid; gap: 10px; list-style: none;
+    }
+    .ref-list li {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 13px 16px; border-radius: 12px;
+      font-size: 0.86rem; color: var(--text-muted);
+    }
+    .ref-list strong { color: var(--cream); }
+
+    /* Scientific Anatomy Explorer HUD */
+    #explorer-hud {
+      position: fixed;
+      top: 78px; left: 22px; bottom: 86px;
+      width: min(350px, 90vw);
+      z-index: 95;
+      background: rgba(14, 23, 18, 0.86);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: 18px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    body.explore-mode #explorer-hud { display: flex; }
+    .model-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    }
+    .model-tab {
+      padding: 8px 6px; border-radius: 10px; border: 1px solid var(--panel-border);
+      background: rgba(255,255,255,0.05); color: var(--text-muted);
+      font-size: 0.78rem; font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .model-tab.active { background: var(--green); color: #fff; border-color: var(--sage); }
+
+    .anatomy-list {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      max-height: 155px; overflow-y: auto; padding-right: 4px;
+    }
+    .anatomy-chip {
+      padding: 5px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--panel-border);
+      color: var(--cream); font-size: 0.75rem; cursor: pointer; font-family: inherit;
+      transition: all 0.2s;
+    }
+    .anatomy-chip:hover, .anatomy-chip.active {
+      background: var(--monarch); border-color: var(--gold); color: #fff;
+    }
+    .anatomy-info-box {
+      flex: 1; overflow-y: auto;
+      background: rgba(0,0,0,0.28); border-radius: 12px; padding: 14px;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .anatomy-info-box h3 { font-size: 1.35rem; color: var(--gold); margin-bottom: 4px; }
+    .anatomy-info-box p { font-size: 0.84rem; color: var(--text-muted); }
+
+    /* Floating 3D Anatomy Pin Label */
+    #anatomy-3d-label {
+      position: fixed;
+      z-index: 88;
+      pointer-events: none;
+      background: rgba(14, 24, 18, 0.92);
+      border: 1px solid var(--gold);
+      color: var(--cream);
+      padding: 5px 11px; border-radius: 8px;
+      font-size: 0.76rem; font-weight: 600;
+      transform: translate(-50%, -130%);
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    }
+
+    /* Bottom Control Dock */
+    #control-dock {
+      position: fixed;
+      bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 105;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(14, 23, 18, 0.86);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      padding: 8px 14px; border-radius: 999px;
+      box-shadow: var(--shadow);
+      max-width: 96vw;
+    }
+    .dock-btn, .dock-select {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--cream); border-radius: 999px;
+      padding: 6px 12px; font-size: 0.76rem; font-weight: 500;
+      cursor: pointer; font-family: inherit; transition: all 0.2s;
+    }
+    .dock-btn:hover, .dock-select:hover { background: rgba(255,255,255,0.16); }
+    .dock-btn.active { background: var(--monarch); border-color: var(--gold); color: #fff; }
+    .dock-select option { background: #131e18; color: #fff; }
+
+    /* Glossary Modal */
+    #glossary-modal {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(6, 11, 8, 0.76); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    #glossary-modal.open { display: flex; }
+    .modal-card {
+      width: min(760px, 95vw); max-height: 82vh;
+      background: #132019; border: 1px solid var(--panel-border);
+      border-radius: 20px; padding: 24px;
+      display: flex; flex-direction: column; gap: 14px;
+      box-shadow: var(--shadow);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; }
+    .glossary-search {
+      width: 100%; padding: 10px 14px; border-radius: 10px;
+      border: 1px solid var(--panel-border); background: rgba(0,0,0,0.3);
+      color: var(--cream); font-family: inherit; font-size: 0.88rem;
+    }
+    .glossary-list {
+      overflow-y: auto; display: grid; gap: 10px; padding-right: 4px;
+    }
+    .glossary-item {
+      background: rgba(255,255,255,0.04); padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .glossary-item strong { color: var(--gold); display: block; font-size: 0.92rem; }
+    .glossary-item span { font-size: 0.83rem; color: var(--text-muted); }
+
+    @media (max-width: 860px) {
+      #stage-nav { display: none; }
+      .nav-links { display: none; }
+      section.story-section { padding: 95px 4vw 95px; align-items: flex-end; }
+      .story-section.align-right { justify-content: flex-start; padding-right: 4vw; }
+      #control-dock { border-radius: 16px; bottom: 8px; padding: 6px 10px; }
+      #explorer-hud { top: auto; bottom: 78px; left: 12px; right: 12px; width: auto; max-height: 46vh; }
+    }
+  </style>
+</head>
+<body>
+  <div id="scroll-progress-bar"></div>
+
+  <!-- Loading Screen -->
+  <div id="loader">
+    <div class="loader-ring"></div>
+    <div class="serif" style="font-size:1.5rem;color:var(--cream);">THE HIDDEN LIFE OF A BUTTERFLY</div>
+    <div style="font-size:0.82rem;color:var(--sage);">Menyiapkan habitat 3D & model biologis <i>Danaus plexippus</i>...</div>
+  </div>
+
+  <!-- Persistent WebGL Canvas -->
+  <div id="canvas-wrap"><canvas id="webgl-canvas"></canvas></div>
+  <div id="vignette"></div>
+  <div id="anatomy-3d-label"></div>
+
+  <!-- Educational Cutaway Indicator -->
+  <div id="cutaway-badge">Visualisasi Edukatif Potongan Melintang — Ilustrasi Proses Internal (Bukan Transparansi Literal)</div>
+
+  <!-- Header -->
+  <header class="top-nav">
+    <a href="#sec-intro" class="brand">
+      <div class="brand-icon">🦋</div>
+      <div class="brand-text">
+        <strong>THE HIDDEN LIFE OF A BUTTERFLY</strong>
+        <span>Perjalanan Kehidupan Kupu-Kupu • Danaus plexippus</span>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="#sec-egg">Siklus Hidup</a>
+      <a href="#mod-timeline">Linimasa</a>
+      <a href="#mod-quiz">Kuis</a>
+      <a href="#mod-refs">Referensi</a>
+      <button id="btn-open-glossary" type="button">Glosarium</button>
+    </nav>
+    <div class="mode-switch" role="tablist" aria-label="Mode Pembelajaran">
+      <button class="mode-btn active" id="btn-mode-story" type="button">Mode Cerita</button>
+      <button class="mode-btn" id="btn-mode-explore" type="button">Eksplorasi 3D</button>
+    </div>
+  </header>
+
+  <!-- Right Vertical Progress Navigation -->
+  <aside id="stage-nav" aria-label="Navigasi Tahap Metamorfosis">
+    <button class="stage-dot active" data-target="sec-intro"><span class="dot-label">Pengantar</span><span class="dot"></span></button>
+    <button class="stage-dot" data-target="sec-egg"><span class="dot-label">1. Telur</span><span class="dot"></span></button>
+    <button class="stage-dot" data-target="sec-larva"><span class="dot-label">2. Larva</span><span class="dot"></span></button>
+    <button class="stage-dot" data-target="sec-pupa"><span class="dot-label">3. Pupa</span><span class="dot"></span></button>
+    <button class="stage-dot" data-target="sec-adult"><span class="dot-label">4. Dewasa</span><span class="dot"></span></button>
+  </aside>
+
+  <!-- Scientific 3D Anatomy Explorer Sidebar -->
+  <aside id="explorer-hud" aria-label="Penjelajah Anatomi 3D">
+    <div>
+      <div class="kicker" style="margin-bottom:4px;">Laboratorium Anatomi 3D</div>
+      <h2 class="serif" style="font-size:1.45rem;color:var(--cream);">Inspeksi Struktur Biologis</h2>
+      <p style="font-size:0.78rem;color:var(--text-muted);">Putar & perbesar model dengan mouse/sentuhan. Klik bagian tubuh 3D atau pilih label di bawah.</p>
+    </div>
+    <div class="model-tabs">
+      <button class="model-tab active" data-model="larva">Larva (Ulat)</button>
+      <button class="model-tab" data-model="pupa">Pupa (Krisalis)</button>
+      <button class="model-tab" data-model="adult">Kupu-Kupu</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="dock-btn" id="btn-isolate" style="flex:1;">Isolasi Komponen: Mati</button>
+      <button class="dock-btn" id="btn-reset-inspect">Reset Sudut</button>
+    </div>
+    <div class="anatomy-list" id="anatomy-list"></div>
+    <div class="anatomy-info-box" id="anatomy-info">
+      <h3>Pilih Struktur Anatomi</h3>
+      <p>Klik langsung pada bagian tubuh model 3D di layar atau pilih salah satu tombol anatomi di atas untuk mempelajari fungsi biologisnya.</p>
+    </div>
+  </aside>
+
+  <!-- Storytelling Scroll Sections -->
+  <main id="story-container">
+    <!-- INTRO -->
+    <section class="story-section hero" id="sec-intro">
+      <div class="hero-card">
+        <div class="kicker">Dokumenter Alam Interaktif 3D • Holometabola</div>
+        <h1>THE HIDDEN LIFE OF A BUTTERFLY</h1>
+        <div class="hero-subtitle">Perjalanan Kehidupan Kupu-Kupu: Dari Telur Hingga Menjadi Dewasa</div>
+        <p class="hero-desc">
+          Selamat datang di taman hidup <i>milkweed</i>. Gulir layar ke bawah untuk menyaksikan metamorfosis sempurna (<b>holometabola</b>) kupu-kupu raja (<i>Danaus plexippus</i>) secara kronologis: dari sebutir telur mikroskopis, pertumbuhan larva melalui lima instar, reorganisasi jaringan di dalam krisalis, hingga momen eklosi dan pengembangan sayap dewasa.
+        </p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a href="#sec-egg" class="btn-primary">Mulai Menjelajah ↓</a>
+          <button type="button" class="btn-secondary" id="btn-hero-explore">Buka Penjelajah Anatomi 3D</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 1: EGG -->
+    <section class="story-section" id="sec-egg">
+      <article class="edu-card">
+        <div class="kicker">Tahap 01 • Awal Kehidupan</div>
+        <h2>Telur (Ovum)</h2>
+        <span class="latin-tag">Peletakan pada tanaman inang Asclepias (Milkweed)</span>
+        <p>
+          Kupu-kupu raja betina dewasa memilih daun tanaman inang <b>milkweed</b> (<i>Asclepias</i> spp.) dengan sangat cermat menggunakan reseptor kimia di kakinya. Tanaman inang sangat krusial karena daunnya menjadi satu-satunya sumber makanan pertama larva yang baru menetas sekaligus menyediakan senyawa <i>kardenolida</i> sebagai pertahanan alami dari predator.
+        </p>
+        <ul class="fact-list">
+          <li><b>Bentuk & Ukuran:</b> Oval memanjang menyerupai peluru kecil (~1,2 mm) dengan pangkal membulat dan puncak sedikit meruncing.</li>
+          <li><b>Struktur Permukaan:</b> Memiliki rusuk-rusuk membujur halus (<i>longitudinal ridges</i>) dan pori mikroskopis (<i>mikropil</i>) di puncak untuk pertukaran udara.</li>
+          <li><b>Warna & Perkembangan:</b> Berwarna krem pucat hingga kuning muda. Menjelang menetas, puncak telur tampak menggelap karena kapsul kepala hitam larva mulai terlihat dari balik korion.</li>
+        </ul>
+        <div class="stage-substep">
+          <span>Fase Animasi Aktif:</span>
+          <strong id="egg-phase-text">Peletakan Telur di Daun Milkweed</strong>
+        </div>
+        <div class="sci-note">
+          <b>Catatan Ilmiah:</b> Tampilan potongan melintang embrio pada adegan makro adalah <i>visualisasi edukatif</i> untuk menjelaskan perkembangan internal; cangkang telur asli (korion) hanya menjadi agak tembus cahaya sesaat sebelum menetas.
+        </div>
+        <details class="deep-dive">
+          <summary>Proses Penetasan (Eklosi Larva)</summary>
+          <div class="detail-body">
+            Setelah 3–5 hari perkembangan embrio, larva kecil mengunyah jalan keluar dari puncak cangkang telur. Makanan pertamanya yang kaya nutrisi biasanya adalah sisa cangkang telurnya sendiri sebelum mulai memakan jaringan lunak daun <i>milkweed</i>.
+          </div>
+        </details>
+      </article>
+    </section>
+
+    <!-- STAGE 2: LARVA -->
+    <section class="story-section align-right" id="sec-larva">
+      <article class="edu-card">
+        <div class="kicker">Tahap 02 • Fase Pertumbuhan</div>
+        <h2>Larva (Ulat)</h2>
+        <span class="latin-tag">Lima Instar & Proses Ganti Kulit (Ekdisis)</span>
+        <p>
+          Larva adalah tahap makan dan pertumbuhan intensif. Dalam waktu sekitar 10–14 hari, bobot tubuh ulat <i>Danaus plexippus</i> dapat meningkat lebih dari 2.000 kali lipat. Karena <b>eksoskeleton</b> (kutikula luar) tidak dapat meregang tanpa batas, ulat harus berganti kulit (<b>molting / ekdisis</b>) secara berkala.
+        </p>
+        <ul class="fact-list">
+          <li><b>Lima Instar:</b> Periode di antara dua ganti kulit disebut <i>instar</i>. Ulat kupu-kupu raja melewati <b>5 instar</b> sebelum siap berpupa.</li>
+          <li><b>Anatomi Khas:</b> Tubuh bersegmen dengan pita hitam-putih-kuning, kapsul kepala hitam, 3 pasang kaki toraks sejati, dan 5 pasang kaki semu (<i>prolegs</i>) untuk mencengkeram daun.</li>
+          <li><b>Filamen Lunak:</b> Sepasang filamen hitam panjang di depan dan pendek di belakang berfungsi sebagai organ sensorik taktil — <i>bukan antena</i>.</li>
+        </ul>
+        <div class="stage-substep">
+          <span>Status Larva:</span>
+          <strong id="larva-phase-text">Instar 1–2 • Merayap & Memakan Daun</strong>
+        </div>
+        <details class="deep-dive">
+          <summary>Mekanisme Merayap & Persiapan Pupasi</summary>
+          <div class="detail-body">
+            Ulat bergerak melalui gelombang kontraksi otot berurutan dari belakang ke depan (gerak peristaltik) sembari menapakkan <i>prolegs</i> dan kaki toraks secara bergantian. Pada akhir instar ke-5, ulat berhenti makan dan mengembara mencari permukaan kokoh untuk membentuk pupa.
+          </div>
+        </details>
+      </article>
+    </section>
+
+    <!-- STAGE 3: PUPA -->
+    <section class="story-section" id="sec-pupa">
+      <article class="edu-card">
+        <div class="kicker">Tahap 03 • Reorganisasi Total</div>
+        <h2>Pupa (Krisalis)</h2>
+        <span class="latin-tag">Histolisis, Cakram Imaginal & Pembentukan Struktur Dewasa</span>
+        <p>
+          Ulat dewasa memintal <b>bantalan sutra</b> di bawah dahan, menambatkan ujung abdomennya, lalu menggantung membentuk huruf <b>"J"</b>. Melalui ganti kulit larva terakhir, kulit ulat terkelupas dan menyingkap <b>krisalis</b> hijau giok yang menggantung lewat tangkai berkait bernama <b>kremaster</b>.
+        </p>
+        <ul class="fact-list">
+          <li><b>Bukan Sekadar Tidur:</b> Di dalam krisalis terjadi perombakan biologis besar-besaran. Sebagian besar jaringan larva diuraikan (<i>histolisis</i>) menjadi cairan kaya nutrien.</li>
+          <li><b>Cakram Imaginal:</b> Kelompok sel khusus (<i>imaginal discs</i>) memanfaatkan nutrien tersebut untuk membangun sayap, kaki panjang, mata majemuk, antena, dan probosis dewasa.</li>
+          <li><b>Tanda Menjelang Keluar:</b> Sehari sebelum eklosi, cangkang hijau giok berbintik emas berubah gelap dan semi-transparan sehingga pola sayap oranye-hitam tampak jelas dari luar.</li>
+        </ul>
+        <div class="stage-substep">
+          <span>Fase Pupasi:</span>
+          <strong id="pupa-phase-text">Postur Gantung "J" & Pembentukan Krisalis</strong>
+        </div>
+        <div class="sci-note">
+          <b>Catatan Ilmiah:</b> Ilustrasi potongan internal krisalis merupakan penyederhanaan edukatif dari proses <i>histolisis</i> dan diferensiasi <i>cakram imaginal</i>. Perubahan eksternal nyata yang teramati adalah penggelapan kutikula menjelang eklosi.
+        </div>
+      </article>
+    </section>
+
+    <!-- STAGE 4: ADULT BUTTERFLY -->
+    <section class="story-section align-right" id="sec-adult">
+      <article class="edu-card">
+        <div class="kicker">Tahap 04 • Eklosi & Terbang Perdana</div>
+        <h2>Kupu-Kupu Dewasa (Imago)</h2>
+        <span class="latin-tag">Eklosi, Pemompaan Hemolimfa & Siklus Baru</span>
+        <p>
+          Ketika perkembangan selesai, cangkang krisalis terbelah dan kupu-kupu dewasa keluar (<b>eklosi</b>). Pada saat pertama kali muncul, sayapnya masih <b>kecil, lunak, dan terlipat</b> sementara abdomennya tampak membesar penuh cairan <b>hemolimfa</b>.
+        </p>
+        <ul class="fact-list">
+          <li><b>Pengembangan Sayap:</b> Kupu-kupu menggantung tenang di bawah cangkang kosong sambil memompa hemolimfa menyusuri pembuluh (vena) sayap hingga sayap membentang penuh.</li>
+          <li><b>Pengeringan & Pengerasan:</b> Kupu-kupu menunggu 2–4 jam agar eksoskeleton dan sisik mikroskopis sayap mengering serta mengeras sebelum mampu terbang.</li>
+          <li><b>Anatomi & Peran Dewasa:</b> Dilengkapi 6 kaki, mata majemuk, sepasang antena, dan <b>probosis</b> untuk mengisap nektar bunga, bereproduksi, dan memulai siklus kehidupan baru.</li>
+        </ul>
+        <div class="stage-substep">
+          <span>Fase Eklosi:</span>
+          <strong id="adult-phase-text">Cangkang Terbelah & Sayap Terlipat</strong>
+        </div>
+        <details class="deep-dive">
+          <summary>Fakta Menarik 6 Kaki Kupu-Kupu Raja</summary>
+          <div class="detail-body">
+            Sebagai serangga, kupu-kupu raja tetap memiliki <b>6 kaki</b>. Namun karena termasuk famili <i>Nymphalidae</i> (kupu-kupu berkaki sikat), sepasang kaki paling depan berukuran kecil dan dilipat dekat toraks, sehingga sekilas tampak berdiri dengan 4 kaki.
+          </div>
+        </details>
+      </article>
+    </section>
+
+    <!-- SOLID EDUCATIONAL MODULES BELOW -->
+    <div class="edu-modules-wrapper">
+      <!-- Interactive 4-Stage Cycle Diagram -->
+      <section class="module-block" id="mod-cycle">
+        <div class="module-header">
+          <div class="kicker">Diagram Siklus Hidup Interaktif</div>
+          <h2>Empat Tahap Metamorfosis Sempurna</h2>
+          <p>Klik tahap mana pun di bawah ini untuk langsung melompat ke adegan 3D dan animasi biologisnya.</p>
+        </div>
+        <div class="cycle-grid">
+          <button class="cycle-node active" data-jump="sec-egg">
+            <div class="cycle-step-num">Tahap 01 →</div>
+            <h3>Telur</h3>
+            <p>Peletakan pada daun <i>milkweed</i>, perkembangan embrio, hingga penetasan larva kecil.</p>
+          </button>
+          <button class="cycle-node" data-jump="sec-larva">
+            <div class="cycle-step-num">Tahap 02 →</div>
+            <h3>Larva (Ulat)</h3>
+            <p>Makan intensif, pertumbuhan 5 instar, serta pelepasan kutikula lama (<i>molting</i>).</p>
+          </button>
+          <button class="cycle-node" data-jump="sec-pupa">
+            <div class="cycle-step-num">Tahap 03 →</div>
+            <h3>Pupa (Krisalis)</h3>
+            <p>Pembentukan krisalis hijau berbintik emas dan reorganisasi jaringan menuju struktur dewasa.</p>
+          </button>
+          <button class="cycle-node" data-jump="sec-adult">
+            <div class="cycle-step-num">Tahap 04 ↺</div>
+            <h3>Kupu-Kupu Dewasa</h3>
+            <p>Eklosi, pemompaan hemolimfa ke vena sayap, pengeringan, terbang perdana, dan reproduksi.</p>
+          </button>
+        </div>
+      </section>
+
+      <!-- Educational Timeline -->
+      <section class="module-block" id="mod-timeline">
+        <div class="module-header">
+          <div class="kicker">Linimasa Perkembangan</div>
+          <h2>Perkiraan Durasi Metamorfosis <i>Danaus plexippus</i></h2>
+          <p>Durasi perkembangan serangga sangat dipengaruhi oleh spesies, suhu lingkungan, dan ketersediaan pakan. Angka berikut merupakan <b>nilai perkiraan edukatif</b> untuk kupu-kupu raja pada suhu hangat sedang, bukan konstanta biologis universal.</p>
+        </div>
+        <div class="timeline-track">
+          <div class="timeline-card" id="tl-egg">
+            <span class="duration-pill">≈ 3 – 5 Hari</span>
+            <h3>1. Telur</h3>
+            <p>Embrio berkembang cepat di dalam korion; suhu hangat mempercepat penetasan sedangkan suhu dingin memperlambatnya.</p>
+          </div>
+          <div class="timeline-card" id="tl-larva">
+            <span class="duration-pill">≈ 10 – 14 Hari</span>
+            <h3>2. Larva (5 Instar)</h3>
+            <p>Fase makan intensif dengan 4 kali ganti kulit larva sebelum mencapai ukuran matang untuk berpupa.</p>
+          </div>
+          <div class="timeline-card" id="tl-pupa">
+            <span class="duration-pill">≈ 8 – 15 Hari</span>
+            <h3>3. Pupa (Krisalis)</h3>
+            <p>Reorganisasi jaringan lengkap di dalam krisalis hingga kutikula menggelap menandakan eklosi segera tiba.</p>
+          </div>
+          <div class="timeline-card" id="tl-adult">
+            <span class="duration-pill">2 – 6 Minggu*</span>
+            <h3>4. Kupu-Kupu Dewasa</h3>
+            <p>Muncul setelah tahap pupa selesai. (*Generasi migrasi musim gugur dapat hidup hingga 6–8 bulan.)</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Knowledge Check Quiz -->
+      <section class="module-block" id="mod-quiz">
+        <div class="module-header">
+          <div class="kicker">Uji Pemahaman Biologi</div>
+          <h2>Kuis Interaktif Metamorfosis Kupu-Kupu</h2>
+          <p>Uji pemahaman Anda mengenai anatomi, molting, krisalis, dan proses eklosi kupu-kupu raja.</p>
+        </div>
+        <div class="quiz-box">
+          <div class="quiz-top">
+            <span id="quiz-counter">Pertanyaan 1 dari 8</span>
+            <span id="quiz-score-label">Skor: 0</span>
+          </div>
+          <div class="quiz-bar"><div class="quiz-bar-fill" id="quiz-bar-fill"></div></div>
+          <div id="quiz-body">
+            <div class="quiz-question" id="quiz-question"></div>
+            <div class="quiz-options" id="quiz-options"></div>
+            <div class="quiz-feedback" id="quiz-feedback"></div>
+            <div style="margin-top:16px;display:flex;justify-content:flex-end;">
+              <button class="btn-primary" id="btn-quiz-next" style="display:none;">Pertanyaan Berikutnya →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scientific References -->
+      <section class="module-block" id="mod-refs">
+        <div class="module-header">
+          <div class="kicker">Sumber & Validasi Ilmiah</div>
+          <h2>Referensi Biologi & Entomologi</h2>
+          <p>Seluruh penjelasan biologis, tahapan perkembangan, dan anatomi pada visualisasi ini mengacu pada literatur entomologi terpercaya.</p>
+        </div>
+        <ul class="ref-list">
+          <li><strong>Monarch Joint Venture (MJV)</strong> — <i>Monarch Life Cycle, Host Plant Ecology (Asclepias), and Instar Identification Guides.</i></li>
+          <li><strong>Smithsonian National Museum of Natural History (NMNH)</strong> — <i>Department of Entomology: Lepidoptera Morphology & Complete Metamorphosis (Holometabolism).</i></li>
+          <li><strong>University of Minnesota Monarch Lab</strong> — <i>Biology of Danaus plexippus: Larval Molting, Pupation, and Eclosion Dynamics.</i></li>
+          <li><strong>Gullan, P. J., & Cranston, P. S.</strong> — <i>The Insects: An Outline of Entomology</i> (Prinsip dasar eksoskeleton, ekdisis, histolisis, dan cakram imaginal).</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <!-- Bottom Interactive Control Dock -->
+  <div id="control-dock" role="toolbar" aria-label="Kontrol Visualisasi 3D">
+    <button class="dock-btn" id="btn-play-pause" title="Jeda atau lanjutkan animasi">⏸ Jeda</button>
+    <select class="dock-select" id="sel-speed" title="Kecepatan Animasi">
+      <option value="0.5">0.5x</option>
+      <option value="1" selected>1.0x</option>
+      <option value="1.5">1.5x</option>
+      <option value="2">2.0x</option>
+    </select>
+    <button class="dock-btn" id="btn-cutaway" title="Tampilkan atau sembunyikan potongan edukatif">🔬 Potongan: Auto</button>
+    <button class="dock-btn" id="btn-free-cam" title="Aktifkan kamera bebas untuk memutar sudut pandang">🎥 Kamera Bebas</button>
+    <button class="dock-btn" id="btn-lighting" title="Ubah pencahayaan Pagi atau Senja">☀️ Pagi</button>
+    <select class="dock-select" id="sel-quality" title="Kualitas Grafis">
+      <option value="low">Kualitas: Rendah</option>
+      <option value="medium" selected>Kualitas: Sedang</option>
+      <option value="high">Kualitas: Tinggi</option>
+    </select>
+    <button class="dock-btn" id="btn-sound" title="Suara suasana taman alami">🔇 Suara</button>
+    <button class="dock-btn" id="btn-reset" title="Reset pengalaman ke awal">↺ Reset</button>
+    <button class="dock-btn" id="btn-fullscreen" title="Mode Layar Penuh">⛶</button>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="glossary-modal" role="dialog" aria-modal="true" aria-label="Glosarium Biologi">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="serif" style="font-size:1.8rem;color:var(--cream);">Glosarium Terminologi Biologi</h2>
+        <button class="dock-btn" id="btn-close-glossary">✕ Tutup</button>
+      </div>
+      <input type="text" class="glossary-search" id="glossary-search" placeholder="Cari istilah (misal: ekdisis, hemolimfa, kremaster, instar)..." />
+      <div class="glossary-list" id="glossary-list"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    // =========================================================================
+    // 1. GLOBAL STATE & CONFIGURATION
+    // =========================================================================
+    const state = {
+      mode: 'story', // 'story' | 'explore'
+      inspectModel: 'larva', // 'larva' | 'pupa' | 'adult'
+      isPlaying: true,
+      speed: 1.0,
+      lighting: 'day', // 'day' | 'evening'
+      quality: 'medium', // 'low' | 'medium' | 'high'
+      freeCam: false,
+      cutawayOverride: 'auto', // 'auto' | 'on' | 'off'
+      isolateMode: false,
+      selectedAnatomyId: null,
+      scrollProgress: 0, // 0..1 across the 5 story sections
+      time: 0,
+      isTabVisible: true,
+      soundOn: false
+    };
+
+    // =========================================================================
+    // 2. PROCEDURAL TEXTURES (CANVAS 2D)
+    // =========================================================================
+    function createLeafTexture(biteProgress = 0) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      // Base milkweed leaf green gradient
+      const grad = ctx.createLinearGradient(0, 0, 512, 0);
+      grad.addColorStop(0, '#3e6e3a');
+      grad.addColorStop(0.5, '#528748');
+      grad.addColorStop(1, '#3c6835');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Subtle organic speckles
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,210,0.04)' : 'rgba(20,40,18,0.05)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 256, 3, 2);
+      }
+
+      // Midrib (pale cream-green central vein characteristic of milkweed)
+      ctx.strokeStyle = '#b9d49d';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(0, 128);
+      ctx.lineTo(500, 128);
+      ctx.stroke();
+
+      // Lateral veins
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(185, 212, 157, 0.55)';
+      for (let x = 36; x < 470; x += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x, 128);
+        ctx.quadraticCurveTo(x + 26, 72, x + 55, 22);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, 128);
+        ctx.quadraticCurveTo(x + 26, 184, x + 55, 234);
+        ctx.stroke();
+      }
+
+      // Dynamic caterpillar feeding bite marks along leaf edge
+      if (biteProgress > 0.02) {
+        ctx.globalCompositeOperation = 'destination-out';
+        const bites = Math.floor(biteProgress * 7);
+        for (let b = 0; b < bites; b++) {
+          const bx = 180 + b * 36;
+          const br = 22 + (b % 3) * 8;
+          ctx.beginPath();
+          ctx.arc(bx, 22, br, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createEggTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#f8f4d4');
+      grad.addColorStop(0.7, '#efe8bd');
+      grad.addColorStop(1, '#dfd6a4');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Fine longitudinal ridges (~22 vertical ribs)
+      for (let i = 0; i < 22; i++) {
+        const x = (i / 22) * 256;
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillRect(x, 0, 3, 256);
+        ctx.fillStyle = 'rgba(130,120,80,0.22)';
+        ctx.fillRect(x + 3, 0, 2, 256);
+      }
+      // Subtle horizontal cross-ribs
+      ctx.strokeStyle = 'rgba(160,150,110,0.14)';
+      ctx.lineWidth = 1;
+      for (let y = 12; y < 256; y += 16) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createCaterpillarBandTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      // Authentic Monarch larva transverse bands: white, black, yellow, black
+      const stripes = [
+        { y: 0, h: 32, c: '#f6f5ee' },
+        { y: 32, h: 28, c: '#1a1a1a' },
+        { y: 60, h: 40, c: '#f2c729' },
+        { y: 100, h: 28, c: '#1a1a1a' }
+      ];
+      stripes.forEach(s => {
+        ctx.fillStyle = s.c;
+        ctx.fillRect(0, s.y, 256, s.h);
+      });
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createMonarchWingTexture(isForewing = true) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Deep monarch orange base
+      const grad = ctx.createRadialGradient(60, 260, 20, 240, 260, 420);
+      grad.addColorStop(0, '#d95712');
+      grad.addColorStop(0.55, '#ef7b1d');
+      grad.addColorStop(1, '#f59528');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Black outer border
+      ctx.strokeStyle = '#141211';
+      ctx.lineWidth = isForewing ? 78 : 66;
+      ctx.strokeRect(10, 10, 492, 492);
+
+      // Black apex patch for forewing
+      if (isForewing) {
+        ctx.fillStyle = '#141211';
+        ctx.beginPath();
+        ctx.moveTo(280, 0); ctx.lineTo(512, 0); ctx.lineTo(512, 230);
+        ctx.quadraticCurveTo(370, 160, 280, 0);
+        ctx.fill();
+      }
+
+      // Authentic radiating black veins
+      ctx.strokeStyle = '#161312';
+      ctx.lineCap = 'round';
+      const veinPaths = isForewing
+        ? [
+            [[20, 280], [210, 180], [470, 75]],
+            [[20, 280], [240, 210], [485, 165]],
+            [[20, 280], [250, 260], [490, 270]],
+            [[20, 280], [230, 325], [470, 375]],
+            [[20, 280], [180, 390], [420, 465]],
+            [[190, 190], [250, 260]]
+          ]
+        : [
+            [[20, 180], [230, 110], [470, 110]],
+            [[20, 180], [250, 190], [485, 220]],
+            [[20, 180], [240, 280], [465, 340]],
+            [[20, 180], [190, 360], [380, 455]],
+            [[20, 180], [120, 410], [240, 485]]
+          ];
+
+      veinPaths.forEach(pts => {
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+      });
+
+      // Double row of white marginal spots
+      ctx.fillStyle = '#faf7ef';
+      for (let i = 0; i < 11; i++) {
+        const y = 45 + i * 42;
+        ctx.beginPath(); ctx.arc(482, y, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(460, y + 12, 5.5, 0, Math.PI * 2); ctx.fill();
+      }
+      if (isForewing) {
+        // Cream-orange subapical spots
+        ctx.fillStyle = '#fae5b8';
+        [[375, 65, 14], [418, 92, 12], [350, 118, 12], [402, 142, 10]].forEach(([x, y, r]) => {
+          ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.65, -0.35, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, RENDERER & LIGHTING
+    // =========================================================================
+    const canvas = document.getElementById('webgl-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#273b2e');
+    scene.fog = new THREE.FogExp2('#24382b', 0.036);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 120);
+    camera.position.set(0, 2.8, 8.8);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxDistance = 16;
+    controls.minDistance = 0.45;
+    controls.enabled = false;
+
+    // Lighting Rig
+    const hemiLight = new THREE.HemisphereLight('#d9f0ff', '#3a4a2c', 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff2d4', 2.2);
+    sunLight.position.set(7, 11, 6);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 30;
+    const d = 7;
+    sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight('#a8e09e', 0.85);
+    rimLight.position.set(-6, 4, -7);
+    scene.add(rimLight);
+
+    const macroLight = new THREE.PointLight('#ffe5b4', 0.7, 8);
+    macroLight.position.set(0, 2.6, 2.2);
+    scene.add(macroLight);
+
+    // =========================================================================
+    // 4. LIVING GARDEN ENVIRONMENT
+    // =========================================================================
+    const envGroup = new THREE.Group();
+    scene.add(envGroup);
+
+    // Ground soil & moss terrain
+    const groundGeo = new THREE.CircleGeometry(28, 40);
+    const groundMat = new THREE.MeshStandardMaterial({ color: '#2b3a24', roughness: 0.95 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -2.2;
+    ground.receiveShadow = true;
+    envGroup.add(ground);
+
+    // Instanced Grass Blades
+    const grassCount = 260;
+    const grassGeo = new THREE.ConeGeometry(0.06, 0.95, 4);
+    grassGeo.translate(0, 0.47, 0);
+    const grassMat = new THREE.MeshStandardMaterial({ color: '#426b36', roughness: 0.8 });
+    const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
+    const dummy = new THREE.Object3D();
+    const grassSeeds = [];
+    for (let i = 0; i < grassCount; i++) {
+      const r = 1.6 + Math.random() * 14;
+      const a = Math.random() * Math.PI * 2;
+      const sx = Math.cos(a) * r;
+      const sz = Math.sin(a) * r;
+      const sc = 0.6 + Math.random() * 1.1;
+      grassSeeds.push({ x: sx, z: sz, sc, phase: Math.random() * Math.PI * 2, rotY: Math.random() * Math.PI });
+      dummy.position.set(sx, -2.2, sz);
+      dummy.rotation.set(0, grassSeeds[i].rotY, 0);
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      grassMesh.setMatrixAt(i, dummy.matrix);
+    }
+    envGroup.add(grassMesh);
+
+    // Hero Milkweed Plant Stem
+    const stemCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.8, -2.2, -0.8),
+      new THREE.Vector3(-1.55, -0.4, -0.4),
+      new THREE.Vector3(-1.35, 1.3, -0.15),
+      new THREE.Vector3(-1.1, 3.0, -0.25)
+    ]);
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#4d7340', roughness: 0.78 });
+    const mainStem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 24, 0.1, 10, false), stemMat);
+    mainStem.castShadow = true; mainStem.receiveShadow = true;
+    envGroup.add(mainStem);
+
+    // Helper to build a natural curved milkweed leaf
+    function buildLeafGeometry(length = 2.6, width = 1.05) {
+      const geo = new THREE.PlaneGeometry(length, width, 18, 8);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i) + length / 2; // 0..length
+        const u = x / length;
+        const y = pos.getY(i);
+        // Taper leaf outline
+        const profile = Math.sin(Math.pow(u, 0.72) * Math.PI);
+        const ny = y * profile;
+        // Gentle V-fold along midrib & downward arch
+        const z = -Math.pow(u, 1.8) * 0.32 + Math.abs(ny) * 0.16;
+        pos.setXYZ(i, x, ny, z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Hero Leaf (Stage 1 Egg & Stage 2 Caterpillar)
+    let currentBiteLevel = -1;
+    const heroLeafMat = new THREE.MeshStandardMaterial({
+      map: createLeafTexture(0),
+      roughness: 0.58,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+      alphaTest: 0.45
+    });
+    const heroLeafPivot = new THREE.Group();
+    heroLeafPivot.position.set(-1.38, 0.95, -0.18);
+    envGroup.add(heroLeafPivot);
+
+    const heroLeafMesh = new THREE.Mesh(buildLeafGeometry(2.85, 1.15), heroLeafMat);
+    heroLeafMesh.rotation.x = -Math.PI / 2 + 0.16;
+    heroLeafMesh.rotation.z = -0.05;
+    heroLeafMesh.castShadow = true;
+    heroLeafMesh.receiveShadow = true;
+    heroLeafPivot.add(heroLeafMesh);
+
+    // Supporting Secondary Leaves
+    const subLeafMat = new THREE.MeshStandardMaterial({
+      map: createLeafTexture(0), roughness: 0.65, side: THREE.DoubleSide
+    });
+    const subLeaves = [];
+    const leafSpecs = [
+      { pos: [-1.52, -0.1, -0.32], ry: 2.3, rz: 0.18, s: 0.92 },
+      { pos: [-1.45, 0.35, -0.25], ry: -1.1, rz: 0.12, s: 0.85 },
+      { pos: [-1.22, 2.05, -0.2], ry: 1.9, rz: 0.1, s: 0.82 },
+      { pos: [-1.18, 2.2, -0.22], ry: -0.65, rz: 0.08, s: 0.78 }
+    ];
+    leafSpecs.forEach(sp => {
+      const m = new THREE.Mesh(buildLeafGeometry(2.2, 0.95), subLeafMat);
+      m.position.set(...sp.pos);
+      m.rotation.set(-Math.PI / 2 + 0.2, sp.ry, sp.rz);
+      m.scale.setScalar(sp.s);
+      m.castShadow = true; m.receiveShadow = true;
+      envGroup.add(m);
+      subLeaves.push(m);
+    });
+
+    // Morning Dew Water Droplets on Hero Leaf (InstancedMesh)
+    const dewMat = new THREE.MeshPhysicalMaterial({
+      color: '#e8f9ff', roughness: 0.05, metalness: 0.05, transmission: 0.75, transparent: true, opacity: 0.85
+    });
+    const dewMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.028, 12, 10), dewMat, 14);
+    const dewCoords = [
+      [0.45, 0.22, 0.05], [0.82, -0.28, 0.04], [1.35, 0.32, 0.02], [1.95, -0.16, -0.06],
+      [2.25, 0.12, -0.14], [1.1, 0.08, 0.0], [1.65, -0.34, -0.02], [0.65, -0.08, 0.01]
+    ];
+    dewCoords.forEach((c, i) => {
+      dummy.position.set(c[0], c[1], c[2]);
+      const sc = 0.65 + (i % 3) * 0.35;
+      dummy.scale.set(sc, sc * 0.75, sc);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      dewMesh.setMatrixAt(i, dummy.matrix);
+    });
+    dewMesh.count = dewCoords.length;
+    heroLeafMesh.add(dewMesh);
+
+    // Overhanging Woody Branch for Stage 3 (Chrysalis) & Stage 4 (Eclosion)
+    const branchCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-2.6, 3.1, 0.2),
+      new THREE.Vector3(-0.6, 2.75, 0.15),
+      new THREE.Vector3(1.4, 2.65, 0.1),
+      new THREE.Vector3(3.1, 2.85, -0.15)
+    ]);
+    const branchMat = new THREE.MeshStandardMaterial({ color: '#5b4432', roughness: 0.9 });
+    const branchMesh = new THREE.Mesh(new THREE.TubeGeometry(branchCurve, 24, 0.085, 10, false), branchMat);
+    branchMesh.castShadow = true;
+    envGroup.add(branchMesh);
+
+    // Milkweed Flower Cluster (Nectar Landing Target in Stage 4)
+    const flowerCluster = new THREE.Group();
+    flowerCluster.position.set(2.85, 0.55, 0.45);
+    envGroup.add(flowerCluster);
+
+    const flowerStem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.065, 2.8, 8),
+      stemMat
+    );
+    flowerStem.position.y = -1.4;
+    flowerCluster.add(flowerStem);
+
+    const petalMat = new THREE.MeshStandardMaterial({ color: '#df8aa8', roughness: 0.55 });
+    const petalCoreMat = new THREE.MeshStandardMaterial({ color: '#f3d27a', roughness: 0.5 });
+    const flowerBlossoms = [];
+    for (let i = 0; i < 16; i++) {
+      const phi = Math.acos(1 - (i + 0.5) / 16);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const r = 0.36;
+      const fl = new THREE.Group();
+      fl.position.set(
+        r * Math.sin(phi) * Math.cos(theta),
+        0.1 + r * Math.cos(phi) * 0.65,
+        r * Math.sin(phi) * Math.sin(theta)
+      );
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), petalCoreMat);
+      fl.add(core);
+      for (let p = 0; p < 5; p++) {
+        const ang = (p / 5) * Math.PI * 2;
+        const pet = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), petalMat);
+        pet.scale.set(1.2, 0.45, 0.7);
+        pet.position.set(Math.cos(ang) * 0.07, -0.01, Math.sin(ang) * 0.07);
+        fl.add(pet);
+      }
+      flowerCluster.add(fl);
+      flowerBlossoms.push(fl);
+    }
+
+    // Floating Pollen Particles (InstancedMesh)
+    const maxPollen = 260;
+    const pollenGeo = new THREE.SphereGeometry(0.022, 6, 6);
+    const pollenMat = new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.65 });
+    const pollenMesh = new THREE.InstancedMesh(pollenGeo, pollenMat, maxPollen);
+    const pollenData = [];
+    for (let i = 0; i < maxPollen; i++) {
+      pollenData.push({
+        x: (Math.random() - 0.5) * 14,
+        y: -1.5 + Math.random() * 6.5,
+        z: (Math.random() - 0.5) * 10,
+        speed: 0.25 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    pollenMesh.count = 150;
+    envGroup.add(pollenMesh);
+
+    // =========================================================================
+    // 5. SCIENTIFICALLY ACCURATE 3D BIOLOGICAL MODELS
+    // =========================================================================
+    const anatomyMeshes = []; // Registered for Raycaster
+    function tagAnatomy(obj, id) {
+      obj.traverse(child => {
+        if (child.isMesh) {
+          child.userData.anatomyId = id;
+          anatomyMeshes.push(child);
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 1: EGG MODEL (Placed accurately small on the milkweed leaf)
+    // -------------------------------------------------------------------------
+    const eggGroup = new THREE.Group();
+    // Attach directly onto the hero leaf surface
+    eggGroup.position.set(1.42, 0.08, 0.01);
+    eggGroup.rotation.x = Math.PI / 2;
+    heroLeafMesh.add(eggGroup);
+
+    // Elongated bullet-shaped ovoid LatheGeometry
+    const eggPts = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const y = t * 0.145;
+      const r = Math.sin(Math.pow(t, 0.68) * Math.PI) * 0.052;
+      eggPts.push(new THREE.Vector2(Math.max(0.002, r), y));
+    }
+    const eggShellMat = new THREE.MeshStandardMaterial({
+      map: createEggTexture(),
+      roughness: 0.38,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 1
+    });
+    const eggShell = new THREE.Mesh(new THREE.LatheGeometry(eggPts, 24), eggShellMat);
+    eggShell.castShadow = true;
+    eggGroup.add(eggShell);
+
+    // Darkening apex cap (pre-hatching head capsule shadow)
+    const eggApexMat = new THREE.MeshStandardMaterial({
+      color: '#221f1a', roughness: 0.5, transparent: true, opacity: 0
+    });
+    const eggApex = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), eggApexMat);
+    eggApex.position.y = 0.125;
+    eggGroup.add(eggApex);
+
+    // Educational Cutaway Embryo Visualization inside Egg
+    const eggCutawayGroup = new THREE.Group();
+    eggCutawayGroup.visible = false;
+    eggGroup.add(eggCutawayGroup);
+
+    const embryoCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.015, 0.03, 0),
+      new THREE.Vector3(0.02, 0.055, 0.01),
+      new THREE.Vector3(0.015, 0.095, 0),
+      new THREE.Vector3(-0.012, 0.115, -0.005)
+    ]);
+    const embryoBody = new THREE.Mesh(
+      new THREE.TubeGeometry(embryoCurve, 16, 0.014, 8, false),
+      new THREE.MeshStandardMaterial({ color: '#e9d97c', emissive: '#594a14', roughness: 0.45 })
+    );
+    const embryoHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.017, 10, 10),
+      new THREE.MeshStandardMaterial({ color: '#1b1917', roughness: 0.35 })
+    );
+    embryoHead.position.set(-0.012, 0.115, -0.005);
+    eggCutawayGroup.add(embryoBody, embryoHead);
+
+    // -------------------------------------------------------------------------
+    // STAGE 2: LARVA / MONARCH CATERPILLAR MODEL
+    // -------------------------------------------------------------------------
+    const caterpillarGroup = new THREE.Group();
+    caterpillarGroup.position.set(0.0, 1.05, 0.0);
+    scene.add(caterpillarGroup);
+
+    const bandTex = createCaterpillarBandTexture();
+    const catBodyMat = new THREE.MeshStandardMaterial({ map: bandTex, roughness: 0.42 });
+    const blackGlossMat = new THREE.MeshStandardMaterial({ color: '#171717', roughness: 0.28 });
+    const prolegMat = new THREE.MeshStandardMaterial({ color: '#2b2b28', roughness: 0.55 });
+    const spiracleMat = new THREE.MeshStandardMaterial({ color: '#0d0d0d', roughness: 0.4 });
+
+    const catSegments = [];
+    const catTrueLegs = [];
+    const catProlegs = [];
+
+    // Head Capsule
+    const headGroup = new THREE.Group();
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 14), blackGlossMat);
+    headMesh.scale.set(0.95, 0.95, 1.05);
+    // Yellow chevron marking on head capsule
+    const chevron = new THREE.Mesh(
+      new THREE.TorusGeometry(0.068, 0.012, 6, 12, Math.PI * 0.9),
+      new THREE.MeshStandardMaterial({ color: '#f2c729', roughness: 0.4 })
+    );
+    chevron.position.set(0.035, 0.01, 0);
+    chevron.rotation.y = Math.PI / 2;
+    headGroup.add(headMesh, chevron);
+    headGroup.position.set(0.72, 0.09, 0);
+    tagAnatomy(headGroup, 'cat_head');
+    caterpillarGroup.add(headGroup);
+
+    // 3 Thoracic + 10 Abdominal Segments = 13 segments (index 0 = T1, 12 = A10)
+    const segCount = 13;
+    for (let i = 0; i < segCount; i++) {
+      const seg = new THREE.Group();
+      const xPos = 0.60 - i * 0.105;
+      // Taper slightly at head and rear
+      const rad = 0.095 + Math.sin(((i + 1) / (segCount + 1)) * Math.PI) * 0.032;
+      const bodyGeo = new THREE.SphereGeometry(rad, 16, 14);
+      bodyGeo.scale(0.88, 0.95, 0.98);
+      const bodyMesh = new THREE.Mesh(bodyGeo, catBodyMat);
+      bodyMesh.castShadow = true;
+      seg.add(bodyMesh);
+
+      const isThorax = i < 3;
+      tagAnatomy(bodyMesh, isThorax ? 'cat_thorax' : 'cat_abdomen');
+
+      // Spiracles on T1 and A1-A8
+      if (i === 0 || (i >= 3 && i <= 10)) {
+        [-1, 1].forEach(side => {
+          const sp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), spiracleMat);
+          sp.scale.set(0.8, 1.2, 0.4);
+          sp.position.set(0, -0.02, side * (rad * 0.95));
+          tagAnatomy(sp, 'cat_spiracles');
+          seg.add(sp);
+        });
+      }
+
+      // 3 Pairs of True Thoracic Legs (T1, T2, T3)
+      if (i < 3) {
+        [-1, 1].forEach(side => {
+          const leg = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.085, 6), blackGlossMat);
+          leg.position.set(0.01, -rad * 0.85, side * 0.045);
+          leg.rotation.x = side * 0.35;
+          leg.rotation.z = Math.PI + 0.25;
+          tagAnatomy(leg, 'cat_true_legs');
+          seg.add(leg);
+          catTrueLegs.push({ mesh: leg, idx: i, side });
+        });
+      }
+
+      // 5 Pairs of Abdominal Prolegs (A3-A6 => i=5..8, and A10 anal claspers => i=12)
+      if ((i >= 5 && i <= 8) || i === 12) {
+        [-1, 1].forEach(side => {
+          const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.075, 8), prolegMat);
+          pl.position.set(0, -rad * 0.85, side * 0.052);
+          tagAnatomy(pl, 'cat_prolegs');
+          seg.add(pl);
+          catProlegs.push({ mesh: pl, idx: i, side });
+        });
+      }
+
+      // Fleshy Filaments (NOT antennae!): Anterior pair on T2 (i=1), Posterior pair on A8 (i=10)
+      if (i === 1 || i === 10) {
+        const isFront = i === 1;
+        const len = isFront ? 0.34 : 0.20;
+        [-1, 1].forEach(side => {
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, rad * 0.75, side * 0.035),
+            new THREE.Vector3(isFront ? 0.09 : -0.07, rad + len * 0.55, side * (isFront ? 0.14 : 0.1)),
+            new THREE.Vector3(isFront ? 0.19 : -0.14, rad + len * 0.9, side * (isFront ? 0.24 : 0.16))
+          ]);
+          const fil = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.011, 6, false), blackGlossMat);
+          tagAnatomy(fil, 'cat_filaments');
+          seg.add(fil);
+        });
+      }
+
+      seg.position.set(xPos, 0.11, 0);
+      caterpillarGroup.add(seg);
+      catSegments.push({ group: seg, baseX: xPos, baseY: 0.11, idx: i });
+    }
+
+    // Shed Old Cuticle for Molting Animation
+    const oldCuticleMat = new THREE.MeshStandardMaterial({
+      color: '#cfd4c3', transparent: true, opacity: 0.42, roughness: 0.65
+    });
+    const oldCuticle = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.95, 6, 12), oldCuticleMat);
+    oldCuticle.rotation.z = Math.PI / 2;
+    oldCuticle.position.set(-0.25, 0.11, 0);
+    oldCuticle.visible = false;
+    caterpillarGroup.add(oldCuticle);
+
+    // -------------------------------------------------------------------------
+    // STAGE 3: PUPA / MONARCH CHRYSALIS MODEL (Hanging from branch)
+    // -------------------------------------------------------------------------
+    const chrysalisGroup = new THREE.Group();
+    chrysalisGroup.position.set(1.15, 2.58, 0.12);
+    scene.add(chrysalisGroup);
+
+    // White Silk Pad attached to branch
+    const silkPad = new THREE.Mesh(
+      new THREE.SphereGeometry(0.065, 12, 10),
+      new THREE.MeshStandardMaterial({ color: '#f3f1e8', roughness: 0.92 })
+    );
+    silkPad.scale.set(1.3, 0.45, 1.3);
+    tagAnatomy(silkPad, 'pupa_silk');
+    chrysalisGroup.add(silkPad);
+
+    // Cremaster (dark hooked stem)
+    const cremaster = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.026, 0.13, 8),
+      new THREE.MeshStandardMaterial({ color: '#1b1a18', roughness: 0.5 })
+    );
+    cremaster.position.y = -0.07;
+    tagAnatomy(cremaster, 'pupa_cremaster');
+    chrysalisGroup.add(cremaster);
+
+    // Chrysalis Cuticle (sculpted jade-green casing)
+    const pupaPts = [
+      new THREE.Vector2(0.005, 0.0),
+      new THREE.Vector2(0.045, -0.06),
+      new THREE.Vector2(0.115, -0.15),
+      new THREE.Vector2(0.165, -0.26),
+      new THREE.Vector2(0.182, -0.42),
+      new THREE.Vector2(0.172, -0.62),
+      new THREE.Vector2(0.128, -0.76),
+      new THREE.Vector2(0.06, -0.84),
+      new THREE.Vector2(0.004, -0.86)
+    ];
+    const pupaCuticleMat = new THREE.MeshPhysicalMaterial({
+      color: '#52b874',
+      roughness: 0.24,
+      metalness: 0.05,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.2,
+      transparent: true,
+      opacity: 1
+    });
+    const pupaLeftHalf = new THREE.Mesh(new THREE.LatheGeometry(pupaPts, 24, 0, Math.PI), pupaCuticleMat);
+    const pupaRightHalf = new THREE.Mesh(new THREE.LatheGeometry(pupaPts, 24, Math.PI, Math.PI), pupaCuticleMat);
+    pupaLeftHalf.position.y = -0.11;
+    pupaRightHalf.position.y = -0.11;
+    pupaLeftHalf.castShadow = true; pupaRightHalf.castShadow = true;
+    tagAnatomy(pupaLeftHalf, 'pupa_cuticle');
+    tagAnatomy(pupaRightHalf, 'pupa_cuticle');
+    chrysalisGroup.add(pupaLeftHalf, pupaRightHalf);
+
+    // Metallic Gold Crown & Spots (Iconic Monarch Chrysalis Markings)
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: '#f7d259', metalness: 0.88, roughness: 0.16, emissive: '#402c04'
+    });
+    const goldMarkingsGroup = new THREE.Group();
+    const goldCrown = new THREE.Mesh(new THREE.TorusGeometry(0.174, 0.011, 8, 28), goldMat);
+    goldCrown.rotation.x = Math.PI / 2;
+    goldCrown.position.y = -0.37;
+    goldMarkingsGroup.add(goldCrown);
+
+    const goldDotPos = [
+      [0.14, -0.58, 0.08], [-0.14, -0.58, 0.08], [0.09, -0.72, 0.11],
+      [-0.09, -0.72, 0.11], [0.0, -0.64, 0.165], [0.11, -0.48, -0.13], [-0.11, -0.48, -0.13]
+    ];
+    goldDotPos.forEach(p => {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), goldMat);
+      dot.position.set(...p);
+      goldMarkingsGroup.add(dot);
+    });
+    tagAnatomy(goldMarkingsGroup, 'pupa_markings');
+    chrysalisGroup.add(goldMarkingsGroup);
+
+    // Internal Educational Reorganization (Imaginal Discs & Developing Adult Silhouette)
+    const pupaCutawayGroup = new THREE.Group();
+    pupaCutawayGroup.visible = false;
+    chrysalisGroup.add(pupaCutawayGroup);
+
+    const imaginalMat = new THREE.MeshStandardMaterial({
+      color: '#f29f3d', emissive: '#6e3808', roughness: 0.4, transparent: true, opacity: 0.92
+    });
+    const devCore = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.34, 8, 12), imaginalMat);
+    devCore.position.y = -0.54;
+    pupaCutawayGroup.add(devCore);
+
+    // Developing folded wing pads visible inside when darkening or in cutaway
+    const innerWingMat = new THREE.MeshStandardMaterial({
+      map: createMonarchWingTexture(true), roughness: 0.5, side: THREE.DoubleSide
+    });
+    const innerWingL = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.38), innerWingMat);
+    innerWingL.position.set(-0.085, -0.58, 0.04);
+    innerWingL.rotation.y = -0.4;
+    const innerWingR = innerWingL.clone();
+    innerWingR.position.x = 0.085; innerWingR.rotation.y = 0.4;
+    pupaCutawayGroup.add(innerWingL, innerWingR);
+
+    // -------------------------------------------------------------------------
+    // STAGE 4: ADULT MONARCH BUTTERFLY MODEL (Danaus plexippus)
+    // -------------------------------------------------------------------------
+    function buildButterflyModel(registerForAnatomy = true) {
+      const root = new THREE.Group();
+
+      const bodyMat = new THREE.MeshStandardMaterial({ color: '#181615', roughness: 0.45 });
+      const spotWhiteMat = new THREE.MeshStandardMaterial({ color: '#f5f2e8', roughness: 0.5 });
+
+      // Thorax
+      const thorax = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.17, 8, 12), bodyMat);
+      thorax.rotation.x = Math.PI / 2;
+      thorax.castShadow = true;
+      root.add(thorax);
+      // White spots on thorax
+      [[-0.045, 0.04, 0.04], [0.045, 0.04, 0.04], [-0.04, 0.04, -0.05], [0.04, 0.04, -0.05]].forEach(p => {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), spotWhiteMat);
+        s.position.set(...p);
+        thorax.add(s);
+      });
+
+      // Abdomen
+      const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.36, 8, 12), bodyMat);
+      abdomen.rotation.x = Math.PI / 2;
+      abdomen.position.set(0, -0.02, -0.34);
+      abdomen.castShadow = true;
+      root.add(abdomen);
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), bodyMat);
+      head.position.set(0, 0.015, 0.165);
+      root.add(head);
+
+      // Two Compound Eyes
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#2b1f18', roughness: 0.18, metalness: 0.25 });
+      const eyesGroup = new THREE.Group();
+      [-1, 1].forEach(side => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), eyeMat);
+        eye.position.set(side * 0.044, 0.022, 0.175);
+        eyesGroup.add(eye);
+      });
+      root.add(eyesGroup);
+
+      // Two Clubbed Antennae
+      const antennaeGroup = new THREE.Group();
+      [-1, 1].forEach(side => {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.022, 0.045, 0.20),
+          new THREE.Vector3(side * 0.09, 0.13, 0.33),
+          new THREE.Vector3(side * 0.15, 0.18, 0.45)
+        ]);
+        const ant = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.0055, 6, false), bodyMat);
+        const club = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), bodyMat);
+        club.position.set(side * 0.15, 0.18, 0.45);
+        antennaeGroup.add(ant, club);
+      });
+      root.add(antennaeGroup);
+
+      // Coiled Proboscis
+      const proboscis = new THREE.Mesh(
+        new THREE.TorusGeometry(0.034, 0.006, 6, 18, Math.PI * 1.75),
+        bodyMat
+      );
+      proboscis.position.set(0, -0.042, 0.21);
+      proboscis.rotation.y = Math.PI / 2;
+      root.add(proboscis);
+
+      // Six Legs (front pair reduced brush-feet typical of Nymphalidae, 2 middle & 2 hind walking legs)
+      const legsGroup = new THREE.Group();
+      const legConfigs = [
+        { z: 0.07, len: 0.11, ang: 0.35 },  // Front reduced pair
+        { z: 0.0, len: 0.24, ang: 0.1 },    // Middle pair
+        { z: -0.08, len: 0.26, ang: -0.25 } // Hind pair
+      ];
+      legConfigs.forEach(cfg => {
+        [-1, 1].forEach(side => {
+          const lCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.04, -0.04, cfg.z),
+            new THREE.Vector3(side * (0.09 + cfg.len * 0.25), -0.04 - cfg.len * 0.45, cfg.z + cfg.ang * 0.08),
+            new THREE.Vector3(side * (0.07 + cfg.len * 0.18), -0.04 - cfg.len, cfg.z + cfg.ang * 0.18)
+          ]);
+          const leg = new THREE.Mesh(new THREE.TubeGeometry(lCurve, 8, 0.0065, 5, false), bodyMat);
+          legsGroup.add(leg);
+        });
+      });
+      root.add(legsGroup);
+
+      // Wing Geometries (Forewing & Hindwing — Bilaterally Symmetrical)
+      const foreShape = new THREE.Shape();
+      foreShape.moveTo(0, 0);
+      foreShape.bezierCurveTo(0.28, 0.38, 0.78, 0.62, 1.05, 0.48);
+      foreShape.bezierCurveTo(1.12, 0.32, 0.92, -0.05, 0.65, -0.18);
+      foreShape.bezierCurveTo(0.38, -0.22, 0.15, -0.12, 0, 0);
+      const foreGeo = new THREE.ShapeGeometry(foreShape, 18);
+      // Normalize UVs 0..1
+      foreGeo.computeBoundingBox();
+      const fbb = foreGeo.boundingBox;
+      const fUv = foreGeo.attributes.uv;
+      for (let i = 0; i < fUv.count; i++) {
+        const x = foreGeo.attributes.position.getX(i);
+        const y = foreGeo.attributes.position.getY(i);
+        fUv.setXY(i, (x - fbb.min.x) / (fbb.max.x - fbb.min.x), 1 - (y - fbb.min.y) / (fbb.max.y - fbb.min.y));
+      }
+
+      const hindShape = new THREE.Shape();
+      hindShape.moveTo(0, 0);
+      hindShape.bezierCurveTo(0.32, 0.04, 0.72, -0.08, 0.76, -0.34);
+      hindShape.bezierCurveTo(0.75, -0.64, 0.38, -0.78, 0.12, -0.58);
+      hindShape.bezierCurveTo(0.02, -0.42, -0.02, -0.18, 0, 0);
+      const hindGeo = new THREE.ShapeGeometry(hindShape, 18);
+      hindGeo.computeBoundingBox();
+      const hbb = hindGeo.boundingBox;
+      const hUv = hindGeo.attributes.uv;
+      for (let i = 0; i < hUv.count; i++) {
+        const x = hindGeo.attributes.position.getX(i);
+        const y = hindGeo.attributes.position.getY(i);
+        hUv.setXY(i, (x - hbb.min.x) / (hbb.max.x - hbb.min.x), 1 - (y - hbb.min.y) / (hbb.max.y - hbb.min.y));
+      }
+
+      const foreMat = new THREE.MeshStandardMaterial({
+        map: createMonarchWingTexture(true), roughness: 0.48, side: THREE.DoubleSide
+      });
+      const hindMat = new THREE.MeshStandardMaterial({
+        map: createMonarchWingTexture(false), roughness: 0.48, side: THREE.DoubleSide
+      });
+
+      const leftWingPivot = new THREE.Group();
+      leftWingPivot.position.set(-0.04, 0.03, 0.02);
+      const rightWingPivot = new THREE.Group();
+      rightWingPivot.position.set(0.04, 0.03, 0.02);
+
+      // Right wings (+X)
+      const rFore = new THREE.Mesh(foreGeo, foreMat);
+      rFore.rotation.x = -Math.PI / 2; rFore.castShadow = true;
+      const rHind = new THREE.Mesh(hindGeo, hindMat);
+      rHind.rotation.x = -Math.PI / 2; rHind.position.y = -0.008; rHind.castShadow = true;
+      rightWingPivot.add(rFore, rHind);
+
+      // Left wings (mirrored -X)
+      const lFore = new THREE.Mesh(foreGeo, foreMat);
+      lFore.rotation.x = -Math.PI / 2; lFore.scale.x = -1; lFore.castShadow = true;
+      const lHind = new THREE.Mesh(hindGeo, hindMat);
+      lHind.rotation.x = -Math.PI / 2; lHind.scale.x = -1; lHind.position.y = -0.008; lHind.castShadow = true;
+      leftWingPivot.add(lFore, lHind);
+
+      // Subtle Hemolymph Flow Lines on Wings (visible during Stage 4 wing expansion)
+      const hemoMat = new THREE.MeshBasicMaterial({
+        color: '#ffdf6b', transparent: true, opacity: 0
+      });
+      const hemoGroup = new THREE.Group();
+      [-1, 1].forEach(side => {
+        const pivot = side === 1 ? rightWingPivot : leftWingPivot;
+        [[0.92, 0.42], [0.95, 0.14], [0.76, -0.1]].forEach(([tx, ty]) => {
+          const lineCurve = new THREE.LineCurve3(
+            new THREE.Vector3(0, 0.012, 0),
+            new THREE.Vector3(side * tx, 0.012, -ty)
+          );
+          const veinTube = new THREE.Mesh(new THREE.TubeGeometry(lineCurve, 6, 0.009, 5, false), hemoMat);
+          pivot.add(veinTube);
+        });
+      });
+
+      root.add(leftWingPivot, rightWingPivot);
+
+      if (registerForAnatomy) {
+        tagAnatomy(head, 'bf_head');
+        tagAnatomy(eyesGroup, 'bf_eyes');
+        tagAnatomy(antennaeGroup, 'bf_antennae');
+        tagAnatomy(proboscis, 'bf_proboscis');
+        tagAnatomy(thorax, 'bf_thorax');
+        tagAnatomy(abdomen, 'bf_abdomen');
+        tagAnatomy(legsGroup, 'bf_legs');
+        tagAnatomy(rFore, 'bf_forewings');
+        tagAnatomy(lFore, 'bf_forewings');
+        tagAnatomy(rHind, 'bf_hindwings');
+        tagAnatomy(lHind, 'bf_hindwings');
+      }
+
+      return {
+        root, leftWingPivot, rightWingPivot, abdomen, proboscis, hemoMat
+      };
+    }
+
+    const heroButterfly = buildButterflyModel(true);
+    scene.add(heroButterfly.root);
+
+    // Ambient Background Butterflies in the Garden
+    const ambientButterflies = [];
+    for (let i = 0; i < 3; i++) {
+      const bf = buildButterflyModel(false);
+      bf.root.scale.setScalar(0.55 + i * 0.08);
+      scene.add(bf.root);
+      ambientButterflies.push({
+        bf,
+        radius: 4.2 + i * 1.6,
+        height: 1.4 + i * 0.9,
+        speed: 0.28 + i * 0.09,
+        phase: i * 2.1
+      });
+    }
+
+    // =========================================================================
+    // 6. STORYTELLING CAMERA KEYFRAMES & BIOLOGICAL CHOREOGRAPHY
+    // =========================================================================
+    const camPos = new THREE.Vector3(0, 2.6, 8.6);
+    const camTarget = new THREE.Vector3(0, 1.1, 0);
+
+    // Keyframes across normalized scroll progress p in [0..1]
+    const cameraKeyframes = [
+      { p: 0.00, pos: [0.4, 2.5, 8.5], target: [0.0, 1.15, 0.0] },      // Intro Panorama
+      { p: 0.18, pos: [0.6, 1.85, 3.3], target: [0.05, 1.0, -0.1] },    // Approach Milkweed Leaf
+      { p: 0.27, pos: [0.22, 1.38, 0.68], target: [0.03, 1.03, -0.06] },// Macro Close-up on Egg
+      { p: 0.37, pos: [0.15, 1.35, 0.72], target: [0.03, 1.04, -0.06] },// Egg Hatching
+      { p: 0.46, pos: [0.25, 1.82, 2.35], target: [-0.05, 1.05, -0.05] },// Caterpillar Feeding & Crawling
+      { p: 0.56, pos: [-0.25, 1.78, 2.15], target: [-0.1, 1.08, -0.05] },// Molting & Growth
+      { p: 0.65, pos: [1.35, 2.35, 2.35], target: [1.15, 2.12, 0.12] },  // J-Hang & Chrysalis Formation
+      { p: 0.75, pos: [1.22, 2.12, 1.48], target: [1.15, 2.04, 0.12] },  // Chrysalis Cutaway & Darkening
+      { p: 0.85, pos: [1.65, 2.02, 2.18], target: [1.15, 1.82, 0.12] },  // Eclosion & Hemolymph Expansion
+      { p: 0.93, pos: [2.45, 2.05, 3.35], target: [2.1, 1.45, 0.25] },   // First Flight
+      { p: 1.00, pos: [3.25, 1.55, 2.45], target: [2.85, 0.85, 0.45] }   // Landing on Milkweed Flower
+    ];
+
+    function sampleCamera(p) {
+      let i = 0;
+      while (i < cameraKeyframes.length - 2 && p > cameraKeyframes[i + 1].p) i++;
+      const a = cameraKeyframes[i];
+      const b = cameraKeyframes[i + 1];
+      const t = THREE.MathUtils.clamp((p - a.p) / (b.p - a.p), 0, 1);
+      const st = t * t * (3 - 2 * t); // smoothstep
+      camPos.set(
+        THREE.MathUtils.lerp(a.pos[0], b.pos[0], st),
+        THREE.MathUtils.lerp(a.pos[1], b.pos[1], st),
+        THREE.MathUtils.lerp(a.pos[2], b.pos[2], st)
+      );
+      camTarget.set(
+        THREE.MathUtils.lerp(a.target[0], b.target[0], st),
+        THREE.MathUtils.lerp(a.target[1], b.target[1], st),
+        THREE.MathUtils.lerp(a.target[2], b.target[2], st)
+      );
+    }
+
+    const eggPhaseEl = document.getElementById('egg-phase-text');
+    const larvaPhaseEl = document.getElementById('larva-phase-text');
+    const pupaPhaseEl = document.getElementById('pupa-phase-text');
+    const adultPhaseEl = document.getElementById('adult-phase-text');
+    const cutawayBadge = document.getElementById('cutaway-badge');
+
+    function updateLeafBites(level) {
+      const discrete = Math.round(level * 6);
+      if (discrete !== currentBiteLevel) {
+        currentBiteLevel = discrete;
+        if (heroLeafMat.map) heroLeafMat.map.dispose();
+        heroLeafMat.map = createLeafTexture(discrete / 6);
+        heroLeafMat.needsUpdate = true;
+      }
+    }
+
+    function updateStoryChoreography(p, t) {
+      // Determine cutaway visibility
+      let showCutaway = false;
+
+      // ---------- STAGE 1: EGG (p: 0.16 .. 0.38) ----------
+      const eggVisible = p >= 0.18 && p <= 0.44;
+      eggGroup.visible = eggVisible;
+
+      if (p < 0.23) {
+        eggPhaseEl.textContent = 'Kupu-Kupu Betina Mendekati Daun Milkweed';
+        eggApexMat.opacity = 0;
+        eggCutawayGroup.visible = false;
+        eggShellMat.opacity = 1;
+      } else if (p < 0.32) {
+        eggPhaseEl.textContent = 'Perkembangan Embrio (Potongan Edukatif)';
+        const cut = state.cutawayOverride !== 'off';
+        eggCutawayGroup.visible = cut;
+        eggShellMat.opacity = cut ? 0.36 : 1;
+        eggApexMat.opacity = THREE.MathUtils.clamp((p - 0.26) * 8, 0, 0.7);
+        if (cut && p >= 0.22 && p <= 0.35) showCutaway = true;
+      } else {
+        eggPhaseEl.textContent = 'Cangkang Membuka & Larva Instar 1 Menetas';
+        eggCutawayGroup.visible = false;
+        eggShellMat.opacity = 0.85;
+        eggApexMat.opacity = 0.9;
+        eggApex.position.y = 0.125 + THREE.MathUtils.clamp((p - 0.33) * 0.4, 0, 0.035);
+      }
+
+      // ---------- STAGE 2: LARVA / CATERPILLAR (p: 0.34 .. 0.64) ----------
+      const larvaVisible = p >= 0.34 && p <= 0.64;
+      caterpillarGroup.visible = larvaVisible;
+
+      if (larvaVisible) {
+        const lp = THREE.MathUtils.clamp((p - 0.34) / 0.28, 0, 1);
+        // Growth through 5 instars (scale 0.24 -> 1.05)
+        const instarScale = THREE.MathUtils.lerp(0.24, 1.05, Math.min(1, lp * 1.15));
+        caterpillarGroup.scale.setScalar(instarScale);
+
+        // Leaf bite marks increase while feeding
+        updateLeafBites(THREE.MathUtils.clamp((lp - 0.1) * 1.4, 0, 1));
+
+        if (lp < 0.78) {
+          // Crawling across hero leaf
+          const crawlX = THREE.MathUtils.lerp(0.05, -0.45, lp / 0.78);
+          caterpillarGroup.position.set(crawlX, 1.02 + instarScale * 0.02, -0.08);
+          caterpillarGroup.rotation.set(0, 0.15, 0.04);
+
+          // Peristaltic crawling wave (posterior -> anterior, NOT snake-like!)
+          const waveSpeed = t * 5.2;
+          catSegments.forEach(s => {
+            const phase = waveSpeed - (segCount - s.idx) * 0.55;
+            const wave = Math.max(0, Math.sin(phase));
+            s.group.position.y = s.baseY + wave * 0.048;
+            s.group.position.x = s.baseX + Math.cos(phase) * 0.016;
+          });
+          // Subtle head feeding bob
+          headGroup.position.y = 0.09 + Math.sin(t * 7.5) * 0.018;
+          headGroup.rotation.z = Math.sin(t * 7.5) * 0.14;
+
+          catTrueLegs.forEach(l => {
+            l.mesh.rotation.z = Math.PI + 0.25 + Math.sin(waveSpeed + l.idx) * 0.25;
+          });
+          catProlegs.forEach(pl => {
+            pl.mesh.position.y = -0.085 + Math.max(0, Math.sin(waveSpeed - (segCount - pl.idx) * 0.55)) * 0.025;
+          });
+
+          // Molting Sequence around lp 0.45 .. 0.65
+          if (lp > 0.44 && lp < 0.66) {
+            const mp = (lp - 0.44) / 0.22;
+            oldCuticle.visible = true;
+            oldCuticle.position.x = -0.15 - mp * 0.95;
+            oldCuticleMat.opacity = (1 - mp) * 0.55;
+            larvaPhaseEl.textContent = 'Proses Molting (Ekdisis) — Melepas Kutikula Lama';
+          } else {
+            oldCuticle.visible = false;
+            const instarNum = Math.min(5, Math.floor(lp * 6) + 1);
+            larvaPhaseEl.textContent = `Instar ${instarNum} • Merayap Peristaltik & Memakan Daun`;
+          }
+        } else {
+          // Moving to branch & forming J-shape hanging posture (lp: 0.78 .. 1.0)
+          oldCuticle.visible = false;
+          const jp = (lp - 0.78) / 0.22;
+          caterpillarGroup.position.set(
+            THREE.MathUtils.lerp(-0.45, 1.15, jp),
+            THREE.MathUtils.lerp(1.06, 2.28, jp),
+            THREE.MathUtils.lerp(-0.08, 0.12, jp)
+          );
+          caterpillarGroup.rotation.set(0, 0, THREE.MathUtils.lerp(0.04, -Math.PI / 2, jp));
+          // Curve anterior segments into characteristic "J" hook
+          catSegments.forEach(s => {
+            const bend = s.idx < 5 ? (5 - s.idx) * 0.055 * jp : 0;
+            s.group.position.set(s.baseX, s.baseY + bend, 0);
+          });
+          larvaPhaseEl.textContent = 'Instar 5 Matang • Membentuk Postur Gantung "J"';
+        }
+      } else if (p < 0.34) {
+        updateLeafBites(0);
+      }
+
+      // ---------- STAGE 3: PUPA / CHRYSALIS (p: 0.62 .. 1.0) ----------
+      const pupaVisible = p >= 0.62;
+      chrysalisGroup.visible = pupaVisible;
+
+      if (pupaVisible) {
+        const pp = THREE.MathUtils.clamp((p - 0.62) / 0.18, 0, 1);
+        const gentleSway = Math.sin(t * 1.4) * 0.025;
+        chrysalisGroup.rotation.z = gentleSway;
+
+        // Emerge smoothly from final larval molt
+        const sc = THREE.MathUtils.clamp((p - 0.62) * 20, 0.1, 1);
+        chrysalisGroup.scale.setScalar(sc);
+
+        // Educational internal reorganization cutaway (p: 0.67 .. 0.75)
+        const inCutawayWindow = p >= 0.67 && p <= 0.75;
+        const showPupaCut = (state.cutawayOverride === 'on' && p >= 0.62 && p <= 0.8) ||
+                            (state.cutawayOverride === 'auto' && inCutawayWindow);
+
+        // Pre-eclosion darkening (p: 0.74 .. 0.81)
+        const darken = THREE.MathUtils.clamp((p - 0.74) / 0.07, 0, 1);
+        const greenCol = new THREE.Color('#52b874');
+        const darkCol = new THREE.Color('#221f1c');
+        pupaCuticleMat.color.lerpColors(greenCol, darkCol, darken);
+
+        if (showPupaCut) {
+          pupaCuticleMat.opacity = 0.32;
+          pupaCutawayGroup.visible = true;
+          devCore.scale.setScalar(0.85 + Math.sin(t * 2.6) * 0.06);
+          showCutaway = true;
+          pupaPhaseEl.textContent = 'Reorganisasi Internal (Cakram Imaginal — Potongan Edukatif)';
+        } else if (darken > 0.15) {
+          pupaCuticleMat.opacity = THREE.MathUtils.lerp(0.95, 0.42, darken);
+          pupaCutawayGroup.visible = p < 0.83;
+          pupaPhaseEl.textContent = 'Krisalis Menggelap & Sayap Oranye Mulai Tampak';
+        } else {
+          pupaCuticleMat.opacity = 1.0;
+          pupaCutawayGroup.visible = false;
+          pupaPhaseEl.textContent = 'Krisalis Hijau Giok Berbintik Emas Terbentuk';
+        }
+
+        // Split chrysalis casing during Stage 4 eclosion (p >= 0.80)
+        const split = THREE.MathUtils.clamp((p - 0.80) / 0.04, 0, 1);
+        pupaLeftHalf.rotation.y = -split * 0.42;
+        pupaRightHalf.rotation.y = split * 0.42;
+        if (split > 0.5) {
+          // Empty translucent husk after emergence
+          pupaCuticleMat.color.set('#d9e3d5');
+          pupaCuticleMat.opacity = 0.28;
+          pupaCutawayGroup.visible = false;
+        }
+      }
+
+      // ---------- STAGE 4 & INTRO: ADULT BUTTERFLY ----------
+      const bf = heroButterfly;
+      if (p < 0.25) {
+        // Intro & Egg-laying adult female butterfly
+        bf.root.visible = true;
+        bf.hemoMat.opacity = 0;
+        bf.leftWingPivot.scale.setScalar(1);
+        bf.rightWingPivot.scale.setScalar(1);
+        if (p < 0.15) {
+          // Graceful flight over garden
+          const ang = t * 0.75;
+          bf.root.position.set(Math.sin(ang) * 1.4, 2.0 + Math.sin(t * 1.8) * 0.25, 0.8 + Math.cos(ang) * 0.9);
+          bf.root.rotation.set(0.15, Math.atan2(Math.cos(ang) * 1.4, -Math.sin(ang) * 0.9), Math.sin(ang) * 0.2);
+          const flap = Math.sin(t * 11) * 0.85;
+          bf.leftWingPivot.rotation.z = -flap;
+          bf.rightWingPivot.rotation.z = flap;
+        } else {
+          // Landing gently on milkweed leaf to deposit egg
+          const lp = THREE.MathUtils.clamp((p - 0.15) / 0.07, 0, 1);
+          bf.root.position.set(
+            THREE.MathUtils.lerp(0.8, 0.22, lp),
+            THREE.MathUtils.lerp(2.0, 1.18, lp),
+            THREE.MathUtils.lerp(0.7, 0.05, lp)
+          );
+          bf.root.rotation.set(0.22, -0.9, 0);
+          const flap = Math.sin(t * (lp < 0.9 ? 10 : 2.5)) * (lp < 0.9 ? 0.7 : 0.18) + 0.45;
+          bf.leftWingPivot.rotation.z = -flap;
+          bf.rightWingPivot.rotation.z = flap;
+          if (p > 0.225) bf.root.visible = false;
+        }
+      } else if (p >= 0.80) {
+        // Stage 4: Eclosion -> Hanging & Folded -> Hemolymph Expansion -> Drying -> First Flight -> Flower Landing
+        bf.root.visible = true;
+        const ap = THREE.MathUtils.clamp((p - 0.80) / 0.20, 0, 1);
+
+        if (ap < 0.18) {
+          // Emerging & hanging below chrysalis with small, soft, folded wings
+          const ep = ap / 0.18;
+          bf.root.position.set(1.15, THREE.MathUtils.lerp(2.02, 1.62, ep), 0.16);
+          bf.root.rotation.set(Math.PI * 0.42, 0.2, 0);
+          const wingScale = THREE.MathUtils.lerp(0.22, 0.34, ep);
+          bf.leftWingPivot.scale.set(wingScale, wingScale, wingScale * 0.8);
+          bf.rightWingPivot.scale.set(wingScale, wingScale, wingScale * 0.8);
+          bf.leftWingPivot.rotation.z = -1.25;
+          bf.rightWingPivot.rotation.z = 1.25;
+          bf.abdomen.scale.set(1.35, 1.35, 1.0); // Swollen with hemolymph
+          bf.hemoMat.opacity = 0;
+          adultPhaseEl.textContent = 'Eklosi — Keluar dengan Sayap Kecil & Terlipat';
+        } else if (ap < 0.48) {
+          // Hemolymph circulation & wing expansion!
+          const xp = (ap - 0.18) / 0.30;
+          bf.root.position.set(1.15, 1.60, 0.16);
+          bf.root.rotation.set(Math.PI * 0.42, 0.2, 0);
+          const wingScale = THREE.MathUtils.lerp(0.34, 1.0, xp);
+          bf.leftWingPivot.scale.setScalar(wingScale);
+          bf.rightWingPivot.scale.setScalar(wingScale);
+          const unfold = THREE.MathUtils.lerp(1.25, 0.85, xp);
+          bf.leftWingPivot.rotation.z = -unfold;
+          bf.rightWingPivot.rotation.z = unfold;
+          // Abdomen pulses & slims down as hemolymph flows into veins
+          const pulse = 1 + Math.sin(t * 7) * 0.05;
+          const abdThick = THREE.MathUtils.lerp(1.35, 1.0, xp) * pulse;
+          bf.abdomen.scale.set(abdThick, abdThick, 1.0);
+          // Visible animated hemolymph glow in veins
+          bf.hemoMat.opacity = 0.45 + Math.sin(t * 8) * 0.35;
+          adultPhaseEl.textContent = 'Aliran Hemolimfa ke Vena — Sayap Mengembang';
+        } else if (ap < 0.65) {
+          // Drying & Hardening with slow test flaps
+          const dp = (ap - 0.48) / 0.17;
+          bf.root.position.set(1.15, 1.60, 0.16);
+          bf.root.rotation.set(THREE.MathUtils.lerp(Math.PI * 0.42, 0.35, dp), 0.35, 0);
+          bf.leftWingPivot.scale.setScalar(1);
+          bf.rightWingPivot.scale.setScalar(1);
+          bf.abdomen.scale.setScalar(1);
+          bf.hemoMat.opacity = Math.max(0, (1 - dp * 3) * 0.5);
+          const testFlap = 0.45 + Math.sin(t * 3.2) * 0.35 * dp;
+          bf.leftWingPivot.rotation.z = -testFlap;
+          bf.rightWingPivot.rotation.z = testFlap;
+          adultPhaseEl.textContent = 'Pengeringan & Pengerasan Sayap';
+        } else if (ap < 0.90) {
+          // First Natural Flight curved path toward milkweed flower!
+          const fp = (ap - 0.65) / 0.25;
+          bf.hemoMat.opacity = 0;
+          bf.leftWingPivot.scale.setScalar(1);
+          bf.rightWingPivot.scale.setScalar(1);
+          const fx = THREE.MathUtils.lerp(1.15, 2.85, fp);
+          const fy = THREE.MathUtils.lerp(1.60, 0.92, fp) + Math.sin(fp * Math.PI) * 0.85;
+          const fz = THREE.MathUtils.lerp(0.16, 0.45, fp) + Math.sin(fp * Math.PI * 2) * 0.35;
+          bf.root.position.set(fx, fy, fz);
+          bf.root.rotation.set(0.18 - Math.cos(fp * Math.PI) * 0.15, 1.15 - fp * 0.4, Math.sin(fp * Math.PI) * -0.18);
+          const flap = Math.sin(t * 13.5) * 0.88;
+          bf.leftWingPivot.rotation.z = -flap;
+          bf.rightWingPivot.rotation.z = flap;
+          adultPhaseEl.textContent = 'Terbang Perdana Menuju Bunga Milkweed';
+        } else {
+          // Gently perched on Milkweed Flower sipping nectar
+          bf.root.position.set(2.85, 0.92, 0.45);
+          bf.root.rotation.set(0.28, 0.72, 0);
+          bf.leftWingPivot.scale.setScalar(1);
+          bf.rightWingPivot.scale.setScalar(1);
+          bf.hemoMat.opacity = 0;
+          const calmFlap = 0.52 + Math.sin(t * 2.2) * 0.24;
+          bf.leftWingPivot.rotation.z = -calmFlap;
+          bf.rightWingPivot.rotation.z = calmFlap;
+          bf.proboscis.scale.set(1, 1.35 + Math.sin(t * 3) * 0.15, 1);
+          adultPhaseEl.textContent = 'Hinggap di Bunga — Mengisap Nektar & Siklus Baru';
+        }
+      } else {
+        bf.root.visible = false;
+      }
+
+      cutawayBadge.classList.toggle('visible', showCutaway && state.mode === 'story');
+    }
+
+    // =========================================================================
+    // 7. SCIENTIFIC 3D ANATOMY EXPLORER DATA & RAYCASTER
+    // =========================================================================
+    const anatomyCatalog = {
+      larva: [
+        { id: 'cat_head', name: 'Kapsul Kepala (Head Capsule)', desc: 'Struktur kitin keras berwarna hitam berpola kuning yang melindungi otak, enam mata sederhana (oseli), dan mandibula pengunyah daun milkweed.' },
+        { id: 'cat_thorax', name: 'Segmen Toraks (3 Segmen)', desc: 'Tiga segmen tubuh di belakang kepala yang menopang tiga pasang kaki sejati serta sepasang filamen anterior.' },
+        { id: 'cat_abdomen', name: 'Segmen Abdomen (10 Segmen)', desc: 'Sepuluh segmen utama tubuh larva tempat berlangsungnya pencernaan intensif dan penyimpanan energi untuk pupasi.' },
+        { id: 'cat_true_legs', name: 'Kaki Toraks Sejati (3 Pasang)', desc: 'Tiga pasang kaki beruas di segmen toraks yang digunakan untuk memegang tepi daun saat makan; kelak berkembang menjadi 6 kaki dewasa.' },
+        { id: 'cat_prolegs', name: 'Kaki Semu / Prolegs (5 Pasang)', desc: 'Lima pasang tonjolan berdaging di abdomen dengan kait mikroskopis (kroset) untuk mencengkeram erat batang dan daun.' },
+        { id: 'cat_spiracles', name: 'Spirakel (Pori Pernapasan)', desc: 'Lubang-lubang kecil di sisi tubuh sebagai pintu masuk oksigen langsung menuju sistem trakea larva.' },
+        { id: 'cat_filaments', name: 'Filamen Lunak (Anterior & Posterior)', desc: 'Dua pasang tonjolan berdaging hitam yang berfungsi sebagai organ peraba sensorik. Penting: struktur ini BUKAN antena.' }
+      ],
+      pupa: [
+        { id: 'pupa_cuticle', name: 'Kutikula / Cangkang Krisalis', desc: 'Lapisan eksoskeleton halus berwarna hijau giok yang melindungi proses histolisis dan pembentukan organ dewasa di dalamnya.' },
+        { id: 'pupa_cremaster', name: 'Kremaster (Cremaster)', desc: 'Tangkai gelap berkait mikroskopis di puncak abdomen pupa yang mengunci tubuh krisalis agar tergantung aman.' },
+        { id: 'pupa_silk', name: 'Bantalan Sutra (Silk Pad)', desc: 'Anyaman benang sutra putih yang dipintal larva matang di bawah dahan sebagai jangkar tempat kremaster mencengkeram.' },
+        { id: 'pupa_markings', name: 'Bintik & Pita Emas Metalik', desc: 'Tanda khas kupu-kupu raja akibat pantulan cahaya struktural pada kutikula; membantu kamuflase seperti tetesan embun di dedaunan.' }
+      ],
+      adult: [
+        { id: 'bf_head', name: 'Kepala (Head)', desc: 'Pusat sensorik kupu-kupu dewasa yang menampung mata majemuk, sepasang antena, dan probosis.' },
+        { id: 'bf_eyes', name: 'Mata Majemuk (Compound Eyes)', desc: 'Terdiri dari ribuan ommatidia yang mampu mendeteksi gerak cepat, cahaya terpolarisasi, dan spektrum ultraviolet bunga.' },
+        { id: 'bf_antennae', name: 'Antena (2 Buah)', desc: 'Organ penciuman dan keseimbangan berujung gada yang mendeteksi aroma nektar, feromon pasangan, serta orientasi arah migrasi.' },
+        { id: 'bf_proboscis', name: 'Probosis (Belalai Pengisap)', desc: 'Tabung ganda fleksibel yang melingkar saat istirahat dan memanjang seperti sedotan untuk mengisap nektar bunga.' },
+        { id: 'bf_thorax', name: 'Toraks (Dada)', desc: 'Ruang otot padat yang menggerakkan empat sayap dan enam kaki; ditandai bintik-bintik putih khas Danaus plexippus.' },
+        { id: 'bf_abdomen', name: 'Abdomen (Perut)', desc: 'Menampung sistem pencernaan, pernapasan, jantung tubular (pemompa hemolimfa), serta organ reproduksi dewasa.' },
+        { id: 'bf_forewings', name: 'Sayap Depan, Vena & Sisik', desc: 'Sepasang sayap utama bersisik mikroskopis oranye-hitam dengan jaringan vena penguat yang menghasilkan daya angkat terbang.' },
+        { id: 'bf_hindwings', name: 'Sayap Belakang & Bintik Tepi', desc: 'Sepasang sayap belakang simetris bilateral yang menjaga stabilitas manuver dan memberi sinyal peringatan aposematik bagi predator.' },
+        { id: 'bf_legs', name: 'Enam Kaki (6 Legs)', desc: 'Kupu-kupu dewasa memiliki 6 kaki (sepasang kaki depan tereduksi khas famili Nymphalidae) dilengkapi kemoreseptor perasa tanaman inang.' }
+      ]
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const anatomyListEl = document.getElementById('anatomy-list');
+    const anatomyInfoEl = document.getElementById('anatomy-info');
+    const anatomy3DLabel = document.getElementById('anatomy-3d-label');
+
+    function populateAnatomyList(modelKey) {
+      anatomyListEl.innerHTML = '';
+      anatomyCatalog[modelKey].forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = 'anatomy-chip';
+        btn.textContent = item.name.split(' (')[0];
+        btn.dataset.id = item.id;
+        btn.onclick = () => selectAnatomyPart(item.id);
+        anatomyListEl.appendChild(btn);
+      });
+    }
+
+    function selectAnatomyPart(id) {
+      state.selectedAnatomyId = id;
+      const list = anatomyCatalog[state.inspectModel];
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+
+      document.querySelectorAll('.anatomy-chip').forEach(c => c.classList.toggle('active', c.dataset.id === id));
+      anatomyInfoEl.innerHTML = `<h3>${item.name}</h3><p>${item.desc}</p>`;
+      applyIsolationVisuals();
+    }
+
+    function applyIsolationVisuals() {
+      anatomyMeshes.forEach(mesh => {
+        if (!mesh.material) return;
+        const isSelected = mesh.userData.anatomyId === state.selectedAnatomyId;
+        if (state.mode === 'explore' && state.isolateMode && state.selectedAnatomyId) {
+          mesh.visible = isSelected;
+        } else {
+          mesh.visible = true;
+        }
+        if (mesh.material.emissive && state.mode === 'explore') {
+          mesh.material.emissive.setHex(isSelected ? 0x5c3608 : 0x000000);
+        } else if (mesh.material.emissive) {
+          mesh.material.emissive.setHex(0x000000);
+        }
+      });
+    }
+
+    function enterExploreModel(modelKey) {
+      state.inspectModel = modelKey;
+      state.selectedAnatomyId = null;
+      document.querySelectorAll('.model-tab').forEach(b => b.classList.toggle('active', b.dataset.model === modelKey));
+      populateAnatomyList(modelKey);
+      anatomyInfoEl.innerHTML = `<h3>Pilih Struktur Anatomi</h3><p>Klik bagian 3D pada layar atau pilih tombol di atas untuk melihat penjelasan biologisnya.</p>`;
+      anatomy3DLabel.style.display = 'none';
+
+      // Position models cleanly for studio inspection
+      eggGroup.visible = false;
+      oldCuticle.visible = false;
+      pupaCutawayGroup.visible = false;
+      pupaLeftHalf.rotation.y = 0; pupaRightHalf.rotation.y = 0;
+      pupaCuticleMat.color.set('#52b874'); pupaCuticleMat.opacity = 1;
+
+      caterpillarGroup.visible = modelKey === 'larva';
+      chrysalisGroup.visible = modelKey === 'pupa';
+      heroButterfly.root.visible = modelKey === 'adult';
+
+      if (modelKey === 'larva') {
+        caterpillarGroup.position.set(0, 1.25, 0);
+        caterpillarGroup.rotation.set(0, 0, 0);
+        caterpillarGroup.scale.setScalar(1.35);
+        catSegments.forEach(s => s.group.position.set(s.baseX, s.baseY, 0));
+        controls.target.set(0, 1.38, 0);
+        camera.position.set(0.3, 1.85, 2.35);
+      } else if (modelKey === 'pupa') {
+        chrysalisGroup.scale.setScalar(1.3);
+        chrysalisGroup.rotation.z = 0;
+        controls.target.set(1.15, 2.02, 0.12);
+        camera.position.set(1.15, 2.15, 1.95);
+      } else if (modelKey === 'adult') {
+        heroButterfly.root.position.set(0, 1.45, 0);
+        heroButterfly.root.rotation.set(0.25, 0.45, 0);
+        heroButterfly.leftWingPivot.scale.setScalar(1);
+        heroButterfly.rightWingPivot.scale.setScalar(1);
+        heroButterfly.leftWingPivot.rotation.z = -0.35;
+        heroButterfly.rightWingPivot.rotation.z = 0.35;
+        heroButterfly.hemoMat.opacity = 0;
+        controls.target.set(0, 1.45, 0);
+        camera.position.set(0.2, 2.25, 2.35);
+      }
+      applyIsolationVisuals();
+      controls.update();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'explore') return;
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(anatomyMeshes, false);
+      const validHit = hits.find(h => {
+        let p = h.object;
+        while (p) { if (!p.visible) return false; p = p.parent; }
+        return true;
+      });
+      if (validHit && validHit.object.userData.anatomyId) {
+        selectAnatomyPart(validHit.object.userData.anatomyId);
+      }
+    });
+
+    // =========================================================================
+    // 8. SCROLLTRIGGER STORYTELLING SETUP
+    // =========================================================================
+    const storySections = ['sec-intro', 'sec-egg', 'sec-larva', 'sec-pupa', 'sec-adult'];
+    const stageDots = document.querySelectorAll('.stage-dot');
+    const progressBar = document.getElementById('scroll-progress-bar');
+
+    ScrollTrigger.create({
+      trigger: '#sec-intro',
+      endTrigger: '#sec-adult',
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: true,
+      onUpdate: (self) => {
+        state.scrollProgress = self.progress;
+        progressBar.style.width = `${(self.progress * 100).toFixed(1)}%`;
+
+        // Highlight active timeline card
+        const idx = self.progress < 0.18 ? 0 : self.progress < 0.38 ? 1 : self.progress < 0.58 ? 2 : self.progress < 0.78 ? 3 : 4;
+        stageDots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        ['tl-egg', 'tl-larva', 'tl-pupa', 'tl-adult'].forEach((id, i) => {
+          document.getElementById(id)?.classList.toggle('current', i === idx - 1);
+        });
+      }
+    });
+
+    // =========================================================================
+    // 9. INTERACTIVE CONTROLS & UI HANDLERS
+    // =========================================================================
+    function setMode(mode) {
+      state.mode = mode;
+      document.body.classList.toggle('explore-mode', mode === 'explore');
+      document.getElementById('btn-mode-story').classList.toggle('active', mode === 'story');
+      document.getElementById('btn-mode-explore').classList.toggle('active', mode === 'explore');
+      controls.enabled = (mode === 'explore') || state.freeCam;
+      if (mode === 'explore') {
+        enterExploreModel(state.inspectModel);
+      } else {
+        anatomy3DLabel.style.display = 'none';
+        state.isolateMode = false;
+        document.getElementById('btn-isolate').textContent = 'Isolasi Komponen: Mati';
+        applyIsolationVisuals();
+      }
+    }
+
+    document.getElementById('btn-mode-story').onclick = () => setMode('story');
+    document.getElementById('btn-mode-explore').onclick = () => setMode('explore');
+    document.getElementById('btn-hero-explore').onclick = () => setMode('explore');
+
+    document.querySelectorAll('.model-tab').forEach(btn => {
+      btn.onclick = () => enterExploreModel(btn.dataset.model);
+    });
+    document.getElementById('btn-isolate').onclick = (e) => {
+      state.isolateMode = !state.isolateMode;
+      e.target.textContent = `Isolasi Komponen: ${state.isolateMode ? 'Aktif' : 'Mati'}`;
+      e.target.classList.toggle('active', state.isolateMode);
+      applyIsolationVisuals();
+    };
+    document.getElementById('btn-reset-inspect').onclick = () => enterExploreModel(state.inspectModel);
+
+    // Stage Navigation & Diagram Jumps
+    function scrollToSection(id) {
+      if (state.mode !== 'story') setMode('story');
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    }
+    stageDots.forEach(d => d.onclick = () => scrollToSection(d.dataset.target));
+    document.querySelectorAll('.cycle-node').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.cycle-node').forEach(n => n.classList.remove('active'));
+        btn.classList.add('active');
+        scrollToSection(btn.dataset.jump);
+      };
+    });
+
+    // Bottom Dock Controls
+    document.getElementById('btn-play-pause').onclick = (e) => {
+      state.isPlaying = !state.isPlaying;
+      e.target.textContent = state.isPlaying ? '⏸ Jeda' : '▶ Putar';
+      e.target.classList.toggle('active', !state.isPlaying);
+    };
+    document.getElementById('sel-speed').onchange = (e) => {
+      state.speed = parseFloat(e.target.value);
+    };
+    document.getElementById('btn-cutaway').onclick = (e) => {
+      const order = ['auto', 'on', 'off'];
+      state.cutawayOverride = order[(order.indexOf(state.cutawayOverride) + 1) % 3];
+      const labels = { auto: 'Auto', on: 'Aktif', off: 'Mati' };
+      e.target.textContent = `🔬 Potongan: ${labels[state.cutawayOverride]}`;
+    };
+    document.getElementById('btn-free-cam').onclick = (e) => {
+      state.freeCam = !state.freeCam;
+      e.target.classList.toggle('active', state.freeCam);
+      controls.enabled = state.freeCam || state.mode === 'explore';
+      if (state.freeCam) controls.target.copy(camTarget);
+    };
+
+    // Daylight / Evening Lighting Toggle
+    document.getElementById('btn-lighting').onclick = (e) => {
+      state.lighting = state.lighting === 'day' ? 'evening' : 'day';
+      const isDay = state.lighting === 'day';
+      e.target.textContent = isDay ? '☀️ Pagi' : '🌅 Senja';
+      scene.background.set(isDay ? '#273b2e' : '#1b1d2b');
+      scene.fog.color.set(isDay ? '#24382b' : '#1d1c29');
+      sunLight.color.set(isDay ? '#fff2d4' : '#ff9a52');
+      sunLight.intensity = isDay ? 2.2 : 1.75;
+      sunLight.position.set(isDay ? 7 : -8, isDay ? 11 : 4.5, 6);
+      hemiLight.color.set(isDay ? '#d9f0ff' : '#9e8cb8');
+      hemiLight.intensity = isDay ? 0.85 : 0.6;
+    };
+
+    // Performance Quality Preset
+    document.getElementById('sel-quality').onchange = (e) => {
+      state.quality = e.target.value;
+      if (state.quality === 'low') {
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.enabled = false;
+        pollenMesh.count = 55;
+      } else if (state.quality === 'medium') {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.shadowMap.enabled = true;
+        sunLight.shadow.mapSize.set(1024, 1024);
+        pollenMesh.count = 150;
+      } else {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        sunLight.shadow.mapSize.set(2048, 2048);
+        pollenMesh.count = 260;
+      }
+      if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+    };
+
+    // Subtle Procedural Nature Ambience (Web Audio API)
+    let audioCtx = null, noiseNode = null, gainNode = null;
+    document.getElementById('btn-sound').onclick = (e) => {
+      state.soundOn = !state.soundOn;
+      e.target.textContent = state.soundOn ? '🔊 Suara' : '🔇 Suara';
+      e.target.classList.toggle('active', state.soundOn);
+      if (state.soundOn) {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const bufferSize = audioCtx.sampleRate * 2;
+          const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const data = buffer.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = data[i];
+          }
+          noiseNode = audioCtx.createBufferSource();
+          noiseNode.buffer = buffer; noiseNode.loop = true;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass'; filter.frequency.value = 420;
+          gainNode = audioCtx.createGain();
+          gainNode.gain.value = 0.08;
+          noiseNode.connect(filter).connect(gainNode).connect(audioCtx.destination);
+          noiseNode.start();
+        } else {
+          audioCtx.resume();
+        }
+      } else if (audioCtx) {
+        audioCtx.suspend();
+      }
+    };
+
+    document.getElementById('btn-reset').onclick = () => {
+      state.freeCam = false;
+      document.getElementById('btn-free-cam').classList.remove('active');
+      setMode('story');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    document.getElementById('btn-fullscreen').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+
+    // =========================================================================
+    // 10. INTERACTIVE GLOSSARY
+    // =========================================================================
+    const glossaryTerms = [
+      { term: 'Holometabola (Metamorfosis Sempurna)', def: 'Jenis perkembangan serangga melalui 4 tahap terpisah: telur, larva, pupa, dan imago (dewasa).' },
+      { term: 'Tanaman Inang (Host Plant)', def: 'Spesies tumbuhan tertentu tempat kupu-kupu meletakkan telur dan menjadi sumber pakan utama larva; untuk kupu-kupu raja adalah milkweed (Asclepias).' },
+      { term: 'Ekdisis / Molting', def: 'Proses pelepasan kutikula (eksoskeleton) lama agar larva dapat tumbuh ke ukuran yang lebih besar.' },
+      { term: 'Instar', def: 'Tahap pertumbuhan larva di antara dua proses ganti kulit. Kupu-kupu raja memiliki 5 instar larva.' },
+      { term: 'Prolegs (Kaki Semu)', def: 'Lima pasang tonjolan berdaging di abdomen ulat yang berfungsi mencengkeram daun dan batang.' },
+      { term: 'Filamen Lunak (Fleshy Filaments)', def: 'Tonjolan sensorik hitam di bagian depan dan belakang ulat kupu-kupu raja; bukan antena.' },
+      { term: 'Kremaster (Cremaster)', def: 'Struktur tangkai berkait di ujung pupa yang menambatkan krisalis pada bantalan sutra di dahan.' },
+      { term: 'Histolisis', def: 'Proses penguraian sebagian besar jaringan larva di dalam pupa menjadi nutrien pembentuk organ dewasa.' },
+      { term: 'Cakram Imaginal (Imaginal Discs)', def: 'Kelompok sel khusus yang tumbuh menjadi organ dewasa seperti sayap, mata majemuk, kaki, dan antena.' },
+      { term: 'Eklosi (Eclosion)', def: 'Proses keluarnya kupu-kupu dewasa (imago) dari cangkang krisalis yang telah terbelah.' },
+      { term: 'Hemolimfa', def: 'Cairan sirkulasi serangga yang dipompa ke dalam vena sayap setelah eklosi agar sayap membentang penuh.' },
+      { term: 'Probosis', def: 'Alat mulut berbentuk tabung melingkar pada kupu-kupu dewasa untuk mengisap nektar bunga.' }
+    ];
+
+    const glossaryModal = document.getElementById('glossary-modal');
+    const glossaryList = document.getElementById('glossary-list');
+    function renderGlossary(filter = '') {
+      const q = filter.toLowerCase();
+      glossaryList.innerHTML = glossaryTerms
+        .filter(g => g.term.toLowerCase().includes(q) || g.def.toLowerCase().includes(q))
+        .map(g => `<div class="glossary-item"><strong>${g.term}</strong><span>${g.def}</span></div>`)
+        .join('');
+    }
+    renderGlossary();
+    document.getElementById('btn-open-glossary').onclick = () => glossaryModal.classList.add('open');
+    document.getElementById('btn-close-glossary').onclick = () => glossaryModal.classList.remove('open');
+    document.getElementById('glossary-search').oninput = (e) => renderGlossary(e.target.value);
+
+    // =========================================================================
+    // 11. INTERACTIVE BIOLOGY QUIZ (8 QUESTIONS)
+    // =========================================================================
+    const quizData = [
+      {
+        q: 'Mengapa kupu-kupu raja (Danaus plexippus) betina meletakkan telurnya khusus pada tanaman milkweed (Asclepias)?',
+        opts: [
+          'Karena daun milkweed paling lebar di taman',
+          'Karena daunnya menjadi sumber pakan utama larva dan mengandung senyawa pertahanan alami',
+          'Karena telur hanya bisa menempel di daun berwarna merah',
+          'Karena tanaman lain tidak terkena sinar matahari'
+        ],
+        ans: 1,
+        exp: 'Larva kupu-kupu raja bergantung pada daun milkweed sebagai pakan sekaligus sumber senyawa kardenolida yang membuatnya tidak disukai predator.'
+      },
+      {
+        q: 'Mengapa larva (ulat) harus melakukan proses molting (ekdisis) beberapa kali selama masa pertumbuhannya?',
+        opts: [
+          'Untuk mengubah warna tubuh agar selalu hijau',
+          'Karena eksoskeleton (kutikula luar) tidak dapat meregang tanpa batas',
+          'Untuk melepaskan racun dari tubuhnya',
+          'Karena ulat kehilangan kakinya setiap hari'
+        ],
+        ans: 1,
+        exp: 'Kutikula luar ulat bersifat kaku sehingga harus dilepas secara berkala (melewati 5 instar) agar ukuran tubuh dapat membesar.'
+      },
+      {
+        q: 'Sepasang tonjolan hitam panjang di bagian depan tubuh ulat kupu-kupu raja secara biologis adalah...',
+        opts: [
+          'Antena panjang',
+          'Tanduk pertahanan keras',
+          'Filamen lunak (fleshy filaments) sensorik',
+          'Kaki toraks tambahan'
+        ],
+        ans: 2,
+        exp: 'Tonjolan tersebut adalah filamen lunak sensorik, bukan antena. Antena sejati ulat berukuran sangat kecil dekat kapsul kepala.'
+      },
+      {
+        q: 'Apa yang sebenarnya terjadi di dalam krisalis selama tahap pupa?',
+        opts: [
+          'Ulat hanya tidur diam dan mengubah warna kulitnya',
+          'Reorganisasi jaringan melalui histolisis dan perkembangan cakram imaginal menjadi struktur dewasa',
+          'Ulat terus memakan daun di dalam cangkang',
+          'Sayap langsung tumbuh utuh dalam satu jam'
+        ],
+        ans: 1,
+        exp: 'Pupasi melibatkan perombakan biologis ekstensif: jaringan larva diuraikan (histolisis) dan cakram imaginal membentuk organ dewasa.'
+      },
+      {
+        q: 'Struktur khusus yang digunakan krisalis untuk menambatkan dirinya pada bantalan sutra di dahan disebut...',
+        opts: ['Probosis', 'Spirakel', 'Kremaster', 'Mikropil'],
+        ans: 2,
+        exp: 'Kremaster adalah tangkai berkait mikroskopis di ujung pupa yang mencengkeram bantalan sutra putih pada dahan.'
+      },
+      {
+        q: 'Apa tanda eksternal paling jelas pada krisalis kupu-kupu raja sesaat sebelum eklosi (keluarnya kupu-kupu)?',
+        opts: [
+          'Krisalis berubah menjadi putih salju',
+          'Cangkang hijau menjadi gelap dan semi-transparan menampakkan pola sayap oranye-hitam',
+          'Bintik emas menghilang sepenuhnya sejak hari pertama',
+          'Krisalis jatuh ke tanah terlebih dahulu'
+        ],
+        ans: 1,
+        exp: 'Sekitar 24 jam sebelum eklosi, kutikula krisalis menipis dan tampak gelap transparan sehingga pola sayap dewasa terlihat jelas.'
+      },
+      {
+        q: 'Mengapa kupu-kupu yang baru saja keluar dari krisalis tidak langsung terbang?',
+        opts: [
+          'Karena sayapnya masih kecil, lunak, dan terlipat; perlu pemompaan hemolimfa serta pengeringan',
+          'Karena matanya belum terbuka selama 3 hari',
+          'Karena kupu-kupu menunggu hujan turun',
+          'Karena kupu-kupu harus makan daun terlebih dahulu'
+        ],
+        ans: 0,
+        exp: 'Setelah eklosi, kupu-kupu memompa hemolimfa ke vena sayap untuk membentangkannya, lalu menunggu beberapa jam hingga kering dan mengeras.'
+      },
+      {
+        q: 'Berapa jumlah kaki yang dimiliki kupu-kupu raja dewasa secara anatomi?',
+        opts: ['4 kaki', '6 kaki (dengan sepasang kaki depan tereduksi khas Nymphalidae)', '8 kaki', '10 kaki'],
+        ans: 1,
+        exp: 'Seperti semua serangga, kupu-kupu raja memiliki 6 kaki, meskipun sepasang kaki depannya kecil dan dilipat dekat toraks.'
+      }
+    ];
+
+    let qIdx = 0, qScore = 0;
+    const qCounter = document.getElementById('quiz-counter');
+    const qScoreLabel = document.getElementById('quiz-score-label');
+    const qBarFill = document.getElementById('quiz-bar-fill');
+    const qText = document.getElementById('quiz-question');
+    const qOpts = document.getElementById('quiz-options');
+    const qFeedback = document.getElementById('quiz-feedback');
+    const btnNextQ = document.getElementById('btn-quiz-next');
+
+    function renderQuestion() {
+      const item = quizData[qIdx];
+      qCounter.textContent = `Pertanyaan ${qIdx + 1} dari ${quizData.length}`;
+      qScoreLabel.textContent = `Skor: ${qScore}`;
+      qBarFill.style.width = `${(qIdx / quizData.length) * 100}%`;
+      qText.textContent = item.q;
+      qFeedback.classList.remove('show');
+      btnNextQ.style.display = 'none';
+      qOpts.innerHTML = '';
+
+      item.opts.forEach((optText, i) => {
+        const b = document.createElement('button');
+        b.className = 'quiz-opt';
+        b.textContent = optText;
+        b.onclick = () => {
+          document.querySelectorAll('.quiz-opt').forEach((btn, idx) => {
+            btn.disabled = true;
+            if (idx === item.ans) btn.classList.add('correct');
+            else if (idx === i) btn.classList.add('wrong');
+          });
+          if (i === item.ans) qScore++;
+          qScoreLabel.textContent = `Skor: ${qScore}`;
+          qFeedback.innerHTML = `<b>${i === item.ans ? 'Tepat!' : 'Belum tepat.'}</b> ${item.exp}`;
+          qFeedback.classList.add('show');
+          btnNextQ.textContent = qIdx === quizData.length - 1 ? 'Lihat Hasil Akhir' : 'Pertanyaan Berikutnya →';
+          btnNextQ.style.display = 'inline-flex';
+        };
+        qOpts.appendChild(b);
+      });
+    }
+
+    btnNextQ.onclick = () => {
+      qIdx++;
+      if (qIdx < quizData.length) {
+        renderQuestion();
+      } else {
+        qBarFill.style.width = '100%';
+        qText.textContent = `Kuis Selesai! Skor Akhir Anda: ${qScore} / ${quizData.length}`;
+        qOpts.innerHTML = `<button class="btn-primary" id="btn-retry-quiz">Ulangi Kuis ↺</button>`;
+        qFeedback.innerHTML = qScore >= 6
+          ? 'Luar biasa! Anda memahami proses biologis metamorfosis kupu-kupu raja dengan sangat baik.'
+          : 'Bagus! Coba jelajahi kembali Mode Cerita dan Penjelajah Anatomi 3D untuk memperdalam pemahaman Anda.';
+        qFeedback.classList.add('show');
+        btnNextQ.style.display = 'none';
+        document.getElementById('btn-retry-quiz').onclick = () => { qIdx = 0; qScore = 0; renderQuestion(); };
+      }
+    };
+    renderQuestion();
+
+    // =========================================================================
+    // 12. MAIN ANIMATION LOOP & PERFORMANCE MANAGEMENT
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const labelProjVec = new THREE.Vector3();
+
+    document.addEventListener('visibilitychange', () => {
+      state.isTabVisible = !document.hidden;
+      if (state.isTabVisible) clock.getDelta();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      ScrollTrigger.refresh();
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!state.isTabVisible) return;
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (state.isPlaying) state.time += dt * state.speed;
+      const t = state.time;
+
+      // 1. Natural Wind Simulation on Foliage & Grass
+      heroLeafPivot.rotation.z = Math.sin(t * 1.1) * 0.024;
+      heroLeafPivot.rotation.x = Math.cos(t * 0.85) * 0.015;
+      subLeaves.forEach((lf, i) => {
+        lf.rotation.z = 0.1 + Math.sin(t * 1.2 + i) * 0.03;
+      });
+      flowerCluster.rotation.z = Math.sin(t * 1.05 + 0.8) * 0.032;
+
+      // Update Grass sway (lightweight subset per frame if low quality)
+      const grassStep = state.quality === 'low' ? 3 : 1;
+      for (let i = 0; i < grassCount; i += grassStep) {
+        const g = grassSeeds[i];
+        dummy.position.set(g.x, -2.2, g.z);
+        dummy.rotation.set(Math.sin(t * 1.5 + g.phase) * 0.09, g.rotY, Math.cos(t * 1.2 + g.phase) * 0.07);
+        dummy.scale.set(g.sc, g.sc, g.sc);
+        dummy.updateMatrix();
+        grassMesh.setMatrixAt(i, dummy.matrix);
+      }
+      grassMesh.instanceMatrix.needsUpdate = true;
+
+      // Floating Pollen Particles
+      for (let i = 0; i < pollenMesh.count; i++) {
+        const pd = pollenData[i];
+        const py = pd.y + Math.sin(t * pd.speed + pd.phase) * 0.45;
+        const px = pd.x + Math.cos(t * pd.speed * 0.7 + pd.phase) * 0.35;
+        dummy.position.set(px, py, pd.z);
+        dummy.scale.setScalar(0.75 + Math.sin(t * 2 + pd.phase) * 0.25);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        pollenMesh.setMatrixAt(i, dummy.matrix);
+      }
+      pollenMesh.instanceMatrix.needsUpdate = true;
+
+      // Ambient Background Butterflies
+      ambientButterflies.forEach(item => {
+        const a = t * item.speed + item.phase;
+        item.bf.root.position.set(
+          Math.cos(a) * item.radius,
+          item.height + Math.sin(t * 1.4 + item.phase) * 0.35,
+          -2.2 + Math.sin(a) * (item.radius * 0.55)
+        );
+        item.bf.root.rotation.set(0.1, -a, 0.12);
+        const fl = Math.sin(t * 10 + item.phase) * 0.85;
+        item.bf.leftWingPivot.rotation.z = -fl;
+        item.bf.rightWingPivot.rotation.z = fl;
+      });
+
+      // 2. Mode-Specific Updates
+      if (state.mode === 'story') {
+        updateStoryChoreography(state.scrollProgress, t);
+        if (!state.freeCam) {
+          sampleCamera(state.scrollProgress);
+          camera.position.lerp(camPos, 0.08);
+          controls.target.lerp(camTarget, 0.08);
+          camera.lookAt(controls.target);
+        } else {
+          controls.update();
+        }
+      } else {
+        // Explore Mode subtle idle breathing + 3D label projection
+        controls.update();
+        if (state.inspectModel === 'adult') {
+          const gentle = 0.38 + Math.sin(t * 1.8) * 0.14;
+          heroButterfly.leftWingPivot.rotation.z = -gentle;
+          heroButterfly.rightWingPivot.rotation.z = gentle;
+        }
+        if (state.selectedAnatomyId) {
+          const targetMesh = anatomyMeshes.find(m => m.userData.anatomyId === state.selectedAnatomyId && m.visible);
+          const item = anatomyCatalog[state.inspectModel].find(x => x.id === state.selectedAnatomyId);
+          if (targetMesh && item) {
+            targetMesh.getWorldPosition(labelProjVec);
+            labelProjVec.project(camera);
+            if (labelProjVec.z < 1) {
+              const sx = (labelProjVec.x * 0.5 + 0.5) * window.innerWidth;
+              const sy = (-labelProjVec.y * 0.5 + 0.5) * window.innerHeight;
+              anatomy3DLabel.style.left = `${sx}px`;
+              anatomy3DLabel.style.top = `${sy}px`;
+              anatomy3DLabel.textContent = item.name.split(' (')[0];
+              anatomy3DLabel.style.display = 'block';
+            }
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Initialize & Hide Loader
+    updateStoryChoreography(0, 0);
+    animate();
+    window.addEventListener('load', () => {
+      setTimeout(() => document.getElementById('loader').classList.add('hidden'), 450);
+    });
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

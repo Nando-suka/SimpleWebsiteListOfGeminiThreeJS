@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Awkward Bush Disappearance — 3D Cinematic Animation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-glass: rgba(15, 23, 42, 0.72);
+      --bg-glass-hover: rgba(30, 41, 59, 0.85);
+      --border-glass: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #facc15;
+      --accent-dark: #ca8a04;
+      --green-accent: #22c55e;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0f172a;
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Top Title & Scene Badge */
+    #top-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .title-card {
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      pointer-events: auto;
+    }
+
+    .title-card h1 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scene-badge {
+      margin-top: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-main);
+    }
+
+    .scene-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green-accent);
+      box-shadow: 0 0 8px var(--green-accent);
+    }
+
+    /* Control Panel (Right) */
+    #control-panel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 280px;
+      max-height: calc(100vh - 110px);
+      overflow-y: auto;
+      z-index: 10;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #control-panel::-webkit-scrollbar {
+      width: 5px;
+    }
+    #control-panel::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 99px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-glass);
+      cursor: pointer;
+    }
+
+    .panel-header span {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-main);
+    }
+
+    .panel-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-body.collapsed {
+      display: none;
+    }
+
+    .section-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px;
+      padding: 7px 9px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+    }
+
+    button.active-green {
+      background: var(--green-accent);
+      color: #052e16;
+      border-color: var(--green-accent);
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .slider-label strong {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+
+    /* Bottom Timeline Bar */
+    #timeline-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(680px, calc(100vw - 32px));
+      z-index: 10;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .transport-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .transport-btns button {
+      padding: 7px 11px;
+    }
+
+    .scrubber-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .time-readout {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Floating Show UI Button */
+    #show-ui-btn {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 20;
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      padding: 9px 14px;
+      border-radius: 99px;
+      display: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .ui-hidden #top-bar,
+    .ui-hidden #control-panel,
+    .ui-hidden #timeline-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px);
+    }
+
+    .ui-hidden #timeline-bar {
+      transform: translate(-50%, 12px);
+    }
+
+    .ui-hidden #show-ui-btn {
+      display: inline-flex;
+    }
+
+    @media (max-width: 640px) {
+      #control-panel {
+        width: 240px;
+        top: auto;
+        bottom: 84px;
+        right: 12px;
+        max-height: 46vh;
+      }
+      #top-bar {
+        top: 10px;
+        left: 10px;
+      }
+      #timeline-bar {
+        bottom: 10px;
+        padding: 8px 12px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top Left Title & Current Scene Badge -->
+  <div id="top-bar">
+    <div class="title-card">
+      <h1>🌿 The Awkward Bush Disappearance</h1>
+      <div class="scene-badge">
+        <span class="scene-dot" id="scene-dot"></span>
+        <span id="scene-title">Scene A — The Awkward Conversation</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Collapsible Control Panel -->
+  <div id="control-panel">
+    <div class="panel-header" id="panel-toggle">
+      <span>Director Controls</span>
+      <span id="panel-chevron">▾</span>
+    </div>
+    <div class="panel-body" id="panel-body">
+      <!-- Animation -->
+      <div>
+        <div class="section-title">Animation</div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Playback Speed</span>
+            <strong id="speed-val">1.00×</strong>
+          </div>
+          <input type="range" id="speed-slider" min="0.25" max="2.5" step="0.05" value="1.0" />
+        </div>
+      </div>
+
+      <!-- Camera -->
+      <div>
+        <div class="section-title">Camera Direction</div>
+        <button id="btn-cam-auto" class="active" style="width: 100%; margin-bottom: 6px;">🎬 Auto Cinematic</button>
+        <div class="btn-grid">
+          <button class="cam-btn" data-cam="wide">Wide Shot</button>
+          <button class="cam-btn" data-cam="medium">Medium Shot</button>
+          <button class="cam-btn" data-cam="homer">Close-up Homer</button>
+          <button class="cam-btn" data-cam="ned">Close-up Ned</button>
+          <button class="cam-btn" data-cam="side">Side View</button>
+          <button class="cam-btn" data-cam="hedge">Hedge Close-up</button>
+        </div>
+      </div>
+
+      <!-- Environment -->
+      <div>
+        <div class="section-title">Environment</div>
+        <div class="btn-grid-3">
+          <button class="env-btn active" data-env="day">☀️ Day</button>
+          <button class="env-btn" data-env="sunset">🌅 Sunset</button>
+          <button class="env-btn" data-env="night">🌙 Night</button>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Wind Intensity</span>
+            <strong id="wind-val">35%</strong>
+          </div>
+          <input type="range" id="wind-slider" min="0" max="1" step="0.05" value="0.35" />
+        </div>
+      </div>
+
+      <!-- Additional -->
+      <div>
+        <div class="section-title">Options</div>
+        <div class="btn-grid">
+          <button id="btn-sound">🔇 Sound: Off</button>
+          <button id="btn-fullscreen">⛶ Fullscreen</button>
+        </div>
+        <button id="btn-hide-ui" style="width: 100%; margin-top: 6px;">👁️ Hide Interface</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Timeline Scrubber -->
+  <div id="timeline-bar">
+    <div class="transport-btns">
+      <button id="btn-play" class="active">▶ Play</button>
+      <button id="btn-pause">⏸ Pause</button>
+      <button id="btn-restart">↺ Restart</button>
+    </div>
+    <div class="scrubber-wrap">
+      <input type="range" id="timeline-slider" min="0" max="18" step="0.01" value="0" />
+      <div class="time-readout">
+        <span id="time-current">00.0s</span>
+        <span>18.0s</span>
+      </div>
+    </div>
+  </div>
+
+  <button id="show-ui-btn">👁️ Show Controls</button>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. CORE STATE & CONSTANTS
+    // =========================================================================
+    const TOTAL_DURATION = 18.0;
+
+    const state = {
+      playing: true,
+      time: 0.0,
+      speed: 1.0,
+      wind: 0.35,
+      envMode: 'day',
+      autoCamera: true,
+      activeCamPreset: 'auto',
+      soundEnabled: false,
+      confusedCuePlayed: false
+    };
+
+    // Utility math helpers
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (edge0, edge1, x) => {
+      const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    // =========================================================================
+    // 2. RENDERER, SCENE, CAMERA & CONTROLS
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.FogExp2(0x9ad8f0, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.position.set(1.6, 2.05, 5.8);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.minDistance = 1.1;
+    controls.maxDistance = 26;
+    controls.target.set(0.2, 1.15, 0.9);
+    controls.update();
+
+    // Yield auto-camera when user manually orbits
+    let userDragging = false;
+    controls.addEventListener('start', () => {
+      userDragging = true;
+      if (state.autoCamera) {
+        state.autoCamera = false;
+        state.activeCamPreset = 'manual';
+        updateCameraButtonsUI();
+      }
+    });
+    controls.addEventListener('end', () => {
+      userDragging = false;
+    });
+
+    // =========================================================================
+    // 3. LIGHTING & SKY SYSTEM
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xbbe6ff, 0x4b7a38, 0.78);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff6e5, 2.1);
+    sunLight.position.set(10, 16, 11);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 42;
+    const d = 12;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0xa5d8ff, 0.45);
+    fillLight.position.set(-8, 6, -4);
+    scene.add(fillLight);
+
+    // Night stars
+    const starsGroup = new THREE.Group();
+    const starGeo = new THREE.BufferGeometry();
+    const starPositions = [];
+    for (let i = 0; i < 350; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.44;
+      const r = 68;
+      starPositions.push(
+        r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi) + 4,
+        r * Math.sin(phi) * Math.sin(theta)
+      );
+    }
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.9 });
+    starsGroup.add(new THREE.Points(starGeo, starMat));
+    starsGroup.visible = false;
+    scene.add(starsGroup);
+
+    // Fluffy 3D Cartoon Clouds
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.0 });
+    function createCloud(x, y, z, scale = 1) {
+      const g = new THREE.Group();
+      const puffs = [
+        [0, 0, 0, 1.3],
+        [-1.1, -0.15, 0.2, 0.95],
+        [1.15, -0.1, -0.1, 1.05],
+        [0.45, 0.55, 0.1, 0.9],
+        [-0.45, 0.45, -0.15, 0.85]
+      ];
+      puffs.forEach(([px, py, pz, r]) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), cloudMat);
+        m.position.set(px, py, pz);
+        g.add(m);
+      });
+      g.position.set(x, y, z);
+      g.scale.setScalar(scale);
+      scene.add(g);
+      clouds.push({ mesh: g, speed: 0.15 + Math.random() * 0.15, baseX: x });
+    }
+    createCloud(-14, 15, -24, 1.5);
+    createCloud(4, 17, -28, 1.8);
+    createCloud(20, 14, -22, 1.3);
+    createCloud(-24, 13, -14, 1.2);
+    createCloud(16, 16, -10, 1.1);
+
+    // =========================================================================
+    // 4. SUBURBAN SPRINGFIELD-INSPIRED ENVIRONMENT
+    // =========================================================================
+    const envGroup = new THREE.Group();
+    scene.add(envGroup);
+
+    // Front Lawn
+    const lawnMat = new THREE.MeshStandardMaterial({ color: 0x56a63d, roughness: 0.92, metalness: 0.0 });
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), lawnMat);
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.receiveShadow = true;
+    envGroup.add(lawn);
+
+    // Concrete Sidewalk
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.88 });
+    const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(60, 0.06, 2.2), sidewalkMat);
+    sidewalk.position.set(0, 0.03, 5.2);
+    sidewalk.receiveShadow = true;
+    envGroup.add(sidewalk);
+
+    // Sidewalk expansion joints
+    const jointMat = new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.95 });
+    for (let x = -28; x <= 28; x += 2.2) {
+      const joint = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.065, 2.22), jointMat);
+      joint.position.set(x, 0.031, 5.2);
+      envGroup.add(joint);
+    }
+
+    // Curb
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(60, 0.12, 0.22), new THREE.MeshStandardMaterial({ color: 0xc2beb7, roughness: 0.9 }));
+    curb.position.set(0, 0.06, 6.4);
+    curb.receiveShadow = true;
+    curb.castShadow = true;
+    envGroup.add(curb);
+
+    // Asphalt Street
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.92 });
+    const road = new THREE.Mesh(new THREE.BoxGeometry(60, 0.04, 7.5), roadMat);
+    road.position.set(0, 0.02, 10.2);
+    road.receiveShadow = true;
+    envGroup.add(road);
+
+    // Dashed Yellow Center Line
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.8 });
+    for (let x = -26; x <= 26; x += 3.2) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.045, 0.14), dashMat);
+      dash.position.set(x, 0.022, 10.2);
+      envGroup.add(dash);
+    }
+
+    // Glowing Window Materials (updated in Night mode)
+    const windowGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x93c5fd,
+      roughness: 0.2,
+      metalness: 0.1,
+      emissive: 0xffd56b,
+      emissiveIntensity: 0.0
+    });
+
+    function createHouse({ x, z, wallColor, roofColor, trimColor = 0xffffff, hasGarage = false, rotY = 0 }) {
+      const h = new THREE.Group();
+      const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.82 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.85 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.7 });
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.75 });
+
+      // Main 2-story body
+      const body = new THREE.Mesh(new THREE.BoxGeometry(7.6, 5.2, 5.6), wallMat);
+      body.position.set(0, 2.6, 0);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      h.add(body);
+
+      // Pitched Roof (4-sided prism / cone)
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.5, 4), roofMat);
+      roof.position.set(0, 6.45, 0);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1.06, 1, 0.82);
+      roof.castShadow = true;
+      h.add(roof);
+
+      // Chimney
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 0.9), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.9 }));
+      chimney.position.set(2.2, 6.6, -1.0);
+      chimney.castShadow = true;
+      h.add(chimney);
+
+      // Front Door
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.15, 0.14), doorMat);
+      door.position.set(0, 1.08, 2.82);
+      h.add(door);
+
+      // Porch steps
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.22, 1.0), trimMat);
+      porch.position.set(0, 0.11, 3.25);
+      porch.receiveShadow = true;
+      h.add(porch);
+
+      // Windows helper
+      const addWindow = (wx, wy, wz) => {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.35, 0.12), trimMat);
+        frame.position.set(wx, wy, wz);
+        h.add(frame);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.15, 0.14), windowGlassMat);
+        glass.position.set(wx, wy, wz + 0.01);
+        h.add(glass);
+      };
+      addWindow(-2.2, 1.55, 2.82);
+      addWindow(2.2, 1.55, 2.82);
+      addWindow(-2.2, 3.85, 2.82);
+      addWindow(0, 3.85, 2.82);
+      addWindow(2.2, 3.85, 2.82);
+
+      // Optional Garage
+      if (hasGarage) {
+        const garage = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.1, 4.6), wallMat);
+        garage.position.set(-5.6, 1.55, 0.3);
+        garage.castShadow = true;
+        garage.receiveShadow = true;
+        h.add(garage);
+
+        const gRoof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.5, 4), roofMat);
+        gRoof.position.set(-5.6, 3.85, 0.3);
+        gRoof.rotation.y = Math.PI / 4;
+        gRoof.castShadow = true;
+        h.add(gRoof);
+
+        const gDoor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 0.12), trimMat);
+        gDoor.position.set(-5.6, 1.1, 2.62);
+        h.add(gDoor);
+      }
+
+      h.position.set(x, 0, z);
+      h.rotation.y = rotY;
+      envGroup.add(h);
+    }
+
+    // Salmon-pink Simpson-style house
+    createHouse({ x: -5.8, z: -10.5, wallColor: 0xf4a593, roofColor: 0x6b5b7b, hasGarage: true, rotY: 0.04 });
+    // Soft-green Flanders-style neighbor house
+    createHouse({ x: 8.6, z: -10.2, wallColor: 0x9cd6a5, roofColor: 0x5c6b73, hasGarage: false, rotY: -0.05 });
+
+    // Classic Roadside Mailbox
+    const mailboxGroup = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.15, 0.12), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 }));
+    post.position.y = 0.575;
+    post.castShadow = true;
+    mailboxGroup.add(post);
+
+    const mbBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.48, 14, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.4 }));
+    mbBody.rotation.z = Math.PI / 2;
+    mbBody.position.set(0, 1.24, 0);
+    mbBody.castShadow = true;
+    mailboxGroup.add(mbBody);
+
+    const mbBase = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.32), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.4 }));
+    mbBase.position.set(0, 1.18, 0);
+    mailboxGroup.add(mbBase);
+
+    const mbFlag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.04), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 }));
+    mbFlag.position.set(0.08, 1.32, 0.18);
+    mailboxGroup.add(mbFlag);
+
+    mailboxGroup.position.set(-4.2, 0, 4.0);
+    mailboxGroup.rotation.y = 0.2;
+    envGroup.add(mailboxGroup);
+
+    // White Picket Fence Accents
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
+    function createFenceSection(startX, z, count) {
+      const g = new THREE.Group();
+      const width = count * 0.28;
+      const rail1 = new THREE.Mesh(new THREE.BoxGeometry(width, 0.07, 0.05), fenceMat);
+      rail1.position.set(width / 2 - 0.14, 0.35, 0);
+      g.add(rail1);
+      const rail2 = new THREE.Mesh(new THREE.BoxGeometry(width, 0.07, 0.05), fenceMat);
+      rail2.position.set(width / 2 - 0.14, 0.85, 0);
+      g.add(rail2);
+      for (let i = 0; i < count; i++) {
+        const picket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 0.04), fenceMat);
+        picket.position.set(i * 0.28, 0.575, 0.03);
+        picket.castShadow = true;
+        g.add(picket);
+      }
+      g.position.set(startX, 0, z);
+      envGroup.add(g);
+    }
+    createFenceSection(-9.5, -1.2, 20);
+    createFenceSection(3.6, -1.2, 20);
+
+    // Stylized Cartoon Trees (wind-animated)
+    const trees = [];
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.92 });
+    const treeLeafMat1 = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.85 });
+    const treeLeafMat2 = new THREE.MeshStandardMaterial({ color: 0x43a047, roughness: 0.85 });
+
+    function createTree(x, z, scale = 1.0) {
+      const t = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 2.6, 10), trunkMat);
+      trunk.position.y = 1.3;
+      trunk.castShadow = true;
+      t.add(trunk);
+
+      const canopy = new THREE.Group();
+      canopy.position.y = 2.8;
+      const blobs = [
+        [0, 0.5, 0, 1.35, treeLeafMat1],
+        [-0.95, 0.0, 0.35, 0.95, treeLeafMat2],
+        [0.95, 0.1, -0.25, 1.0, treeLeafMat2],
+        [0.15, 1.25, 0.15, 0.95, treeLeafMat2],
+        [-0.35, 0.2, -0.85, 0.9, treeLeafMat1]
+      ];
+      blobs.forEach(([bx, by, bz, r, mat]) => {
+        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mat);
+        b.position.set(bx, by, bz);
+        b.castShadow = true;
+        b.receiveShadow = true;
+        canopy.add(b);
+      });
+      t.add(canopy);
+      t.position.set(x, 0, z);
+      t.scale.setScalar(scale);
+      envGroup.add(t);
+      trees.push({ canopy, phase: Math.random() * Math.PI * 2 });
+    }
+    createTree(-8.8, -3.5, 1.15);
+    createTree(7.4, -3.2, 1.05);
+    createTree(-12.5, 1.8, 0.95);
+    createTree(11.8, 1.2, 1.2);
+
+    // =========================================================================
+    // 5. THE DENSE INTERACTIVE HEDGE (INSTANCED FOLIAGE)
+    // =========================================================================
+    const hedgeGroup = new THREE.Group();
+    scene.add(hedgeGroup);
+
+    // Hedge dimensions & placement (directly behind Homer)
+    // Homer starts at x=-0.35, z=0.68 and retreats to z=-1.18
+    const HEDGE_CENTER = new THREE.Vector3(-0.35, 1.25, -1.1);
+    const HEDGE_HALF_W = 3.45;
+    const HEDGE_HALF_H = 1.32;
+    const HEDGE_HALF_D = 1.05;
+
+    // Deep dark interior core positioned behind Homer's final resting Z so he never clips out the back
+    const innerCoreMat = new THREE.MeshStandardMaterial({ color: 0x0f2e12, roughness: 0.98 });
+    const innerCore = new THREE.Mesh(new THREE.BoxGeometry(6.3, 2.3, 0.75), innerCoreMat);
+    innerCore.position.set(HEDGE_CENTER.x, 1.15, -1.72);
+    innerCore.castShadow = true;
+    innerCore.receiveShadow = true;
+    hedgeGroup.add(innerCore);
+
+    // Left & right dense side cores (leaving a physical pocket at x = -0.35 for Homer to enter)
+    const sideCoreL = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.25, 1.45), innerCoreMat);
+    sideCoreL.position.set(-2.55, 1.12, -1.15);
+    sideCoreL.castShadow = true;
+    hedgeGroup.add(sideCoreL);
+
+    const sideCoreR = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.25, 1.45), innerCoreMat);
+    sideCoreR.position.set(1.85, 1.12, -1.15);
+    sideCoreR.castShadow = true;
+    hedgeGroup.add(sideCoreR);
+
+    // Instanced Leaf Clusters (1,650 organic overlapping clusters)
+    const LEAF_COUNT = 1650;
+    const leafGeo = new THREE.IcosahedronGeometry(0.24, 1);
+    // Slightly irregularize leaf cluster vertices
+    const posAttr = leafGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i);
+      const vy = posAttr.getY(i);
+      const vz = posAttr.getZ(i);
+      const n = 1.0 + 0.16 * Math.sin(vx * 11 + vy * 7) * Math.cos(vz * 9);
+      posAttr.setXYZ(i, vx * n * 1.12, vy * n * 0.92, vz * n * 1.05);
+    }
+    leafGeo.computeVertexNormals();
+
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.84,
+      metalness: 0.02
+    });
+
+    const leafInstanced = new THREE.InstancedMesh(leafGeo, leafMat, LEAF_COUNT);
+    leafInstanced.castShadow = true;
+    leafInstanced.receiveShadow = true;
+    hedgeGroup.add(leafInstanced);
+
+    const greenPalette = [
+      new THREE.Color(0x1b5e20),
+      new THREE.Color(0x256d27),
+      new THREE.Color(0x2e7d32),
+      new THREE.Color(0x388e3c),
+      new THREE.Color(0x43a047),
+      new THREE.Color(0x558b2f)
+    ];
+
+    const leafData = [];
+    const dummy = new THREE.Object3D();
+
+    // Deterministic pseudo-random for consistent lush hedge
+    let seed = 4219;
+    function rand() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+
+    for (let i = 0; i < LEAF_COUNT; i++) {
+      // Distribute across front face (densest), top, sides, and back
+      let lx, ly, lz;
+      const zone = rand();
+      if (zone < 0.56) {
+        // Front face & entry curtain (extra dense around Homer's entry zone)
+        const nearHomer = rand() < 0.45;
+        lx = nearHomer
+          ? HEDGE_CENTER.x + (rand() - 0.5) * 2.1
+          : HEDGE_CENTER.x + (rand() - 0.5) * (HEDGE_HALF_W * 2);
+        ly = 0.18 + rand() * (HEDGE_HALF_H * 1.88);
+        // Rounded organic bulge
+        const edgeX = (lx - HEDGE_CENTER.x) / HEDGE_HALF_W;
+        const edgeY = (ly - HEDGE_CENTER.y) / HEDGE_HALF_H;
+        const arch = Math.sqrt(Math.max(0.05, 1 - 0.35 * edgeX * edgeX - 0.35 * edgeY * edgeY));
+        lz = HEDGE_CENTER.z + HEDGE_HALF_D * arch * (0.72 + rand() * 0.34);
+      } else if (zone < 0.80) {
+        // Top rounded canopy
+        lx = HEDGE_CENTER.x + (rand() - 0.5) * (HEDGE_HALF_W * 1.95);
+        lz = HEDGE_CENTER.z + (rand() - 0.5) * (HEDGE_HALF_D * 1.9);
+        const edgeX = (lx - HEDGE_CENTER.x) / HEDGE_HALF_W;
+        const edgeZ = (lz - HEDGE_CENTER.z) / HEDGE_HALF_D;
+        ly = 2.25 + 0.42 * Math.sqrt(Math.max(0.02, 1 - 0.45 * edgeX * edgeX - 0.45 * edgeZ * edgeZ)) + (rand() - 0.5) * 0.25;
+      } else {
+        // Sides & rear fill
+        const side = rand() < 0.5 ? -1 : 1;
+        lx = HEDGE_CENTER.x + side * (HEDGE_HALF_W - rand() * 0.55);
+        ly = 0.2 + rand() * 2.3;
+        lz = HEDGE_CENTER.z + (rand() - 0.5) * (HEDGE_HALF_D * 1.9);
+      }
+
+      const baseScale = 0.72 + rand() * 0.65;
+      const rx = rand() * Math.PI * 2;
+      const ry = rand() * Math.PI * 2;
+      const rz = rand() * Math.PI * 2;
+
+      // Darker greens deeper inside / lower down, brighter greens on top & front
+      const shadeIdx = clamp(
+        Math.floor((ly / 2.7) * 3.5 + (lz > -0.3 ? 1.5 : 0) + (rand() - 0.4) * 2),
+        0,
+        greenPalette.length - 1
+      );
+      leafInstanced.setColorAt(i, greenPalette[shadeIdx]);
+
+      leafData.push({
+        basePos: new THREE.Vector3(lx, ly, lz),
+        disp: new THREE.Vector3(0, 0, 0),
+        vel: new THREE.Vector3(0, 0, 0),
+        baseRot: new THREE.Euler(rx, ry, rz),
+        baseScale,
+        phase: rand() * Math.PI * 2,
+        isEntryZone: Math.abs(lx - HEDGE_CENTER.x) < 1.35 && lz > -0.9
+      });
+
+      dummy.position.set(lx, ly, lz);
+      dummy.rotation.set(rx, ry, rz);
+      dummy.scale.setScalar(baseScale);
+      dummy.updateMatrix();
+      leafInstanced.setMatrixAt(i, dummy.matrix);
+    }
+    leafInstanced.instanceMatrix.needsUpdate = true;
+    leafInstanced.instanceColor.needsUpdate = true;
+
+    // =========================================================================
+    // 6. DETAILED STYLIZED 3D CARTOON CHARACTERS
+    // =========================================================================
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffd90f, roughness: 0.52, metalness: 0.02 });
+    const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.7 });
+
+    // -------------------------------------------------------------------------
+    // HOMER SIMPSON
+    // -------------------------------------------------------------------------
+    function buildHomer() {
+      const root = new THREE.Group();
+      const rigs = {};
+
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.78 });
+      const muzzleMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.68 });
+
+      // Pelvis / Body root (y = 0.86)
+      const bodyRoot = new THREE.Group();
+      bodyRoot.position.set(0, 0.86, 0);
+      root.add(bodyRoot);
+      rigs.bodyRoot = bodyRoot;
+
+      // Hips (blue)
+      const hips = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), pantsMat);
+      hips.scale.set(1.05, 0.72, 1.02);
+      hips.castShadow = true;
+      bodyRoot.add(hips);
+
+      // Legs (articulated hip -> thigh -> knee -> shin -> shoe)
+      function makeLeg(side) {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.14, -0.06, 0);
+        bodyRoot.add(hip);
+
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.38, 14), pantsMat);
+        thigh.position.y = -0.19;
+        thigh.castShadow = true;
+        hip.add(thigh);
+
+        const knee = new THREE.Group();
+        knee.position.set(0, -0.38, 0);
+        hip.add(knee);
+
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.34, 14), pantsMat);
+        shin.position.y = -0.17;
+        shin.castShadow = true;
+        knee.add(shin);
+
+        // Black cartoon shoe grounded at y = 0
+        const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 12), blackMat);
+        shoe.scale.set(0.95, 0.65, 1.65);
+        shoe.position.set(0, -0.36, 0.06);
+        shoe.castShadow = true;
+        knee.add(shoe);
+
+        return { hip, knee };
+      }
+      rigs.leftLeg = makeLeg(-1);
+      rigs.rightLeg = makeLeg(1);
+
+      // Torso (rounded beer belly + white polo shirt)
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.set(0, 0.08, 0);
+      bodyRoot.add(torsoGroup);
+      rigs.torso = torsoGroup;
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), shirtMat);
+      belly.scale.set(0.96, 1.08, 1.08);
+      belly.position.set(0, 0.24, 0.05);
+      belly.castShadow = true;
+      torsoGroup.add(belly);
+
+      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.29, 0.36, 18), shirtMat);
+      chest.position.set(0, 0.44, 0.0);
+      chest.castShadow = true;
+      torsoGroup.add(chest);
+
+      // Shirt collar flaps
+      const collarL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.12), shirtMat);
+      collarL.position.set(-0.09, 0.61, 0.14);
+      collarL.rotation.set(0.3, 0.3, -0.35);
+      torsoGroup.add(collarL);
+      const collarR = collarL.clone();
+      collarR.position.x = 0.09;
+      collarR.rotation.set(0.3, -0.3, 0.35);
+      torsoGroup.add(collarR);
+
+      // Articulated Arms
+      function makeArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.29, 0.54, 0.0);
+        torsoGroup.add(shoulder);
+
+        // Short white sleeve
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.18, 14), shirtMat);
+        sleeve.position.y = -0.07;
+        sleeve.rotation.z = side * 0.18;
+        sleeve.castShadow = true;
+        shoulder.add(sleeve);
+
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.24, 12), skinMat);
+        upperArm.position.y = -0.22;
+        upperArm.castShadow = true;
+        shoulder.add(upperArm);
+
+        const elbow = new THREE.Group();
+        elbow.position.set(0, -0.34, 0);
+        shoulder.add(elbow);
+
+        const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.055, 0.24, 12), skinMat);
+        forearm.position.y = -0.12;
+        forearm.castShadow = true;
+        elbow.add(forearm);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), skinMat);
+        hand.scale.set(0.9, 1.1, 0.8);
+        hand.position.y = -0.26;
+        hand.castShadow = true;
+        elbow.add(hand);
+
+        return { shoulder, elbow };
+      }
+      rigs.leftArm = makeArm(-1);
+      rigs.rightArm = makeArm(1);
+
+      // Head Group
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.68, 0.02);
+      torsoGroup.add(headGroup);
+      rigs.head = headGroup;
+
+      // Neck
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.14, 14), skinMat);
+      neck.position.y = 0.02;
+      headGroup.add(neck);
+
+      // Cranium (elongated yellow dome)
+      const cranium = new THREE.Mesh(new THREE.CapsuleGeometry(0.175, 0.22, 12, 20), skinMat);
+      cranium.position.set(0, 0.26, -0.01);
+      cranium.castShadow = true;
+      headGroup.add(cranium);
+
+      // Prominent Tan Muzzle / Beard
+      const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 16), muzzleMat);
+      muzzle.scale.set(0.96, 0.88, 0.92);
+      muzzle.position.set(0, 0.15, 0.11);
+      muzzle.castShadow = true;
+      headGroup.add(muzzle);
+
+      // Deadpan straight neutral mouth line
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.016, 0.04), blackMat);
+      mouth.position.set(0, 0.12, 0.245);
+      headGroup.add(mouth);
+
+      // Rounded Nose
+      const nose = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.055, 8, 12), skinMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 0.24, 0.21);
+      nose.castShadow = true;
+      headGroup.add(nose);
+
+      // Ears
+      [-1, 1].forEach((side) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), skinMat);
+        ear.scale.set(0.55, 1.05, 0.85);
+        ear.position.set(side * 0.18, 0.22, -0.01);
+        headGroup.add(ear);
+      });
+
+      // Big Protruding Eyes with movable pupils & blinking eyelids
+      rigs.pupils = [];
+      rigs.eyelids = [];
+      [-1, 1].forEach((side) => {
+        const eyeSocket = new THREE.Group();
+        eyeSocket.position.set(side * 0.072, 0.295, 0.145);
+        headGroup.add(eyeSocket);
+
+        const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 14), eyeWhiteMat);
+        eyeSocket.add(eyeball);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), pupilMat);
+        pupil.position.set(0, 0, 0.062);
+        eyeSocket.add(pupil);
+        rigs.pupils.push(pupil);
+
+        // Upper eyelid (rotates down to blink)
+        const lid = new THREE.Mesh(
+          new THREE.SphereGeometry(0.072, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          skinMat
+        );
+        lid.rotation.x = -Math.PI * 0.55; // open
+        eyeSocket.add(lid);
+        rigs.eyelids.push(lid);
+      });
+
+      // Two curved black hair strands on top of bald head
+      [-0.025, 0.035].forEach((zOff, idx) => {
+        const strand = new THREE.Mesh(
+          new THREE.TorusGeometry(0.072, 0.0085, 8, 20, Math.PI * 1.15),
+          blackMat
+        );
+        strand.position.set(0, 0.51, zOff - 0.01);
+        strand.rotation.y = Math.PI / 2 + (idx === 0 ? -0.12 : 0.12);
+        strand.rotation.z = -0.15;
+        headGroup.add(strand);
+      });
+
+      // Characteristic M-shaped side hair zigzags
+      [-1, 1].forEach((side) => {
+        const zigzag = new THREE.Group();
+        zigzag.position.set(side * 0.172, 0.28, -0.02);
+        const segs = [
+          [0, 0, 0.045, 0.4],
+          [0, 0.02, 0.015, -0.4],
+          [0, 0, -0.015, 0.4],
+          [0, 0.02, -0.045, -0.4]
+        ];
+        segs.forEach(([x, y, z, rot]) => {
+          const s = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.055, 0.012), blackMat);
+          s.position.set(x, y, z);
+          s.rotation.x = rot;
+          zigzag.add(s);
+        });
+        headGroup.add(zigzag);
+      });
+
+      return { root, rigs };
+    }
+
+    // -------------------------------------------------------------------------
+    // NED FLANDERS
+    // -------------------------------------------------------------------------
+    function buildNed() {
+      const root = new THREE.Group();
+      const rigs = {};
+
+      const sweaterMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+      const pinkCollarMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.7 });
+      const slacksMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 });
+      const brownShoeMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.72 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
+      const wireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.7 });
+
+      const bodyRoot = new THREE.Group();
+      bodyRoot.position.set(0, 0.88, 0);
+      root.add(bodyRoot);
+      rigs.bodyRoot = bodyRoot;
+
+      // Slim hips
+      const hips = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), slacksMat);
+      hips.scale.set(1.0, 0.7, 0.9);
+      bodyRoot.add(hips);
+
+      // Legs
+      function makeLeg(side) {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.11, -0.05, 0);
+        bodyRoot.add(hip);
+
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.07, 0.74, 14), slacksMat);
+        leg.position.y = -0.37;
+        leg.castShadow = true;
+        hip.add(leg);
+
+        const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.092, 14, 10), brownShoeMat);
+        shoe.scale.set(0.92, 0.62, 1.65);
+        shoe.position.set(0, -0.77, 0.055);
+        shoe.castShadow = true;
+        hip.add(shoe);
+
+        return { hip };
+      }
+      rigs.leftLeg = makeLeg(-1);
+      rigs.rightLeg = makeLeg(1);
+
+      // Slim upright green sweater torso
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.set(0, 0.06, 0);
+      bodyRoot.add(torsoGroup);
+      rigs.torso = torsoGroup;
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.21, 0.58, 18), sweaterMat);
+      torso.position.y = 0.29;
+      torso.castShadow = true;
+      torsoGroup.add(torso);
+
+      // Pink collared shirt peeking out at neck
+      const pinkCollar = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.032, 10, 18), pinkCollarMat);
+      pinkCollar.rotation.x = Math.PI / 2;
+      pinkCollar.position.y = 0.58;
+      torsoGroup.add(pinkCollar);
+
+      // Articulated Arms (for friendly chatting gestures)
+      function makeArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.24, 0.52, 0);
+        torsoGroup.add(shoulder);
+
+        const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.058, 0.26, 12), sweaterMat);
+        upper.position.y = -0.13;
+        upper.castShadow = true;
+        shoulder.add(upper);
+
+        const elbow = new THREE.Group();
+        elbow.position.set(0, -0.26, 0);
+        shoulder.add(elbow);
+
+        const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.24, 12), sweaterMat);
+        fore.position.y = -0.12;
+        fore.castShadow = true;
+        elbow.add(fore);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 10), skinMat);
+        hand.position.y = -0.26;
+        hand.castShadow = true;
+        elbow.add(hand);
+
+        return { shoulder, elbow };
+      }
+      rigs.leftArm = makeArm(-1);
+      rigs.rightArm = makeArm(1);
+
+      // Head
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.66, 0);
+      torsoGroup.add(headGroup);
+      rigs.head = headGroup;
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.14, 12), skinMat);
+      neck.position.y = 0.01;
+      headGroup.add(neck);
+
+      const cranium = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.18, 12, 18), skinMat);
+      cranium.position.set(0, 0.22, 0);
+      cranium.castShadow = true;
+      headGroup.add(cranium);
+
+      // Parted brown hair
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.162, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+      hairCap.position.set(0, 0.29, -0.015);
+      hairCap.castShadow = true;
+      headGroup.add(hairCap);
+
+      const hairWaveL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), hairMat);
+      hairWaveL.scale.set(1.2, 0.65, 1.3);
+      hairWaveL.position.set(-0.07, 0.41, 0.05);
+      headGroup.add(hairWaveL);
+
+      const hairWaveR = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), hairMat);
+      hairWaveR.scale.set(1.1, 0.65, 1.25);
+      hairWaveR.position.set(0.07, 0.40, 0.05);
+      headGroup.add(hairWaveR);
+
+      // Nose
+      const nose = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.045, 8, 10), skinMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 0.20, 0.16);
+      headGroup.add(nose);
+
+      // Thick Bushy Brown Mustache
+      const stacheGroup = new THREE.Group();
+      stacheGroup.position.set(0, 0.145, 0.145);
+      const stacheMain = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.11, 8, 12), hairMat);
+      stacheMain.rotation.z = Math.PI / 2;
+      stacheGroup.add(stacheMain);
+      const stacheL = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 10), hairMat);
+      stacheL.position.set(-0.065, -0.012, -0.01);
+      stacheGroup.add(stacheL);
+      const stacheR = stacheL.clone();
+      stacheR.position.x = 0.065;
+      stacheGroup.add(stacheR);
+      headGroup.add(stacheGroup);
+
+      // Friendly smile (hidden when confused) & Confused mouth (shown in Scene E)
+      const smileMesh = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 8, 14, Math.PI), blackMat);
+      smileMesh.rotation.z = Math.PI;
+      smileMesh.position.set(0, 0.115, 0.142);
+      headGroup.add(smileMesh);
+      rigs.smileMesh = smileMesh;
+
+      const confusedMouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.007, 8, 14), blackMat);
+      confusedMouth.position.set(0, 0.095, 0.145);
+      confusedMouth.visible = false;
+      headGroup.add(confusedMouth);
+      rigs.confusedMouth = confusedMouth;
+
+      // Eyes + Round Wire-frame Glasses + Expressive Eyebrows
+      rigs.eyelids = [];
+      rigs.brows = [];
+      [-1, 1].forEach((side) => {
+        const eyeSocket = new THREE.Group();
+        eyeSocket.position.set(side * 0.06, 0.25, 0.12);
+        headGroup.add(eyeSocket);
+
+        const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), eyeWhiteMat);
+        eyeSocket.add(eyeball);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), pupilMat);
+        pupil.position.set(0, 0, 0.048);
+        eyeSocket.add(pupil);
+
+        const lid = new THREE.Mesh(
+          new THREE.SphereGeometry(0.056, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          skinMat
+        );
+        lid.rotation.x = -Math.PI * 0.55;
+        eyeSocket.add(lid);
+        rigs.eyelids.push(lid);
+
+        // Glasses lens rim
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.0065, 8, 20), wireMat);
+        rim.position.set(0, 0, 0.045);
+        eyeSocket.add(rim);
+
+        // Eyebrow
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.018, 0.018), hairMat);
+        brow.position.set(side * 0.06, 0.325, 0.14);
+        headGroup.add(brow);
+        rigs.brows.push(brow);
+      });
+
+      // Glasses bridge
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.007, 0.007), wireMat);
+      bridge.position.set(0, 0.25, 0.165);
+      headGroup.add(bridge);
+
+      return { root, rigs };
+    }
+
+    const homer = buildHomer();
+    homer.root.position.set(-0.35, 0, 0.68);
+    homer.root.rotation.y = 0.28; // facing Ned
+    scene.add(homer.root);
+
+    const ned = buildNed();
+    ned.root.position.set(0.88, 0, 1.92);
+    ned.root.rotation.y = -2.42; // facing Homer
+    scene.add(ned.root);
+
+    // =========================================================================
+    // 7. PROCEDURAL WEB AUDIO API SOUND ENGINE (OFF BY DEFAULT)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.windGain = null;
+        this.windFilter = null;
+        this.rustleGain = null;
+        this.rustleFilter = null;
+        this.nextAmbienceTime = 0;
+      }
+
+      init() {
+        if (this.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.0;
+        this.masterGain.connect(this.ctx.destination);
+
+        // Create 2-second looping noise buffer
+        const bufSize = this.ctx.sampleRate * 2;
+        const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        // Wind channel
+        const windSrc = this.ctx.createBufferSource();
+        windSrc.buffer = noiseBuf;
+        windSrc.loop = true;
+        this.windFilter = this.ctx.createBiquadFilter();
+        this.windFilter.type = 'lowpass';
+        this.windFilter.frequency.value = 320;
+        this.windGain = this.ctx.createGain();
+        this.windGain.gain.value = 0.04;
+        windSrc.connect(this.windFilter);
+        this.windFilter.connect(this.windGain);
+        this.windGain.connect(this.masterGain);
+        windSrc.start();
+
+        // Leaf rustling channel (bandpass noise)
+        const rustleSrc = this.ctx.createBufferSource();
+        rustleSrc.buffer = noiseBuf;
+        rustleSrc.loop = true;
+        this.rustleFilter = this.ctx.createBiquadFilter();
+        this.rustleFilter.type = 'bandpass';
+        this.rustleFilter.frequency.value = 1850;
+        this.rustleFilter.Q.value = 1.4;
+        this.rustleGain = this.ctx.createGain();
+        this.rustleGain.gain.value = 0.0;
+        rustleSrc.connect(this.rustleFilter);
+        this.rustleFilter.connect(this.rustleGain);
+        this.rustleGain.connect(this.masterGain);
+        rustleSrc.start();
+      }
+
+      setEnabled(enabled) {
+        if (enabled) {
+          this.init();
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          this.masterGain.gain.setTargetAtTime(0.65, this.ctx.currentTime, 0.15);
+        } else if (this.ctx) {
+          this.masterGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.12);
+        }
+      }
+
+      update(windLevel, rustleAmount, envMode) {
+        if (!this.ctx || !state.soundEnabled) return;
+        const now = this.ctx.currentTime;
+
+        // Wind
+        this.windGain.gain.setTargetAtTime(0.015 + windLevel * 0.07, now, 0.1);
+        this.windFilter.frequency.setTargetAtTime(220 + windLevel * 480, now, 0.1);
+
+        // Leaf rustling synced to Homer moving in hedge
+        this.rustleGain.gain.setTargetAtTime(clamp(rustleAmount * 0.16, 0, 0.22), now, 0.06);
+
+        // Occasional bird chirp (day/sunset) or cricket (night)
+        if (now > this.nextAmbienceTime) {
+          this.nextAmbienceTime = now + 2.8 + Math.random() * 4.5;
+          if (envMode === 'night') {
+            this.playCricket(now);
+          } else {
+            this.playBirdChirp(now);
+          }
+        }
+      }
+
+      playBirdChirp(now) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        const base = 2100 + Math.random() * 700;
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.35, now + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.92, now + 0.18);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.035, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      }
+
+      playCricket(now) {
+        for (let i = 0; i < 3; i++) {
+          const t = now + i * 0.08;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(4200, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.018, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+          osc.connect(g);
+          g.connect(this.masterGain);
+          osc.start(t);
+          osc.stop(t + 0.06);
+        }
+      }
+
+      playConfusedCue() {
+        if (!this.ctx || !state.soundEnabled) return;
+        const now = this.ctx.currentTime;
+        // Original comedic two-note puzzled marimba/plucked cue
+        const notes = [392.0, 466.16];
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.19;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq * (idx === 1 ? 1.06 : 0.98), t + 0.22);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.09, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+          osc.connect(g);
+          g.connect(this.masterGain);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        });
+      }
+    }
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // 8. CINEMATIC CAMERA PRESETS & DIRECTOR SYSTEM
+    // =========================================================================
+    const cameraPresets = {
+      wide:   { pos: new THREE.Vector3(2.8, 2.55, 6.8),  target: new THREE.Vector3(0.1, 1.15, 0.4) },
+      medium: { pos: new THREE.Vector3(1.55, 1.85, 4.35), target: new THREE.Vector3(0.2, 1.25, 0.95) },
+      homer:  { pos: new THREE.Vector3(-0.05, 1.62, 2.35), target: new THREE.Vector3(-0.35, 1.48, 0.25) },
+      ned:    { pos: new THREE.Vector3(-0.25, 1.65, 0.55), target: new THREE.Vector3(0.88, 1.48, 1.92) },
+      side:   { pos: new THREE.Vector3(-4.4, 1.55, 0.35), target: new THREE.Vector3(-0.35, 1.18, 0.1) },
+      hedge:  { pos: new THREE.Vector3(0.25, 1.55, 1.85), target: new THREE.Vector3(-0.35, 1.38, -0.45) }
+    };
+
+    const desiredCamPos = camera.position.clone();
+    const desiredTarget = controls.target.clone();
+
+    function getAutoCinematicTarget(t) {
+      // Smoothly frame Scenes A–E
+      if (t < 4.0) {
+        // Scene A: Medium-wide two-shot
+        return {
+          pos: new THREE.Vector3(1.85, 1.95, 4.75),
+          target: new THREE.Vector3(0.22, 1.25, 1.05)
+        };
+      } else if (t < 6.0) {
+        // Scene B: Push in closer to Homer's deadpan face
+        return {
+          pos: new THREE.Vector3(0.45, 1.68, 2.85),
+          target: new THREE.Vector3(-0.3, 1.42, 0.55)
+        };
+      } else if (t < 11.0) {
+        // Scene C: Angled three-quarter shot showing Homer backing into the leaves
+        return {
+          pos: new THREE.Vector3(1.25, 1.72, 3.15),
+          target: new THREE.Vector3(-0.32, 1.28, -0.05)
+        };
+      } else if (t < 14.2) {
+        // Scene D: Hedge close-up as Homer's deadpan face & bald dome sink into foliage
+        return {
+          pos: new THREE.Vector3(0.28, 1.58, 1.95),
+          target: new THREE.Vector3(-0.35, 1.35, -0.55)
+        };
+      } else {
+        // Scene E: Pull back slightly to show empty hedge + confused Ned
+        return {
+          pos: new THREE.Vector3(2.15, 1.85, 4.55),
+          target: new THREE.Vector3(0.18, 1.28, 0.55)
+        };
+      }
+    }
+
+    // =========================================================================
+    // 9. ENVIRONMENT MODE SWITCHING (DAY / SUNSET / NIGHT)
+    // =========================================================================
+    function applyEnvironment(mode) {
+      state.envMode = mode;
+      if (mode === 'day') {
+        scene.background.setHex(0x87ceeb);
+        scene.fog.color.setHex(0x9ad8f0);
+        scene.fog.density = 0.013;
+        sunLight.color.setHex(0xfff6e5);
+        sunLight.intensity = 2.15;
+        sunLight.position.set(10, 16, 11);
+        hemiLight.color.setHex(0xbbe6ff);
+        hemiLight.groundColor.setHex(0x4b7a38);
+        hemiLight.intensity = 0.78;
+        cloudMat.color.setHex(0xffffff);
+        windowGlassMat.emissiveIntensity = 0.0;
+        starsGroup.visible = false;
+      } else if (mode === 'sunset') {
+        scene.background.setHex(0xf97316);
+        scene.fog.color.setHex(0xfb923c);
+        scene.fog.density = 0.016;
+        sunLight.color.setHex(0xffb36b);
+        sunLight.intensity = 2.0;
+        sunLight.position.set(-14, 6.5, 9);
+        hemiLight.color.setHex(0xfdba74);
+        hemiLight.groundColor.setHex(0x4c1d3d);
+        hemiLight.intensity = 0.65;
+        cloudMat.color.setHex(0xfed7aa);
+        windowGlassMat.emissiveIntensity = 0.45;
+        starsGroup.visible = false;
+      } else if (mode === 'night') {
+        scene.background.setHex(0x0b132b);
+        scene.fog.color.setHex(0x111c3a);
+        scene.fog.density = 0.018;
+        sunLight.color.setHex(0x93c5fd);
+        sunLight.intensity = 0.75;
+        sunLight.position.set(8, 15, -8);
+        hemiLight.color.setHex(0x3b5284);
+        hemiLight.groundColor.setHex(0x0f1f14);
+        hemiLight.intensity = 0.45;
+        cloudMat.color.setHex(0x334155);
+        windowGlassMat.emissiveIntensity = 1.65;
+        starsGroup.visible = true;
+      }
+    }
+
+    // =========================================================================
+    // 10. ANIMATION TIMELINE & INTERACTIVE FOLIAGE PHYSICS
+    // =========================================================================
+    const sceneTitleEl = document.getElementById('scene-title');
+    const timeCurrentEl = document.getElementById('time-current');
+    const timelineSlider = document.getElementById('timeline-slider');
+
+    let prevHomerZ = 0.68;
+
+    function getSceneLabel(t) {
+      if (t < 4.0) return 'Scene A — The Awkward Conversation';
+      if (t < 6.0) return 'Scene B — Homer\'s Decision';
+      if (t < 11.0) return 'Scene C — The Slow Retreat';
+      if (t < 14.0) return 'Scene D — The Final Disappearance';
+      return 'Scene E — The Comedic Ending';
+    }
+
+    function updateCharacters(t) {
+      // --- HOMER SIMPSON ---
+      // Z-position progression:
+      // 0-4.6s: standing still at z = 0.68
+      // 4.6-6.0s: first slow backward step (0.68 -> 0.50)
+      // 6.0-11.0s: steady slow retreat into foliage (0.50 -> -0.45)
+      // 11.0-13.8s: final disappearance deep into hedge (-0.45 -> -1.18)
+      // 13.8-18.0s: completely hidden inside hedge at z = -1.18
+      let homerZ = 0.68;
+      if (t >= 4.6 && t < 6.0) {
+        homerZ = lerp(0.68, 0.50, smoothstep(4.6, 6.0, t));
+      } else if (t >= 6.0 && t < 11.0) {
+        homerZ = lerp(0.50, -0.45, smoothstep(6.0, 11.0, t));
+      } else if (t >= 11.0 && t < 13.8) {
+        homerZ = lerp(-0.45, -1.18, smoothstep(11.0, 13.8, t));
+      } else if (t >= 13.8) {
+        homerZ = -1.18;
+      }
+
+      // Slight downward sink in Scene D so his bald head & deadpan face are the final visible part
+      const sinkY = smoothstep(11.4, 13.8, t) * -0.14;
+      homer.root.position.set(-0.35, sinkY, homerZ);
+
+      // Subtle breathing
+      const breath = Math.sin(t * 2.2) * 0.012;
+      homer.rigs.torso.scale.set(1 + breath * 0.6, 1 + breath, 1 + breath * 0.8);
+
+      // Alternating slow backward footsteps when moving
+      const isMoving = t > 4.6 && t < 13.8;
+      const walkCycle = isMoving ? (t - 4.6) * 3.1 : 0;
+      const walkAmp = isMoving ? (t < 6.0 ? 0.16 : 0.28) * (1 - smoothstep(13.2, 13.8, t)) : 0;
+
+      homer.rigs.leftLeg.hip.rotation.x = Math.sin(walkCycle) * walkAmp;
+      homer.rigs.rightLeg.hip.rotation.x = -Math.sin(walkCycle) * walkAmp;
+      homer.rigs.leftLeg.knee.rotation.x = Math.max(0, -Math.sin(walkCycle)) * walkAmp * 0.8;
+      homer.rigs.rightLeg.knee.rotation.x = Math.max(0, Math.sin(walkCycle)) * walkAmp * 0.8;
+
+      // Subtle vertical bob during footsteps
+      homer.rigs.bodyRoot.position.y = 0.86 + Math.abs(Math.sin(walkCycle)) * walkAmp * 0.06;
+
+      // Relaxed arms hanging naturally with minimal sway
+      homer.rigs.leftArm.shoulder.rotation.x = -Math.sin(walkCycle) * walkAmp * 0.35;
+      homer.rigs.rightArm.shoulder.rotation.x = Math.sin(walkCycle) * walkAmp * 0.35;
+      homer.rigs.leftArm.shoulder.rotation.z = 0.08;
+      homer.rigs.rightArm.shoulder.rotation.z = -0.08;
+
+      // Deadpan head stays facing Ned; subtle eye-shift in Scene B (4.1s - 5.1s)
+      homer.rigs.head.rotation.y = 0.06;
+      homer.rigs.head.rotation.x = 0.0;
+
+      let pupilShiftX = 0.0;
+      if (t > 4.1 && t < 5.3) {
+        pupilShiftX = Math.sin(smoothstep(4.1, 5.3, t) * Math.PI) * -0.022;
+      }
+      homer.rigs.pupils.forEach((p) => {
+        p.position.x = pupilShiftX;
+      });
+
+      // Natural blinking for Homer
+      const homerBlinkPhase = (t + 0.7) % 3.6;
+      const homerBlink = homerBlinkPhase < 0.14 ? Math.sin((homerBlinkPhase / 0.14) * Math.PI) : 0;
+      homer.rigs.eyelids.forEach((lid) => {
+        lid.rotation.x = lerp(-Math.PI * 0.55, 0.12, homerBlink);
+      });
+
+      // --- NED FLANDERS ---
+      const talking = t < 14.1;
+      const confusedT = smoothstep(14.3, 15.1, t);
+
+      // Trigger original comedic sound cue once when Ned realizes Homer is gone
+      if (t >= 14.5 && !state.confusedCuePlayed) {
+        state.confusedCuePlayed = true;
+        sound.playConfusedCue();
+      } else if (t < 14.0) {
+        state.confusedCuePlayed = false;
+      }
+
+      if (talking) {
+        // Enthusiastic friendly chatting gestures
+        const talkPhase = t * 5.2;
+        ned.rigs.rightArm.shoulder.rotation.x = -0.68 + Math.sin(talkPhase) * 0.22;
+        ned.rigs.rightArm.shoulder.rotation.z = -0.18 + Math.cos(talkPhase * 0.7) * 0.08;
+        ned.rigs.rightArm.elbow.rotation.x = -0.85 + Math.sin(talkPhase * 1.2) * 0.25;
+
+        ned.rigs.leftArm.shoulder.rotation.x = -0.45 + Math.cos(talkPhase * 0.85) * 0.18;
+        ned.rigs.leftArm.shoulder.rotation.z = 0.18;
+        ned.rigs.leftArm.elbow.rotation.x = -0.65 + Math.cos(talkPhase) * 0.2;
+
+        // Friendly head nods
+        ned.rigs.head.rotation.x = Math.sin(t * 4.1) * 0.08;
+        ned.rigs.head.rotation.y = Math.sin(t * 1.9) * 0.07;
+        ned.rigs.head.rotation.z = Math.sin(t * 2.5) * 0.04;
+
+        ned.rigs.smileMesh.visible = true;
+        ned.rigs.confusedMouth.visible = false;
+        ned.rigs.brows[0].rotation.z = 0.04;
+        ned.rigs.brows[1].rotation.z = -0.04;
+        ned.rigs.brows[0].position.y = 0.325;
+        ned.rigs.brows[1].position.y = 0.325;
+      } else {
+        // Scene E: Ned lowers hands, tilts head, confused expression looking at empty hedge
+        ned.rigs.rightArm.shoulder.rotation.x = lerp(ned.rigs.rightArm.shoulder.rotation.x, -0.06, 0.08);
+        ned.rigs.rightArm.shoulder.rotation.z = lerp(ned.rigs.rightArm.shoulder.rotation.z, -0.12, 0.08);
+        ned.rigs.rightArm.elbow.rotation.x = lerp(ned.rigs.rightArm.elbow.rotation.x, -0.15, 0.08);
+
+        ned.rigs.leftArm.shoulder.rotation.x = lerp(ned.rigs.leftArm.shoulder.rotation.x, -0.05, 0.08);
+        ned.rigs.leftArm.shoulder.rotation.z = lerp(ned.rigs.leftArm.shoulder.rotation.z, 0.12, 0.08);
+        ned.rigs.leftArm.elbow.rotation.x = lerp(ned.rigs.leftArm.elbow.rotation.x, -0.12, 0.08);
+
+        ned.rigs.head.rotation.x = lerp(0, 0.06, confusedT);
+        ned.rigs.head.rotation.z = lerp(0, 0.22, confusedT); // puzzled head tilt
+        ned.rigs.head.rotation.y = lerp(0, Math.sin((t - 14.3) * 1.4) * 0.14, confusedT);
+
+        ned.rigs.smileMesh.visible = confusedT < 0.4;
+        ned.rigs.confusedMouth.visible = confusedT >= 0.4;
+        // Asymmetric quizzical eyebrows
+        ned.rigs.brows[0].rotation.z = lerp(0.04, 0.25, confusedT);
+        ned.rigs.brows[1].rotation.z = lerp(-0.04, 0.18, confusedT);
+        ned.rigs.brows[0].position.y = lerp(0.325, 0.342, confusedT);
+        ned.rigs.brows[1].position.y = lerp(0.325, 0.318, confusedT);
+      }
+
+      // Natural blinking for Ned
+      const nedBlinkPhase = (t + 2.1) % 3.1;
+      const nedBlink = nedBlinkPhase < 0.13 ? Math.sin((nedBlinkPhase / 0.13) * Math.PI) : 0;
+      ned.rigs.eyelids.forEach((lid) => {
+        lid.rotation.x = lerp(-Math.PI * 0.55, 0.12, nedBlink);
+      });
+
+      const homerVel = Math.abs(homerZ - prevHomerZ);
+      prevHomerZ = homerZ;
+      return { homerZ, homerVel };
+    }
+
+    // Update interactive foliage (spring displacement + ambient wind)
+    const bodyPts = [
+      new THREE.Vector3(), // torso
+      new THREE.Vector3(), // head
+      new THREE.Vector3()  // legs
+    ];
+
+    function updateHedgeFoliage(dt, elapsed, homerZ, homerVel) {
+      const windAmp = state.wind * 0.045;
+      const isInteracting = homerZ < 0.42 && homerZ > -1.08;
+
+      // Homer's body interaction centers
+      bodyPts[0].set(-0.35, 1.15, homerZ); // torso
+      bodyPts[1].set(-0.35, 1.72, homerZ); // head
+      bodyPts[2].set(-0.35, 0.55, homerZ); // legs
+
+      const springK = 14.0;
+      const damping = 6.5;
+
+      for (let i = 0; i < LEAF_COUNT; i++) {
+        const ld = leafData[i];
+        const bp = ld.basePos;
+
+        let targetX = 0;
+        let targetY = 0;
+        let targetZ = 0;
+
+        // Only compute proximity push for leaves in Homer's entry zone while he is entering
+        if (isInteracting && ld.isEntryZone) {
+          for (let p = 0; p < 3; p++) {
+            const pt = bodyPts[p];
+            const dx = bp.x - pt.x;
+            const dy = bp.y - pt.y;
+            const dz = bp.z - pt.z;
+            const distSq = dx * dx + dy * dy + dz * dz;
+            const radius = p === 1 ? 0.52 : 0.62;
+
+            if (distSq < radius * radius && distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              const strength = (1 - dist / radius) * 0.42;
+              // Push leaves radially outward around Homer's body so they part naturally
+              targetX += (dx / dist) * strength * 1.15;
+              targetY += (dy / dist) * strength * 0.65;
+              targetZ += (dz / dist) * strength * 0.35;
+            }
+          }
+        }
+
+        // Spring-damper integration so leaves smoothly close back after Homer passes
+        const ax = (targetX - ld.disp.x) * springK - ld.vel.x * damping;
+        const ay = (targetY - ld.disp.y) * springK - ld.vel.y * damping;
+        const az = (targetZ - ld.disp.z) * springK - ld.vel.z * damping;
+
+        ld.vel.x += ax * dt;
+        ld.vel.y += ay * dt;
+        ld.vel.z += az * dt;
+
+        ld.disp.x += ld.vel.x * dt;
+        ld.disp.y += ld.vel.y * dt;
+        ld.disp.z += ld.vel.z * dt;
+
+        // Ambient wind sway + rustle jitter
+        const sway = Math.sin(elapsed * 2.1 + ld.phase + bp.x * 0.8) * windAmp;
+        const rustle = (ld.disp.lengthSq() > 0.002)
+          ? Math.sin(elapsed * 26 + ld.phase) * 0.025 * clamp(homerVel * 80, 0.2, 1.5)
+          : 0;
+
+        dummy.position.set(
+          bp.x + ld.disp.x + sway + rustle,
+          bp.y + ld.disp.y + sway * 0.35,
+          bp.z + ld.disp.z + rustle
+        );
+        dummy.rotation.set(
+          ld.baseRot.x + sway * 1.5,
+          ld.baseRot.y + ld.disp.x * 1.2,
+          ld.baseRot.z + sway * 1.2
+        );
+        dummy.scale.setScalar(ld.baseScale);
+        dummy.updateMatrix();
+        leafInstanced.setMatrixAt(i, dummy.matrix);
+      }
+
+      leafInstanced.instanceMatrix.needsUpdate = true;
+
+      // Return rustle intensity for audio engine
+      return isInteracting ? clamp(homerVel * 110, 0, 1.2) : 0;
+    }
+
+    // =========================================================================
+    // 11. UI CONTROLS WIRING
+    // =========================================================================
+    const btnPlay = document.getElementById('btn-play');
+    const btnPause = document.getElementById('btn-pause');
+    const btnRestart = document.getElementById('btn-restart');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+    const windSlider = document.getElementById('wind-slider');
+    const windVal = document.getElementById('wind-val');
+    const btnCamAuto = document.getElementById('btn-cam-auto');
+    const camBtns = document.querySelectorAll('.cam-btn');
+    const envBtns = document.querySelectorAll('.env-btn');
+    const btnSound = document.getElementById('btn-sound');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const btnHideUI = document.getElementById('btn-hide-ui');
+    const btnShowUI = document.getElementById('show-ui-btn');
+    const panelToggle = document.getElementById('panel-toggle');
+    const panelBody = document.getElementById('panel-body');
+    const panelChevron = document.getElementById('panel-chevron');
+
+    function updateTransportUI() {
+      btnPlay.classList.toggle('active', state.playing);
+      btnPause.classList.toggle('active', !state.playing);
+    }
+
+    function updateCameraButtonsUI() {
+      btnCamAuto.classList.toggle('active', state.autoCamera);
+      camBtns.forEach((b) => {
+        b.classList.toggle('active', !state.autoCamera && b.dataset.cam === state.activeCamPreset);
+      });
+    }
+
+    btnPlay.addEventListener('click', () => {
+      if (state.time >= TOTAL_DURATION - 0.05) state.time = 0;
+      state.playing = true;
+      updateTransportUI();
+    });
+
+    btnPause.addEventListener('click', () => {
+      state.playing = false;
+      updateTransportUI();
+    });
+
+    btnRestart.addEventListener('click', () => {
+      state.time = 0;
+      state.playing = true;
+      state.confusedCuePlayed = false;
+      updateTransportUI();
+    });
+
+    timelineSlider.addEventListener('input', (e) => {
+      state.time = parseFloat(e.target.value);
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      state.speed = parseFloat(e.target.value);
+      speedVal.textContent = `${state.speed.toFixed(2)}×`;
+    });
+
+    windSlider.addEventListener('input', (e) => {
+      state.wind = parseFloat(e.target.value);
+      windVal.textContent = `${Math.round(state.wind * 100)}%`;
+    });
+
+    btnCamAuto.addEventListener('click', () => {
+      state.autoCamera = true;
+      state.activeCamPreset = 'auto';
+      updateCameraButtonsUI();
+    });
+
+    camBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.autoCamera = false;
+        state.activeCamPreset = btn.dataset.cam;
+        const p = cameraPresets[btn.dataset.cam];
+        if (p) {
+          desiredCamPos.copy(p.pos);
+          desiredTarget.copy(p.target);
+        }
+        updateCameraButtonsUI();
+      });
+    });
+
+    envBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        envBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyEnvironment(btn.dataset.env);
+      });
+    });
+
+    btnSound.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      sound.setEnabled(state.soundEnabled);
+      btnSound.textContent = state.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
+      btnSound.classList.toggle('active-green', state.soundEnabled);
+    });
+
+    btnFullscreen.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    btnHideUI.addEventListener('click', () => {
+      document.body.classList.add('ui-hidden');
+    });
+
+    btnShowUI.addEventListener('click', () => {
+      document.body.classList.remove('ui-hidden');
+    });
+
+    panelToggle.addEventListener('click', () => {
+      const collapsed = panelBody.classList.toggle('collapsed');
+      panelChevron.textContent = collapsed ? '▸' : '▾';
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 12. MAIN RENDER & ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // Advance timeline
+      if (state.playing) {
+        state.time += dt * state.speed;
+        if (state.time >= TOTAL_DURATION) {
+          state.time = 0.0; // Loop smoothly
+          state.confusedCuePlayed = false;
+        }
+      }
+
+      // Update UI timeline & scene title
+      timelineSlider.value = state.time.toFixed(2);
+      timeCurrentEl.textContent = `${state.time.toFixed(1).padStart(4, '0')}s`;
+      sceneTitleEl.textContent = getSceneLabel(state.time);
+
+      // Update characters & interactive hedge
+      const { homerZ, homerVel } = updateCharacters(state.time);
+      const rustleLevel = updateHedgeFoliage(dt, elapsed, homerZ, homerVel);
+
+      // Update ambient trees & clouds
+      trees.forEach((tr) => {
+        const sway = Math.sin(elapsed * 1.4 + tr.phase) * state.wind * 0.06;
+        tr.canopy.rotation.z = sway;
+        tr.canopy.rotation.x = sway * 0.5;
+      });
+      clouds.forEach((c) => {
+        c.mesh.position.x += c.speed * (0.4 + state.wind * 1.8) * dt;
+        if (c.mesh.position.x > 36) c.mesh.position.x = -36;
+      });
+
+      // Smooth Camera Interpolation
+      if (state.autoCamera) {
+        const autoCam = getAutoCinematicTarget(state.time);
+        desiredCamPos.copy(autoCam.pos);
+        desiredTarget.copy(autoCam.target);
+        camera.position.lerp(desiredCamPos, Math.min(1, dt * 2.2));
+        controls.target.lerp(desiredTarget, Math.min(1, dt * 2.6));
+      } else if (!userDragging && state.activeCamPreset !== 'manual') {
+        camera.position.lerp(desiredCamPos, Math.min(1, dt * 3.8));
+        controls.target.lerp(desiredTarget, Math.min(1, dt * 4.2));
+      }
+
+      controls.update();
+
+      // Update procedural audio
+      sound.update(state.wind, rustleLevel, state.envMode);
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      applyEnvironment('day');
+      animate();
+    });
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,2903 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEMOKRASI INDONESIA – The Presidential Election Journey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+
+  <!-- GSAP & ScrollTrigger CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollToPlugin.min.js"></script>
+
+  <!-- Three.js Import Map (CDN) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --navy-deep: #070e1a;
+      --navy-mid: #0f1c32;
+      --navy-panel: rgba(9, 17, 32, 0.84);
+      --warm-white: #f5f2eb;
+      --id-red: #c81e2b;
+      --id-red-soft: rgba(200, 30, 43, 0.22);
+      --gold: #d6a84f;
+      --gold-soft: rgba(214, 168, 79, 0.2);
+      --slate: #9aa7bc;
+      --border-subtle: rgba(214, 168, 79, 0.28);
+      --success: #2ea043;
+      --warn: #e09f3e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: auto;
+      background-color: var(--navy-deep);
+      color: var(--warm-white);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow-x: hidden;
+      background-color: var(--navy-deep);
+      line-height: 1.65;
+    }
+
+    /* Fixed 3D Canvas */
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 35%, #162844 0%, #070e1a 80%);
+    }
+
+    #webgl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Subtle cinematic vignette over 3D canvas */
+    .vignette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(7, 14, 26, 0.72) 0%, rgba(7, 14, 26, 0.2) 45%, rgba(7, 14, 26, 0.15) 100%),
+        radial-gradient(ellipse at center, transparent 55%, rgba(5, 9, 18, 0.55) 100%);
+    }
+
+    /* Loading Screen */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at center, #11203a 0%, #060c17 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      text-align: center;
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-emblem {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      display: grid;
+      place-items: center;
+      margin-bottom: 1.25rem;
+      position: relative;
+      box-shadow: 0 0 32px rgba(214, 168, 79, 0.25);
+    }
+
+    .loader-emblem::before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, var(--id-red) 50%, var(--warm-white) 50%);
+      opacity: 0.9;
+    }
+
+    .loader-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.4rem, 3vw, 2.2rem);
+      letter-spacing: 0.12em;
+      color: var(--warm-white);
+      margin-bottom: 0.35rem;
+    }
+
+    .loader-sub {
+      color: var(--gold);
+      font-size: 0.92rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 1.75rem;
+    }
+
+    .loader-bar-wrap {
+      width: min(360px, 85vw);
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 0.75rem;
+    }
+
+    .loader-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--id-red), var(--gold));
+      transition: width 0.25s ease;
+    }
+
+    #loader-status {
+      font-size: 0.82rem;
+      color: var(--slate);
+    }
+
+    /* Top Scroll Progress Bar */
+    #top-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      z-index: 120;
+      background: linear-gradient(90deg, var(--id-red), var(--gold));
+      box-shadow: 0 0 12px rgba(214, 168, 79, 0.6);
+    }
+
+    /* Top Navigation & Controls Bar */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1.25rem;
+      background: linear-gradient(180deg, rgba(7, 14, 26, 0.92) 0%, rgba(7, 14, 26, 0.4) 80%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: var(--warm-white);
+    }
+
+    .flag-pill {
+      width: 24px;
+      height: 16px;
+      border-radius: 3px;
+      background: linear-gradient(180deg, var(--id-red) 50%, var(--warm-white) 50%);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand-text strong {
+      display: block;
+      font-family: 'Cinzel', serif;
+      font-size: 0.88rem;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+    }
+
+    .brand-text span {
+      font-size: 0.7rem;
+      color: var(--gold);
+      letter-spacing: 0.05em;
+    }
+
+    .control-cluster {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .ctrl-btn, .ctrl-select {
+      background: rgba(15, 28, 50, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--warm-white);
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 0.42rem 0.68rem;
+      border-radius: 6px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .ctrl-btn:hover, .ctrl-select:hover {
+      border-color: var(--gold);
+      background: rgba(25, 44, 78, 0.95);
+    }
+
+    .ctrl-btn.active {
+      background: var(--id-red);
+      border-color: var(--id-red);
+      color: #fff;
+    }
+
+    /* Vertical Election Timeline (Right Side) */
+    .side-timeline {
+      position: fixed;
+      right: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.42rem;
+      padding: 0.6rem 0.45rem;
+      background: rgba(7, 14, 26, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+    }
+
+    .timeline-dot {
+      position: relative;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(245, 242, 235, 0.28);
+      border: 1px solid rgba(214, 168, 79, 0.45);
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .timeline-dot:hover,
+    .timeline-dot.active {
+      background: var(--gold);
+      transform: scale(1.35);
+      box-shadow: 0 0 10px rgba(214, 168, 79, 0.8);
+    }
+
+    .timeline-dot::before {
+      content: attr(data-label);
+      position: absolute;
+      right: 20px;
+      top: 50%;
+      transform: translateY(-50%) translateX(6px);
+      white-space: nowrap;
+      font-size: 0.72rem;
+      padding: 0.24rem 0.55rem;
+      border-radius: 4px;
+      background: rgba(7, 14, 26, 0.94);
+      border: 1px solid var(--border-subtle);
+      color: var(--warm-white);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .timeline-dot:hover::before {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    /* Chapter Drawer Menu */
+    .chapter-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(370px, 92vw);
+      height: 100vh;
+      z-index: 200;
+      background: rgba(8, 16, 30, 0.97);
+      border-left: 1px solid var(--border-subtle);
+      backdrop-filter: blur(14px);
+      transform: translateX(100%);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding: 1.25rem;
+    }
+
+    .chapter-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 0.85rem;
+    }
+
+    .drawer-header h3 {
+      font-family: 'Cinzel', serif;
+      font-size: 1rem;
+      color: var(--gold);
+    }
+
+    .drawer-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      padding-right: 0.25rem;
+    }
+
+    .drawer-item {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px;
+      padding: 0.65rem 0.8rem;
+      color: var(--warm-white);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .drawer-item:hover, .drawer-item.active {
+      background: rgba(214, 168, 79, 0.14);
+      border-color: var(--gold);
+    }
+
+    .drawer-num {
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem;
+      color: var(--gold);
+      font-weight: 700;
+      min-width: 24px;
+    }
+
+    .drawer-title {
+      font-size: 0.83rem;
+      font-weight: 500;
+    }
+
+    /* Scroll Storytelling Container */
+    main#story-scroll {
+      position: relative;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Hero Intro Section */
+    .hero-section {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      padding: 6rem clamp(1.25rem, 6vw, 5rem) 4rem;
+    }
+
+    .hero-card {
+      pointer-events: auto;
+      max-width: 610px;
+      background: var(--navy-panel);
+      border: 1px solid var(--border-subtle);
+      border-left: 4px solid var(--id-red);
+      border-radius: 14px;
+      padding: clamp(1.6rem, 3vw, 2.6rem);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.74rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: var(--gold-soft);
+      border: 1px solid rgba(214, 168, 79, 0.4);
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      margin-bottom: 1.1rem;
+    }
+
+    .hero-card h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 4.2vw, 3.2rem);
+      line-height: 1.15;
+      color: var(--warm-white);
+      margin-bottom: 0.75rem;
+    }
+
+    .hero-subtitle {
+      font-size: 1.05rem;
+      color: var(--gold);
+      font-weight: 500;
+      margin-bottom: 1rem;
+    }
+
+    .hero-desc {
+      font-size: 0.94rem;
+      color: #d6dce6;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--id-red), #9e141f);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 0.75rem 1.35rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(200, 30, 43, 0.4);
+    }
+
+    .scroll-cue {
+      font-size: 0.8rem;
+      color: var(--slate);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Chapter Sections */
+    .chapter-section {
+      min-height: 135vh;
+      display: flex;
+      align-items: center;
+      padding: 5.5rem clamp(1rem, 5vw, 4.5rem) 5.5rem;
+      position: relative;
+    }
+
+    .chapter-card {
+      pointer-events: auto;
+      width: min(510px, 92vw);
+      background: var(--navy-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 1.55rem 1.65rem;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.48);
+      transition: border-color 0.3s ease, opacity 0.35s ease;
+    }
+
+    .chapter-card.active-card {
+      border-color: var(--gold);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(214, 168, 79, 0.25);
+    }
+
+    .chapter-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .chapter-num-tag {
+      font-family: 'Cinzel', serif;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--gold);
+      background: var(--gold-soft);
+      padding: 0.22rem 0.6rem;
+      border-radius: 4px;
+    }
+
+    .chapter-stage-tag {
+      font-size: 0.72rem;
+      color: var(--slate);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .chapter-card h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.38rem, 2.3vw, 1.82rem);
+      line-height: 1.24;
+      color: var(--warm-white);
+      margin-bottom: 0.7rem;
+    }
+
+    .chapter-lead {
+      font-size: 0.92rem;
+      color: #e9e4d9;
+      font-weight: 500;
+      margin-bottom: 0.85rem;
+      border-left: 3px solid var(--id-red);
+      padding-left: 0.75rem;
+    }
+
+    .chapter-body {
+      font-size: 0.86rem;
+      color: #cbd4e1;
+      margin-bottom: 0.95rem;
+    }
+
+    .concept-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+      margin-bottom: 0.95rem;
+    }
+
+    .chip {
+      font-size: 0.72rem;
+      padding: 0.22rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--warm-white);
+    }
+
+    .legal-box {
+      background: rgba(214, 168, 79, 0.08);
+      border: 1px solid rgba(214, 168, 79, 0.32);
+      border-radius: 8px;
+      padding: 0.7rem 0.85rem;
+      margin-bottom: 0.9rem;
+      font-size: 0.79rem;
+      color: #efe2c6;
+    }
+
+    .legal-box strong {
+      color: var(--gold);
+      display: block;
+      margin-bottom: 0.2rem;
+      font-size: 0.74rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    details.deep-dive {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 0.55rem 0.8rem;
+      margin-bottom: 0.85rem;
+    }
+
+    details.deep-dive summary {
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--gold);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.deep-dive summary::after {
+      content: "+";
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    details.deep-dive[open] summary::after {
+      content: "−";
+    }
+
+    .deep-dive-content {
+      margin-top: 0.6rem;
+      font-size: 0.82rem;
+      color: #c7d1df;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 0.6rem;
+    }
+
+    .deep-dive-content ul {
+      padding-left: 1.1rem;
+      margin: 0.4rem 0;
+    }
+
+    .deep-dive-content li {
+      margin-bottom: 0.3rem;
+    }
+
+    .takeaway {
+      font-size: 0.8rem;
+      color: #f4ebd8;
+      background: rgba(200, 30, 43, 0.14);
+      border: 1px solid rgba(200, 30, 43, 0.35);
+      border-radius: 8px;
+      padding: 0.6rem 0.78rem;
+    }
+
+    /* Interactive Widgets Inside Chapters */
+    .interactive-box {
+      margin-top: 0.9rem;
+      margin-bottom: 0.9rem;
+      background: rgba(7, 14, 26, 0.78);
+      border: 1px solid rgba(214, 168, 79, 0.4);
+      border-radius: 10px;
+      padding: 0.85rem;
+    }
+
+    .interactive-box h4 {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold);
+      margin-bottom: 0.55rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+    }
+
+    .sim-tag {
+      font-size: 0.66rem;
+      padding: 0.14rem 0.45rem;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #d7dfeb;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .tps-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 0.4rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .mini-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--warm-white);
+      font-size: 0.75rem;
+      padding: 0.42rem 0.55rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mini-btn:hover, .mini-btn.active {
+      background: var(--gold);
+      color: #091120;
+      border-color: var(--gold);
+      font-weight: 600;
+    }
+
+    .tps-info-output {
+      font-size: 0.8rem;
+      color: #dce4f0;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 6px;
+      padding: 0.6rem;
+      min-height: 62px;
+    }
+
+    /* Tally Bars (Ch 8) */
+    .tally-row {
+      display: grid;
+      grid-template-columns: 88px 1fr 48px;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.45rem;
+      font-size: 0.78rem;
+    }
+
+    .tally-track {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .tally-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* Calculator Sliders (Ch 10) */
+    .calc-group {
+      margin-bottom: 0.65rem;
+      font-size: 0.79rem;
+    }
+
+    .calc-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.22rem;
+      color: #dce3ee;
+    }
+
+    .calc-group input[type="range"] {
+      width: 100%;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .calc-verdict {
+      margin-top: 0.65rem;
+      padding: 0.65rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .calc-verdict.pass {
+      background: rgba(46, 160, 67, 0.18);
+      border: 1px solid rgba(46, 160, 67, 0.55);
+      color: #b7f5c3;
+    }
+
+    .calc-verdict.runoff {
+      background: rgba(224, 159, 62, 0.18);
+      border: 1px solid rgba(224, 159, 62, 0.55);
+      color: #fce2b3;
+    }
+
+    /* Decision Tree (Ch 11) */
+    .tree-branches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.55rem;
+      margin-top: 0.6rem;
+    }
+
+    .branch-card {
+      padding: 0.6rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 0.76rem;
+      opacity: 0.55;
+      transition: all 0.25s ease;
+    }
+
+    .branch-card.selected {
+      opacity: 1;
+      border-color: var(--gold);
+      background: rgba(214, 168, 79, 0.14);
+    }
+
+    /* Floating 3D Raycast Tooltip */
+    #raycast-hud {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 3.4rem;
+      z-index: 90;
+      max-width: 310px;
+      background: rgba(8, 16, 30, 0.92);
+      border: 1px solid var(--gold);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.78rem;
+      color: var(--warm-white);
+      backdrop-filter: blur(10px);
+      display: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    #raycast-hud strong {
+      color: var(--gold);
+      display: block;
+      margin-bottom: 0.2rem;
+    }
+
+    /* Closing Banner */
+    .closing-banner {
+      min-height: 70vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4rem 1.5rem 6rem;
+      text-align: center;
+    }
+
+    .closing-card {
+      pointer-events: auto;
+      max-width: 720px;
+      background: rgba(7, 14, 26, 0.88);
+      border: 1px solid var(--gold);
+      border-radius: 16px;
+      padding: 2.2rem 2rem;
+      backdrop-filter: blur(14px);
+    }
+
+    .closing-quote {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.25rem, 2.5vw, 1.85rem);
+      font-style: italic;
+      color: var(--warm-white);
+      margin-bottom: 1rem;
+      line-height: 1.4;
+    }
+
+    .closing-sub {
+      font-size: 0.88rem;
+      color: var(--slate);
+      margin-bottom: 1.4rem;
+    }
+
+    /* WebGL Fallback Error Box */
+    #webgl-error {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: var(--navy-deep);
+      padding: 2rem;
+      text-align: center;
+    }
+
+    @media (max-width: 820px) {
+      .side-timeline {
+        display: none;
+      }
+      .top-bar {
+        padding: 0.6rem 0.75rem;
+      }
+      .brand-text span {
+        display: none;
+      }
+      .chapter-section {
+        align-items: flex-end;
+        padding-bottom: 3rem;
+      }
+      .chapter-card {
+        width: 100%;
+        background: rgba(9, 17, 32, 0.9);
+      }
+      .tree-branches {
+        grid-template-columns: 1fr;
+      }
+      #raycast-hud {
+        right: 1rem;
+        left: 1rem;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen" role="status" aria-live="polite">
+    <div class="loader-emblem"></div>
+    <div class="loader-title">DEMOKRASI INDONESIA</div>
+    <div class="loader-sub">Perjalanan Pemilihan Presiden &amp; Wakil Presiden</div>
+    <div class="loader-bar-wrap">
+      <div class="loader-bar" id="loader-bar"></div>
+    </div>
+    <div id="loader-status">Menyiapkan ruang dokumenter 3D...</div>
+  </div>
+
+  <!-- WebGL Error Fallback -->
+  <div id="webgl-error">
+    <div style="max-width:480px;">
+      <h2 style="font-family:'Playfair Display',serif;color:#d6a84f;margin-bottom:0.75rem;">WebGL Tidak Tersedia</h2>
+      <p style="font-size:0.9rem;color:#cbd4e1;margin-bottom:1rem;">Perangkat atau browser Anda saat ini tidak mengaktifkan akselerasi WebGL. Anda tetap dapat membaca seluruh materi edukasi demokrasi dengan menutup peringatan ini.</p>
+      <button class="btn-primary" onclick="document.getElementById('webgl-error').style.display='none'">Lanjutkan Membaca</button>
+    </div>
+  </div>
+
+  <!-- Top Scroll Progress -->
+  <div id="top-progress"></div>
+
+  <!-- Fixed 3D Viewport -->
+  <div id="webgl-container">
+    <canvas id="webgl-canvas"></canvas>
+  </div>
+  <div class="vignette-overlay"></div>
+
+  <!-- Top Bar Controls -->
+  <header class="top-bar">
+    <a href="#hero" class="brand-lockup" id="brand-home">
+      <div class="flag-pill" aria-hidden="true"></div>
+      <div class="brand-text">
+        <strong>DEMOKRASI INDONESIA</strong>
+        <span>Dari Suara Rakyat hingga Pelantikan Presiden</span>
+      </div>
+    </a>
+
+    <div class="control-cluster">
+      <button class="ctrl-btn" id="btn-play-pause" title="Jeda atau lanjutkan animasi 3D">⏸ Jeda</button>
+      <button class="ctrl-btn" id="btn-orbit" title="Aktifkan kamera bebas untuk memutar adegan 3D">🧭 Eksplorasi 3D</button>
+      <button class="ctrl-btn" id="btn-audio" title="Nyalakan atau matikan audio latar dokumenter">🔇 Audio</button>
+      <select class="ctrl-select" id="select-quality" title="Pilih kualitas grafis">
+        <option value="low">Grafis: Rendah</option>
+        <option value="medium" selected>Grafis: Sedang</option>
+        <option value="high">Grafis: Tinggi</option>
+      </select>
+      <button class="ctrl-btn" id="btn-fullscreen" title="Mode layar penuh">⛶ Layar Penuh</button>
+      <button class="ctrl-btn" id="btn-reset" title="Kembali ke awal perjalanan">↺ Reset</button>
+      <button class="ctrl-btn" id="btn-menu" title="Buka daftar 14 bab">☰ Bab (14)</button>
+    </div>
+  </header>
+
+  <!-- Vertical Election Progress Timeline -->
+  <nav class="side-timeline" id="side-timeline" aria-label="Linimasa Tahapan Pemilu"></nav>
+
+  <!-- Chapter Drawer Menu -->
+  <aside class="chapter-drawer" id="chapter-drawer" aria-label="Navigasi Bab">
+    <div class="drawer-header">
+      <h3>Daftar Tahapan Pilpres</h3>
+      <button class="ctrl-btn" id="btn-close-drawer">✕ Tutup</button>
+    </div>
+    <div class="drawer-list" id="drawer-list"></div>
+  </aside>
+
+  <!-- 3D Click HUD -->
+  <div id="raycast-hud">
+    <strong id="hud-title">Objek TPS</strong>
+    <span id="hud-desc"></span>
+  </div>
+
+  <!-- Scroll Storytelling Narrative -->
+  <main id="story-scroll">
+    <!-- Hero -->
+    <section class="hero-section" id="hero">
+      <div class="hero-card">
+        <div class="hero-badge">Dokumenter Edukasi 3D Interaktif • 14 Bab</div>
+        <h1>DEMOKRASI INDONESIA</h1>
+        <div class="hero-subtitle">Perjalanan Pemilihan Presiden: Dari Suara Rakyat hingga Pelantikan</div>
+        <p class="hero-desc">
+          Jelajahi secara utuh bagaimana rakyat Indonesia memilih Presiden dan Wakil Presiden secara langsung.
+          Gulir ke bawah untuk menggerakkan kamera dokumenter 3D melintasi kepulauan Nusantara, kantor penyelenggara pemilu,
+          bilik suara TPS, ruang sidang Mahkamah Konstitusi, hingga pelantikan konstitusional di Gedung MPR/DPR RI.
+        </p>
+        <div class="hero-actions">
+          <button class="btn-primary" id="btn-start-journey">Mulai Perjalanan ↓</button>
+          <span class="scroll-cue">Gulir perlahan atau gunakan menu ☰ Bab</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAB 01 -->
+    <section class="chapter-section" id="chapter-1" data-chapter="0">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 01</span>
+          <span class="chapter-stage-tag">Fondasi Konstitusional</span>
+        </div>
+        <h2>Awal Mula Demokrasi Indonesia</h2>
+        <p class="chapter-lead">
+          Kedaulatan berada di tangan rakyat dan dilaksanakan menurut Undang-Undang Dasar.
+        </p>
+        <p class="chapter-body">
+          Pemilihan umum presiden dan wakil presiden (Pilpres) adalah perwujudan nyata demokrasi langsung di Indonesia.
+          Sejak perubahan UUD NRI Tahun 1945, Presiden dan Wakil Presiden tidak lagi dipilih oleh lembaga perwakilan, melainkan
+          dipilih secara langsung oleh warga negara Indonesia yang memenuhi syarat dari Sabang sampai Merauke serta warga negara di luar negeri.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">Kedaulatan Rakyat</span>
+          <span class="chip">Pemilu Langsung</span>
+          <span class="chip">LUBER JURDIL</span>
+          <span class="chip">Partisipasi Warga</span>
+        </div>
+        <div class="legal-box">
+          <strong>Dasar Konstitusi</strong>
+          Pasal 1 ayat (2), Pasal 6A ayat (1), dan Pasal 22E ayat (1) UUD NRI Tahun 1945: Pemilu dilaksanakan secara langsung, umum, bebas, rahasia, jujur, dan adil setiap lima tahun sekali.
+        </div>
+        <details class="deep-dive">
+          <summary>Pendalaman: Mengapa Partisipasi Warga Penting?</summary>
+          <div class="deep-dive-content">
+            <ul>
+              <li><strong>Legitimasi Pemerintahan:</strong> Mandat langsung dari rakyat memberi dasar hukum dan politik yang kuat bagi kepemimpinan nasional selama masa jabatan lima tahun.</li>
+              <li><strong>Kesetaraan Suara:</strong> Setiap warga negara yang memenuhi syarat memiliki satu suara yang bernilai sama tanpa membedakan latar belakang sosial, budaya, maupun wilayah.</li>
+              <li><strong>Akuntabilitas:</strong> Pemilu berkala memungkinkan rakyat mengevaluasi kinerja pemerintahan secara damai dan konstitusional.</li>
+            </ul>
+          </div>
+        </details>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Suara setiap warga negara adalah fondasi utama legitimasi Presiden dan Wakil Presiden Republik Indonesia.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 02 -->
+    <section class="chapter-section" id="chapter-2" data-chapter="1">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 02</span>
+          <span class="chapter-stage-tag">Kelembagaan &amp; Perencanaan</span>
+        </div>
+        <h2>Persiapan Pemilihan Umum</h2>
+        <p class="chapter-lead">
+          Pemilu berskala nasional memerlukan perencanaan terstruktur, regulasi teknis, anggaran transparan, serta lembaga penyelenggara yang mandiri.
+        </p>
+        <p class="chapter-body">
+          Di Indonesia, penyelenggaraan pemilu dijalankan oleh tiga lembaga penyelenggara pemilu sebagai satu kesatuan fungsi:
+          <strong>KPU</strong> (Komisi Pemilihan Umum) sebagai penyelenggara teknis, <strong>Bawaslu</strong> (Badan Pengawas Pemilu) sebagai pengawas dan pencegah pelanggaran,
+          serta <strong>DKPP</strong> (Dewan Kehormatan Penyelenggara Pemilu) yang menjaga kode etik penyelenggara.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">KPU (Penyelenggara)</span>
+          <span class="chip">Bawaslu (Pengawas)</span>
+          <span class="chip">DKPP (Etik)</span>
+          <span class="chip">PKPU &amp; Jadwal</span>
+        </div>
+        <div class="legal-box">
+          <strong>Dasar Hukum &amp; Regulasi</strong>
+          Pasal 22E ayat (5) UUD NRI Tahun 1945 dan UU No. 7 Tahun 2017 tentang Pemilu (beserta perubahannya). Jadwal detail, tahapan, serta peraturan teknis ditetapkan melalui Peraturan KPU (PKPU) yang bersifat spesifik pada setiap siklus pemilu.
+        </div>
+        <details class="deep-dive">
+          <summary>Perbedaan Peran KPU vs Bawaslu</summary>
+          <div class="deep-dive-content">
+            <ul>
+              <li><strong>KPU:</strong> Menyusun program, anggaran, jadwal, peraturan teknis (PKPU), memutakhirkan data pemilih, memverifikasi peserta, menyelenggarakan pemungutan suara, hingga menetapkan hasil pemilu.</li>
+              <li><strong>Bawaslu:</strong> Mengawasi seluruh tahapan, mencegah potensi pelanggaran, menerima laporan/temuan, menindak pelanggaran administratif, serta menyelesaikan sengketa proses pemilu.</li>
+              <li><strong>Koordinasi:</strong> Penyelenggara berkoordinasi dengan pemerintah (anggaran, data kependudukan, keamanan) tanpa mengurangi kemandirian kelembagaan.</li>
+            </ul>
+          </div>
+        </details>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Pemisahan fungsi pelaksana (KPU) dan pengawas (Bawaslu) menjaga agar pemilu berjalan objektif dan akuntabel.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 03 -->
+    <section class="chapter-section" id="chapter-3" data-chapter="2">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 03</span>
+          <span class="chapter-stage-tag">Hak Pilih Warga</span>
+        </div>
+        <h2>Data Pemilih &amp; Pendaftaran Pemilih</h2>
+        <p class="chapter-lead">
+          Daftar pemilih yang akurat menjamin tidak ada warga yang kehilangan hak pilih sekaligus mencegah penyalahgunaan suara.
+        </p>
+        <p class="chapter-body">
+          KPU menerima Daftar Penduduk Potensial Pemilih Pemilu (DP4) dari pemerintah, lalu melakukan pencocokan dan penelitian (coklit)
+          dari rumah ke rumah oleh petugas pemutakhiran data pemilih (Pantarlih). Warga negara Indonesia yang telah genap berumur 17 tahun,
+          sudah kawin, atau pernah kawin berhak didaftar sebagai pemilih sesuai ketentuan perundang-undangan.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">Coklit Lapangan</span>
+          <span class="chip">DPT</span>
+          <span class="chip">DPTb (Pindah Memilih)</span>
+          <span class="chip">DPK</span>
+        </div>
+        <div class="legal-box">
+          <strong>Kategori Daftar Pemilih (UU No. 7 Tahun 2017 &amp; PKPU Pemutakhiran Data)</strong>
+          <strong>DPT</strong> (Daftar Pemilih Tetap): pemilih terverifikasi di TPS asal. <strong>DPTb</strong> (Daftar Pemilih Tambahan): pemilih terdaftar di DPT yang mengurus pindah memilih karena alasan tertentu. <strong>DPK</strong> (Daftar Pemilih Khusus): warga ber-KTP elektronik yang belum masuk DPT/DPTb dan dapat memilih di TPS sesuai alamat KTP-el pada jam tertentu sesuai PKPU siklus berjalan.
+        </div>
+        <details class="deep-dive">
+          <summary>Alur Warga Menjadi Pemilih Terdaftar</summary>
+          <div class="deep-dive-content">
+            <ul>
+              <li>1. Sinkronisasi DP4 dengan DPT pemilu terakhir.</li>
+              <li>2. Verifikasi faktual (coklit) oleh petugas di lingkungan RT/RW.</li>
+              <li>3. Pengumuman Daftar Pemilih Sementara (DPS) agar warga dapat memberi masukan perbaikan.</li>
+              <li>4. Penetapan <strong>Daftar Pemilih Tetap (DPT)</strong> secara berjenjang dan terbuka.</li>
+            </ul>
+          </div>
+        </details>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Memeriksa nama dalam DPT sebelum hari pemungutan suara adalah langkah aktif warga menjaga hak konstitusionalnya.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 04 -->
+    <section class="chapter-section" id="chapter-4" data-chapter="3">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 04</span>
+          <span class="chapter-stage-tag">Pencalonan &amp; Verifikasi</span>
+        </div>
+        <h2>Partai Politik &amp; Pencalonan Presiden</h2>
+        <p class="chapter-lead">
+          Pasangan calon Presiden dan Wakil Presiden diusulkan dalam satu pasangan oleh partai politik atau gabungan partai politik peserta pemilu.
+        </p>
+        <p class="chapter-body">
+          Berdasarkan <strong>Pasal 6A ayat (2) UUD NRI Tahun 1945</strong>, pengusulan pasangan calon dilakukan oleh partai politik atau
+          gabungan partai politik peserta pemilu sebelum pelaksanaan pemilu. Setelah berkas didaftarkan ke KPU, dilakukan verifikasi
+          administrasi dan pemeriksaan kesehatan sebelum penetapan resmi pasangan calon.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">Pasal 6A UUD 1945</span>
+          <span class="chip">Putusan MK 62/PUU-XXII/2024</span>
+          <span class="chip">Koalisi Partai</span>
+          <span class="chip">Verifikasi KPU</span>
+        </div>
+        <div class="legal-box">
+          <strong>Pembaruan Hukum Konstitusional Penting</strong>
+          Melalui <strong>Putusan Mahkamah Konstitusi Nomor 62/PUU-XXII/2024</strong> yang diucapkan pada <strong>2 Januari 2025</strong>,
+          MK menyatakan norma <strong>Pasal 222 UU No. 7 Tahun 2017</strong> mengenai ambang batas pencalonan presiden (*presidential threshold* 20% kursi DPR atau 25% suara sah nasional) <strong>bertentangan dengan UUD NRI Tahun 1945 dan tidak mempunyai kekuatan hukum mengikat</strong>. Dengan demikian, ambang batas 20%/25% tersebut tidak lagi berlaku sebagai syarat pengusulan pasangan calon.
+        </div>
+        <details class="deep-dive">
+          <summary>Bedakan Aturan Pengusulan vs Syarat Calon</summary>
+          <div class="deep-dive-content">
+            <ul>
+              <li><strong>Aturan Pengusulan:</strong> Hak konstitusional partai politik atau gabungan partai politik peserta pemilu untuk mengusulkan pasangan calon (pengaturan teknis lebih lanjut mengikuti undang-undang/rekayasa konstitusional yang dibentuk pembentuk UU).</li>
+              <li><strong>Syarat Perseorangan Calon (Pasal 6 UUD 1945 &amp; UU Pemilu):</strong> Warga Negara Indonesia sejak kelahirannya, tidak pernah menerima kewarganegaraan lain karena kehendaknya sendiri, tidak pernah mengkhianati negara, mampu secara rohani dan jasmani, serta memenuhi syarat administratif dan usia yang berlaku dalam UU Pemilu beserta putusan MK terkait.</li>
+            </ul>
+          </div>
+        </details>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Pencalonan presiden harus memenuhi aturan pengusulan partai politik peserta pemilu sekaligus syarat kualifikasi konstitusional setiap calon.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 05 -->
+    <section class="chapter-section" id="chapter-5" data-chapter="4">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 05</span>
+          <span class="chapter-stage-tag">Pendidikan Politik &amp; Gagasan</span>
+        </div>
+        <h2>Kampanye Publik &amp; Debat Kandidat</h2>
+        <p class="chapter-lead">
+          Kampanye adalah ruang pertukaran gagasan, visi, misi, dan program kerja agar pemilih dapat mengambil keputusan secara rasional.
+        </p>
+        <p class="chapter-body">
+          Dalam masa kampanye yang ditetapkan KPU, pasangan calon fiktif (seperti <em>Paslon A</em>, <em>Paslon B</em>, dan <em>Paslon C</em>
+          pada simulasi 3D ini) menyampaikan program melalui pertemuan terbatas, rapat umum, media massa, serta debat resmi yang difasilitasi KPU.
+          Seluruh dana kampanye wajib dilaporkan secara transparan untuk diaudit.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">Visi &amp; Misi</span>
+          <span class="chip">Debat Resmi KPU</span>
+          <span class="chip">Transparansi Dana</span>
+          <span class="chip">Larangan Kampanye</span>
+        </div>
+        <div class="legal-box">
+          <strong>Rambu Hukum Kampanye (UU No. 7 Tahun 2017 &amp; PKPU Kampanye)</strong>
+          Kampanye dilarang menggunakan politik uang, ujaran kebencian/SARA, fitnah, penyalahgunaan fasilitas negara, serta keterlibatan pihak yang wajib netral (seperti ASN, TNI, dan Polri). Durasi dan metode kampanye mengikuti PKPU pada siklus pemilu berjalan.
+        </div>
+        <details class="deep-dive">
+          <summary>Peran Media &amp; Pemilih Cerdas</summary>
+          <div class="deep-dive-content">
+            <ul>
+              <li><strong>Media Massa:</strong> Menyajikan pemberitaan berimbang dan memberi ruang edukasi kebijakan publik.</li>
+              <li><strong>Pemilih:</strong> Membandingkan rekam jejak, kelayakan program, dan memverifikasi informasi agar tidak terpengaruh disinformasi.</li>
+            </ul>
+          </div>
+        </details>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Kampanye yang sehat mengutamakan adu gagasan dan transparansi, bukan provokasi atau politik uang.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 06 -->
+    <section class="chapter-section" id="chapter-6" data-chapter="5">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 06</span>
+          <span class="chapter-stage-tag">Refleksi Pemilih</span>
+        </div>
+        <h2>Masa Tenang (<em>Quiet Period</em>)</h2>
+        <p class="chapter-lead">
+          Tiga hari sebelum hari pemungutan suara, seluruh aktivitas kampanye dihentikan agar pemilih dapat menimbang pilihannya secara jernih.
+        </p>
+        <p class="chapter-body">
+          Perhatikan suasana 3D yang perlahan berubah: spanduk dan alat peraga kampanye diturunkan, panggung dibongkar, dan ruang publik
+          kembali teduh. Pada masa tenang, peserta pemilu, tim kampanye, maupun media dilarang menyiarkan iklan kampanye atau jajak pendapat
+          yang bertujuan memengaruhi pemilih.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">Bebas Kampanye</span>
+          <span class="chip">Penertiban APK</span>
+          <span class="chip">Kemandirian Pemilih</span>
+          <span class="chip">Patroli Bawaslu</span>
+        </div>
+        <div class="legal-box">
+          <strong>Ketentuan Masa Tenang (Pasal 278 &amp; 449 UU No. 7 Tahun 2017)</strong>
+          Masa tenang berlangsung selama 3 (tiga) hari sebelum hari pemungutan suara. Pengumuman hasil survei atau jajak pendapat tentang pemilu dilarang pada masa tenang, dan Bawaslu bersama pemerintah daerah menertibkan alat peraga kampanye.
+        </div>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Masa tenang melindungi kebebasan batin pemilih dari tekanan politik menjelang hari pencoblosan.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 07 -->
+    <section class="chapter-section" id="chapter-7" data-chapter="6">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 07</span>
+          <span class="chapter-stage-tag">Hari Pemungutan Suara</span>
+        </div>
+        <h2>Pemungutan Suara di TPS</h2>
+        <p class="chapter-lead">
+          Di Tempat Pemungutan Suara (TPS), setiap warga melaksanakan hak pilih secara langsung, bebas, dan rahasia.
+        </p>
+        <p class="chapter-body">
+          Pemungutan suara dipimpin oleh <strong>KPPS</strong> (Kelompok Penyelenggara Pemungutan Suara) dan diawasi oleh Pengawas TPS serta
+          saksi pasangan calon. Alur pemungutan suara berlangsung tertib dalam 9 langkah: (1) datang ke TPS, (2) menunjukkan identitas/formulir pemberitahuan,
+          (3) verifikasi daftar hadir oleh KPPS, (4) menerima surat suara yang ditandatangani Ketua KPPS, (5) masuk bilik suara, (6) mencoblos pilihan secara rahasia,
+          (7) melipat kembali surat suara, (8) memasukkannya ke kotak suara, dan (9) mencelupkan jari ke tinta sebagai tanda telah memilih.
+        </p>
+
+        <!-- Interactive TPS Simulation -->
+        <div class="interactive-box">
+          <h4>Simulasi Interaktif TPS <span class="sim-tag">Klik tombol atau objek 3D</span></h4>
+          <div class="tps-btn-grid">
+            <button class="mini-btn active" data-tps="voter">Pemilih</button>
+            <button class="mini-btn" data-tps="kpps">Petugas KPPS</button>
+            <button class="mini-btn" data-tps="ballot">Surat Suara</button>
+            <button class="mini-btn" data-tps="booth">Bilik Suara</button>
+            <button class="mini-btn" data-tps="box">Kotak Suara</button>
+          </div>
+          <div class="tps-info-output" id="tps-info-output">
+            <strong>Pemilih:</strong> Warga negara yang memenuhi syarat dan telah diverifikasi di meja pendaftaran. Pemilih berhak mendapat akses yang ramah, termasuk pendampingan bagi pemilih disabilitas sesuai prosedur kerahasiaan.
+          </div>
+        </div>
+
+        <div class="legal-box">
+          <strong>Asas LUBER JURDIL (Pasal 22E ayat 1 UUD 1945)</strong>
+          Kerahasiaan di bilik suara menjamin pemilih tidak dapat diintimidasi. Tinta pemilu mencegah pemilih memberikan suara lebih dari satu kali.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 08 -->
+    <section class="chapter-section" id="chapter-8" data-chapter="7">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 08</span>
+          <span class="chapter-stage-tag">Transparansi di TPS</span>
+        </div>
+        <h2>Penghitungan Suara di TPS</h2>
+        <p class="chapter-lead">
+          Setelah waktu pemungutan suara ditutup, kotak suara dibuka di hadapan publik untuk dihitung secara terbuka.
+        </p>
+        <p class="chapter-body">
+          Ketua KPPS membuka setiap surat suara satu per satu, menunjukkannya dengan jelas kepada saksi, pengawas TPS, dan warga yang hadir,
+          lalu mengumumkan sah atau tidaknya suara tersebut. Hasilnya dicatat secara langsung pada formulir besar <strong>Model C.Hasil</strong>
+          yang dapat didokumentasikan oleh saksi, pengawas, dan masyarakat.
+        </p>
+
+        <!-- Interactive Vote Counting Demo -->
+        <div class="interactive-box">
+          <h4>Demo Penghitungan TPS <span class="sim-tag">Data Simulasi Ilustratif</span></h4>
+          <div class="tally-row">
+            <span>Paslon A</span>
+            <div class="tally-track"><div class="tally-fill" id="bar-a" style="width:42%;background:#3b82f6;"></div></div>
+            <strong id="cnt-a">42</strong>
+          </div>
+          <div class="tally-row">
+            <span>Paslon B</span>
+            <div class="tally-track"><div class="tally-fill" id="bar-b" style="width:35%;background:#d6a84f;"></div></div>
+            <strong id="cnt-b">35</strong>
+          </div>
+          <div class="tally-row">
+            <span>Paslon C</span>
+            <div class="tally-track"><div class="tally-fill" id="bar-c" style="width:19%;background:#10b981;"></div></div>
+            <strong id="cnt-c">19</strong>
+          </div>
+          <div class="tally-row">
+            <span>Tidak Sah</span>
+            <div class="tally-track"><div class="tally-fill" id="bar-inv" style="width:4%;background:#c81e2b;"></div></div>
+            <strong id="cnt-inv">4</strong>
+          </div>
+          <div style="display:flex;gap:0.45rem;margin-top:0.65rem;flex-wrap:wrap;">
+            <button class="mini-btn" id="btn-count-one">+ Buka 1 Surat Suara</button>
+            <button class="mini-btn" id="btn-count-reset">Reset Simulasi</button>
+          </div>
+          <div id="count-log" style="font-size:0.74rem;color:#9aa7bc;margin-top:0.45rem;">
+            Catatan: Angka di atas murni simulasi edukatif, bukan hasil pemilu nyata.
+          </div>
+        </div>
+
+        <details class="deep-dive">
+          <summary>Kapan Surat Suara Dinyatakan Sah?</summary>
+          <div class="deep-dive-content">
+            <ul>
+              <li>Ditandatangani oleh Ketua KPPS.</li>
+              <li>Tanda coblos hanya berada pada satu kolom pasangan calon (nomor urut, foto, nama, atau tanda gambar partai pengusul dalam satu kotak pasangan calon).</li>
+              <li>Suara dinyatakan <strong>tidak sah</strong> jika dicoblos pada lebih dari satu pasangan calon, tidak dicoblos sama sekali, atau rusak di luar ketentuan PKPU.</li>
+            </ul>
+          </div>
+        </details>
+      </article>
+    </section>
+
+    <!-- BAB 09 -->
+    <section class="chapter-section" id="chapter-9" data-chapter="8">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 09</span>
+          <span class="chapter-stage-tag">Agregasi Berjenjang</span>
+        </div>
+        <h2>Rekapitulasi Hasil Penghitungan Suara</h2>
+        <p class="chapter-lead">
+          Berbeda dengan penghitungan per surat suara di TPS, rekapitulasi adalah penjumlahan resmi berita acara hasil dari tingkat bawah hingga nasional.
+        </p>
+        <p class="chapter-body">
+          Dokumen hasil dari seluruh TPS dibawa secara berjenjang dan diperiksa dalam rapat pleno terbuka:
+          <strong>TPS (KPPS) → Kecamatan (PPK) → Kabupaten/Kota (KPU Kab/Kota) → Provinsi (KPU Provinsi) → Nasional (KPU RI)</strong>.
+          Di setiap jenjang, saksi pasangan calon dan Bawaslu berhak mencocokkan data serta mengajukan keberatan apabila ditemukan selisih hitung untuk segera dikoreksi.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">TPS → PPK → Kab/Kota</span>
+          <span class="chip">Provinsi → Nasional</span>
+          <span class="chip">PPLN Luar Negeri</span>
+          <span class="chip">Rapat Pleno Terbuka</span>
+        </div>
+        <div class="legal-box">
+          <strong>Pemungutan &amp; Rekapitulasi Luar Negeri</strong>
+          Warga Negara Indonesia di luar negeri memilih melalui Panitia Pemilihan Luar Negeri (PPLN) menggunakan metode TPSLN, Kotak Suara Keliling (KSK), atau Pos sesuai ketentuan PKPU. Hasil rekapitulasi PPLN disahkan langsung pada tingkat nasional oleh KPU RI.
+        </div>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Mekanisme berjenjang dan kehadiran saksi di setiap tingkat mencegah manipulasi data di antara TPS dan pusat.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 10 -->
+    <section class="chapter-section" id="chapter-10" data-chapter="9">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 10</span>
+          <span class="chapter-stage-tag">Formula Konstitusi</span>
+        </div>
+        <h2>Hasil Nasional &amp; Syarat Kemenangan</h2>
+        <p class="chapter-lead">
+          Memperoleh suara terbanyak saja belum tentu cukup untuk menang satu putaran—Konstitusi menetapkan syarat sebaran wilayah nasional.
+        </p>
+        <p class="chapter-body">
+          Berdasarkan <strong>Pasal 6A ayat (3) UUD NRI Tahun 1945</strong>, pasangan calon Presiden dan Wakil Presiden yang mendapatkan
+          suara <strong>lebih dari 50%</strong> dari jumlah suara dalam pemilu dengan <strong>sedikitnya 20% suara di setiap provinsi yang tersebar di lebih dari setengah jumlah provinsi di Indonesia</strong>, dilantik menjadi Presiden dan Wakil Presiden.
+          Dengan <strong>38 provinsi</strong> di Indonesia saat ini, lebih dari setengah jumlah provinsi berarti minimal <strong>20 provinsi</strong> (menyesuaikan jika jumlah provinsi berubah di masa depan).
+        </p>
+
+        <!-- Interactive National Formula Calculator -->
+        <div class="interactive-box">
+          <h4>Kalkulator Formula Pasal 6A (3) <span class="sim-tag">Simulasi Fiktif</span></h4>
+          <div class="calc-group">
+            <div class="calc-label">
+              <span>Perolehan Suara Nasional Paslon A</span>
+              <strong id="val-vote">54%</strong>
+            </div>
+            <input type="range" id="slider-vote" min="20" max="85" value="54" />
+          </div>
+          <div class="calc-group">
+            <div class="calc-label">
+              <span>Jumlah Provinsi dengan &ge;20% Suara (dari 38 Prov.)</span>
+              <strong id="val-prov">24 Provinsi</strong>
+            </div>
+            <input type="range" id="slider-prov" min="5" max="38" value="24" />
+          </div>
+          <div class="calc-verdict pass" id="calc-verdict">
+            ✓ MEMENUHI SYARAT SATU PUTARAN: Suara nasional &gt; 50% (54%) dan tersebar &ge; 20% di 24 provinsi (minimal 20 dari 38 provinsi).
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 11 -->
+    <section class="chapter-section" id="chapter-11" data-chapter="10">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 11</span>
+          <span class="chapter-stage-tag">Mekanisme Putaran Kedua</span>
+        </div>
+        <h2>Kemungkinan Pemilu Putaran Kedua</h2>
+        <p class="chapter-lead">
+          Apabila tidak ada pasangan calon yang memenuhi formula Pasal 6A ayat (3), Konstitusi mengatur pemilihan putaran kedua.
+        </p>
+        <p class="chapter-body">
+          Sesuai <strong>Pasal 6A ayat (4) UUD NRI Tahun 1945</strong>, dua pasangan calon yang memperoleh suara terbanyak pertama dan kedua
+          dalam putaran pertama dipilih kembali secara langsung oleh rakyat. Pada putaran kedua, pasangan yang memperoleh suara terbanyak
+          dilantik sebagai Presiden dan Wakil Presiden.
+        </p>
+
+        <!-- Interactive Decision Tree -->
+        <div class="interactive-box">
+          <h4>Pohon Keputusan Interaktif <span class="sim-tag">Uji Skenario</span></h4>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <button class="mini-btn active" id="btn-tree-pass">Skenario 1: Syarat Terpenuhi</button>
+            <button class="mini-btn" id="btn-tree-runoff">Skenario 2: Tidak Terpenuhi</button>
+          </div>
+          <div class="tree-branches">
+            <div class="branch-card selected" id="branch-pass">
+              <strong style="color:#86efac;display:block;margin-bottom:0.25rem;">Jalur A: Satu Putaran</strong>
+              Paslon memenuhi &gt;50% suara nasional &amp; sebaran &ge;20% di &gt;50% provinsi → Langsung menuju tahap penetapan hasil (atau pemeriksaan sengketa di MK bila ada permohonan).
+            </div>
+            <div class="branch-card" id="branch-runoff">
+              <strong style="color:#fcd34d;display:block;margin-bottom:0.25rem;">Jalur B: Putaran Kedua</strong>
+              Tidak ada paslon memenuhi syarat → 2 Paslon suara tertinggi melaju ke Putaran II (kampanye penajaman visi, masa tenang baru, pemungutan &amp; rekapitulasi ulang).
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 12 -->
+    <section class="chapter-section" id="chapter-12" data-chapter="11">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 12</span>
+          <span class="chapter-stage-tag">Peradilan Konstitusi</span>
+        </div>
+        <h2>Perselisihan Hasil di Mahkamah Konstitusi</h2>
+        <p class="chapter-lead">
+          Negara hukum menyediakan mekanisme peradilan yang damai, terbuka, dan final untuk menyelesaikan perselisihan hasil pemilu.
+        </p>
+        <p class="chapter-body">
+          Apabila pasangan calon (Pemohon) keberatan terhadap penetapan hasil suara nasional oleh KPU (Termohon), permohonan Perselisihan
+          Hasil Pemilihan Umum (PHPU) diajukan ke <strong>Mahkamah Konstitusi (MK)</strong>. Majelis Hakim Konstitusi memeriksa alat bukti,
+          mendengar keterangan saksi, ahli, serta pihak terkait dan Bawaslu dalam sidang terbuka.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">Pasal 24C UUD 1945</span>
+          <span class="chip">PHPU Pilpres</span>
+          <span class="chip">Pembuktian Hukum</span>
+          <span class="chip">Putusan Final &amp; Mengikat</span>
+        </div>
+        <div class="legal-box">
+          <strong>Pengawasan vs Peradilan Konstitusi</strong>
+          Bawaslu menangani pengawasan dan pelanggaran selama tahapan pemilu, sedangkan <strong>Mahkamah Konstitusi</strong> berwenang memutus perselisihan hasil pemilu pada tingkat pertama dan terakhir yang putusannya bersifat final. Setiap dalil keberatan hanya menjadi fakta hukum apabila terbukti dan diputus oleh pengadilan.
+        </div>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Penyelesaian sengketa melalui Mahkamah Konstitusi menjaga stabilitas demokrasi agar perbedaan diselesaikan lewat jalur hukum.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 13 -->
+    <section class="chapter-section" id="chapter-13" data-chapter="12">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 13</span>
+          <span class="chapter-stage-tag">Kepastian Hukum</span>
+        </div>
+        <h2>Penetapan Pasangan Calon Terpilih</h2>
+        <p class="chapter-lead">
+          Setelah seluruh tahapan hukum tuntas, KPU menetapkan secara resmi Presiden dan Wakil Presiden terpilih Republik Indonesia.
+        </p>
+        <p class="chapter-body">
+          Jika tidak ada permohonan perselisihan hasil ke MK, KPU menetapkan pasangan calon terpilih sesuai tenggat waktu peraturan perundang-undangan.
+          Apabila terdapat perkara di MK, penetapan dilakukan oleh KPU setelah menerima salinan putusan resmi Mahkamah Konstitusi dan
+          menindaklanjuti seluruh amar putusannya.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">Rapat Pleno KPU RI</span>
+          <span class="chip">Keputusan Penetapan</span>
+          <span class="chip">Tindak Lanjut Putusan MK</span>
+          <span class="chip">Masa Transisi</span>
+        </div>
+        <div class="legal-box">
+          <strong>Prosedur &amp; Tenggat Hukum</strong>
+          Penetapan hasil dan pasangan calon terpilih mengikuti batas waktu yang diatur dalam UU Pemilu serta Peraturan KPU pada siklus pemilu yang berlaku, lalu salinannya disampaikan kepada MPR, DPR, DPD, Presiden, dan lembaga negara terkait sebagai dasar persiapan pelantikan.
+        </div>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Keputusan penetapan KPU menandai dimulainya masa transisi pemerintahan secara tertib dan konstitusional.
+        </div>
+      </article>
+    </section>
+
+    <!-- BAB 14 -->
+    <section class="chapter-section" id="chapter-14" data-chapter="13">
+      <article class="chapter-card">
+        <div class="chapter-meta">
+          <span class="chapter-num-tag">BAB 14</span>
+          <span class="chapter-stage-tag">Peralihan Kekuasaan Damai</span>
+        </div>
+        <h2>Pelantikan Presiden &amp; Wakil Presiden</h2>
+        <p class="chapter-lead">
+          Di hadapan Sidang Paripurna Majelis Permusyawaratan Rakyat (MPR), Presiden dan Wakil Presiden terpilih mengucapkan sumpah atau janji jabatan.
+        </p>
+        <p class="chapter-body">
+          Sesuai <strong>Pasal 3 ayat (2) dan Pasal 9 UUD NRI Tahun 1945</strong>, MPR melantik Presiden dan Wakil Presiden. Sebelum memangku
+          jabatannya, keduanya bersumpah menurut agama atau berjanji dengan sungguh-sungguh untuk memenuhi kewajiban dengan sebaik-baiknya
+          dan seadil-adilnya, memegang teguh Undang-Undang Dasar, serta menjalankan segala undang-undang dan peraturannya dengan selurus-lurusnya.
+        </p>
+        <div class="concept-chips">
+          <span class="chip">Sidang Paripurna MPR</span>
+          <span class="chip">Sumpah Konstitusional</span>
+          <span class="chip">Masa Jabatan 5 Tahun</span>
+          <span class="chip">Transisi Damai</span>
+        </div>
+        <div class="legal-box">
+          <strong>Dasar Konstitusi Pelantikan</strong>
+          Pasal 3 ayat (2), Pasal 7 (masa jabatan lima tahun dan sesudahnya dapat dipilih kembali dalam jabatan yang sama hanya untuk satu kali masa jabatan), serta Pasal 9 ayat (1) UUD NRI Tahun 1945.
+        </div>
+        <div class="takeaway">
+          <strong>Intisari:</strong> Pelantikan menandai estafet kepemimpinan nasional yang damai atas mandat konstitusional rakyat Indonesia.
+        </div>
+      </article>
+    </section>
+
+    <!-- Closing Statement -->
+    <section class="closing-banner" id="closing">
+      <div class="closing-card">
+        <div class="hero-badge" style="margin-bottom:1rem;">Penutup Dokumenter</div>
+        <p class="closing-quote">
+          “Demokrasi tidak berhenti di kotak suara. Ia terus hidup melalui partisipasi publik, akuntabilitas, dan tata kelola pemerintahan yang konstitusional.”
+        </p>
+        <p class="closing-sub">
+          <em>"Democracy does not end at the ballot box. It continues through public participation, accountability, and constitutional governance."</em>
+        </p>
+        <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;">
+          <button class="btn-primary" id="btn-replay-top">↺ Ulangi Dari Bab 01</button>
+          <button class="ctrl-btn" id="btn-open-menu-end" style="padding:0.75rem 1.2rem;">☰ Pilih Bab Tertentu</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Main Three.js + GSAP Architecture -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
+
+    // =========================================================================
+    // 1. CHAPTER DEFINITIONS & CAMERA / LIGHTING SCRIPT
+    // =========================================================================
+    const CHAPTER_META = [
+      { id: 'chapter-1',  num: '01', title: 'Awal Mula Demokrasi',           z: 0,    cam: [18, 13, 24],   look: [0, 1.5, 0],     bg: 0x0b1c36, fog: 0x0e2545, fogD: 0.014, sunCol: 0xffe4b5, sunInt: 1.55, ambInt: 0.72 },
+      { id: 'chapter-2',  num: '02', title: 'Persiapan Pemilu (KPU/Bawaslu)',z: -42,  cam: [13, 7.5, -26], look: [0, 2.2, -42],   bg: 0x0d1b30, fog: 0x10223b, fogD: 0.017, sunCol: 0xf7f9ff, sunInt: 1.35, ambInt: 0.80 },
+      { id: 'chapter-3',  num: '03', title: 'Data & Pendaftaran Pemilih',    z: -84,  cam: [14, 7.2, -68], look: [0, 1.8, -84],   bg: 0x182b3a, fog: 0x1f3647, fogD: 0.016, sunCol: 0xfff0cc, sunInt: 1.55, ambInt: 0.78 },
+      { id: 'chapter-4',  num: '04', title: 'Partai & Pencalonan Presiden',  z: -126, cam: [12, 6.8, -110],look: [0, 2.2, -126],  bg: 0x12182b, fog: 0x171f36, fogD: 0.018, sunCol: 0xffe9c8, sunInt: 1.30, ambInt: 0.75 },
+      { id: 'chapter-5',  num: '05', title: 'Kampanye & Debat Publik',       z: -168, cam: [17, 9.0, -150],look: [0, 2.8, -168],  bg: 0x1a1e38, fog: 0x202544, fogD: 0.015, sunCol: 0xffd599, sunInt: 1.65, ambInt: 0.75 },
+      { id: 'chapter-6',  num: '06', title: 'Masa Tenang',                   z: -210, cam: [15, 7.8, -193],look: [0, 2.0, -210],  bg: 0x1c2135, fog: 0x2a2942, fogD: 0.019, sunCol: 0xffb88c, sunInt: 1.05, ambInt: 0.65 },
+      { id: 'chapter-7',  num: '07', title: 'Pemungutan Suara di TPS',       z: -252, cam: [11, 6.2, -237],look: [0, 1.6, -252],  bg: 0x152a38, fog: 0x1a3444, fogD: 0.016, sunCol: 0xfff4d6, sunInt: 1.60, ambInt: 0.85 },
+      { id: 'chapter-8',  num: '08', title: 'Penghitungan Suara di TPS',     z: -294, cam: [10, 5.8, -280],look: [0, 2.0, -294],  bg: 0x111728, fog: 0x161f33, fogD: 0.019, sunCol: 0xffd79a, sunInt: 1.35, ambInt: 0.72 },
+      { id: 'chapter-9',  num: '09', title: 'Rekapitulasi Berjenjang',       z: -336, cam: [18, 13, -315], look: [0, 2.5, -336],  bg: 0x071224, fog: 0x0a1930, fogD: 0.013, sunCol: 0x99d6ff, sunInt: 1.25, ambInt: 0.70 },
+      { id: 'chapter-10', num: '10', title: 'Hasil Nasional & Formula',      z: -378, cam: [13, 7.5, -361],look: [0, 3.0, -378],  bg: 0x091326, fog: 0x0d1b33, fogD: 0.016, sunCol: 0xd8ecff, sunInt: 1.35, ambInt: 0.78 },
+      { id: 'chapter-11', num: '11', title: 'Kemungkinan Putaran Kedua',     z: -420, cam: [14, 9.2, -403],look: [0, 2.8, -420],  bg: 0x0d1428, fog: 0x131d38, fogD: 0.016, sunCol: 0xffe0a3, sunInt: 1.30, ambInt: 0.75 },
+      { id: 'chapter-12', num: '12', title: 'Sengketa di Mahkamah Konstitusi',z: -462,cam: [12, 6.8, -446],look: [0, 2.4, -462],  bg: 0x141320, fog: 0x1d1a2c, fogD: 0.017, sunCol: 0xffdfad, sunInt: 1.40, ambInt: 0.74 },
+      { id: 'chapter-13', num: '13', title: 'Penetapan Hasil Resmi KPU',     z: -504, cam: [12, 6.6, -488],look: [0, 2.4, -504],  bg: 0x0e192e, fog: 0x12223d, fogD: 0.017, sunCol: 0xfff0d4, sunInt: 1.50, ambInt: 0.80 },
+      { id: 'chapter-14', num: '14', title: 'Pelantikan Presiden & Wapres',  z: -546, cam: [16, 8.8, -526],look: [0, 3.4, -546],  bg: 0x0b162a, fog: 0x12223c, fogD: 0.013, sunCol: 0xffd27d, sunInt: 1.75, ambInt: 0.84 }
+    ];
+
+    // =========================================================================
+    // 2. SHARED ASSET LIBRARY (Optimized for Integrated Graphics)
+    // =========================================================================
+    class AssetLibrary {
+      constructor() {
+        this.geo = {
+          box1: new THREE.BoxGeometry(1, 1, 1),
+          cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 10),
+          sphere: new THREE.SphereGeometry(0.5, 10, 8),
+          cone: new THREE.ConeGeometry(0.6, 1.4, 7),
+          plane: new THREE.PlaneGeometry(1, 1)
+        };
+        this.mat = {
+          navy: new THREE.MeshStandardMaterial({ color: 0x132642, roughness: 0.65, metalness: 0.15 }),
+          darkSlate: new THREE.MeshStandardMaterial({ color: 0x1c2536, roughness: 0.8 }),
+          warmWhite: new THREE.MeshStandardMaterial({ color: 0xf0ece2, roughness: 0.6 }),
+          marble: new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.45, metalness: 0.08 }),
+          red: new THREE.MeshStandardMaterial({ color: 0xc81e2b, roughness: 0.5 }),
+          gold: new THREE.MeshStandardMaterial({ color: 0xd6a84f, roughness: 0.35, metalness: 0.55 }),
+          wood: new THREE.MeshStandardMaterial({ color: 0x7c4d2b, roughness: 0.78 }),
+          darkWood: new THREE.MeshStandardMaterial({ color: 0x4a2c18, roughness: 0.72 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0xa6442e, roughness: 0.82 }),
+          grass: new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.9 }),
+          foliage: new THREE.MeshStandardMaterial({ color: 0x1f5c3e, roughness: 0.85 }),
+          ocean: new THREE.MeshStandardMaterial({ color: 0x0c3559, roughness: 0.3, metalness: 0.25 }),
+          glass: new THREE.MeshStandardMaterial({ color: 0x7ec8e3, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.48 }),
+          mprGreen: new THREE.MeshStandardMaterial({ color: 0x2b6e57, roughness: 0.45, metalness: 0.25 }),
+          skin1: new THREE.MeshStandardMaterial({ color: 0xd9a074, roughness: 0.75 }),
+          skin2: new THREE.MeshStandardMaterial({ color: 0xc68658, roughness: 0.75 }),
+          skin3: new THREE.MeshStandardMaterial({ color: 0xe3b58f, roughness: 0.75 }),
+          hair: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 }),
+          batik1: new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.7 }),
+          batik2: new THREE.MeshStandardMaterial({ color: 0x2a4d69, roughness: 0.7 }),
+          kppsVest: new THREE.MeshStandardMaterial({ color: 0x1f4e79, roughness: 0.65 }),
+          bawasluVest: new THREE.MeshStandardMaterial({ color: 0x8c1d28, roughness: 0.65 }),
+          judgeRobe: new THREE.MeshStandardMaterial({ color: 0x191922, roughness: 0.6 }),
+          glowGold: new THREE.MeshBasicMaterial({ color: 0xf6c967 }),
+          glowCyan: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+          glowGreen: new THREE.MeshBasicMaterial({ color: 0x4ade80 }),
+          glowRed: new THREE.MeshBasicMaterial({ color: 0xf87171 })
+        };
+      }
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL CHARACTER FACTORY & ANIMATION SYSTEM
+    // =========================================================================
+    class CharacterManager {
+      constructor(assets) {
+        this.assets = assets;
+        this.characters = [];
+      }
+
+      createCharacter(options = {}) {
+        const {
+          shirtColor = 0x2a4d69,
+          pantsColor = 0x1e2430,
+          skin = 'skin1',
+          headwear = 'none', // 'none' | 'peci' | 'hijab'
+          prop = 'none',     // 'none' | 'doc' | 'ballot' | 'camera' | 'gavel'
+          scale = 1,
+          action = 'idle',
+          phase = Math.random() * Math.PI * 2,
+          walkBounds = null,
+          interactiveKey = null
+        } = options;
+
+        const root = new THREE.Group();
+        root.scale.setScalar(scale);
+
+        const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.7 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.8 });
+        const skinMat = this.assets.mat[skin] || this.assets.mat.skin1;
+
+        // Legs
+        const leftLeg = new THREE.Mesh(this.assets.geo.box1, pantsMat);
+        leftLeg.scale.set(0.18, 0.72, 0.18);
+        leftLeg.position.set(-0.11, 0.36, 0);
+
+        const rightLeg = new THREE.Mesh(this.assets.geo.box1, pantsMat);
+        rightLeg.scale.set(0.18, 0.72, 0.18);
+        rightLeg.position.set(0.11, 0.36, 0);
+
+        // Torso
+        const torso = new THREE.Mesh(this.assets.geo.box1, shirtMat);
+        torso.scale.set(0.46, 0.64, 0.24);
+        torso.position.set(0, 1.04, 0);
+        torso.castShadow = true;
+
+        // Head
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.54, 0);
+        const head = new THREE.Mesh(this.assets.geo.sphere, skinMat);
+        head.scale.set(0.32, 0.35, 0.32);
+        headGroup.add(head);
+
+        if (headwear === 'peci') {
+          const peci = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.hair);
+          peci.scale.set(0.34, 0.14, 0.36);
+          peci.position.set(0, 0.15, 0);
+          headGroup.add(peci);
+        } else if (headwear === 'hijab') {
+          const hijabMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.65 });
+          const hijab = new THREE.Mesh(this.assets.geo.sphere, hijabMat);
+          hijab.scale.set(0.37, 0.39, 0.37);
+          hijab.position.set(0, 0.01, -0.03);
+          headGroup.add(hijab);
+        } else {
+          const hair = new THREE.Mesh(this.assets.geo.sphere, this.assets.mat.hair);
+          hair.scale.set(0.34, 0.22, 0.34);
+          hair.position.set(0, 0.1, -0.02);
+          headGroup.add(hair);
+        }
+
+        // Articulated Arms (pivots at shoulders)
+        const leftArmPivot = new THREE.Group();
+        leftArmPivot.position.set(-0.31, 1.3, 0);
+        const leftArm = new THREE.Mesh(this.assets.geo.box1, shirtMat);
+        leftArm.scale.set(0.14, 0.56, 0.14);
+        leftArm.position.set(0, -0.26, 0);
+        leftArmPivot.add(leftArm);
+
+        const rightArmPivot = new THREE.Group();
+        rightArmPivot.position.set(0.31, 1.3, 0);
+        const rightArm = new THREE.Mesh(this.assets.geo.box1, shirtMat);
+        rightArm.scale.set(0.14, 0.56, 0.14);
+        rightArm.position.set(0, -0.26, 0);
+        rightArmPivot.add(rightArm);
+
+        // Optional Props
+        if (prop === 'doc' || prop === 'ballot') {
+          const paper = new THREE.Mesh(
+            this.assets.geo.box1,
+            prop === 'ballot' ? this.assets.mat.warmWhite : this.assets.mat.gold
+          );
+          paper.scale.set(0.24, 0.32, 0.03);
+          paper.position.set(0, -0.52, 0.14);
+          rightArmPivot.add(paper);
+        } else if (prop === 'camera') {
+          const camBody = new THREE.Mesh(this.assets.geo.box1, this.assets.mat.darkSlate);
+          camBody.scale.set(0.28, 0.2, 0.36);
+          camBody.position.set(0, -0.35, 0.28);
+          rightArmPivot.add(camBody);
+        } else if (prop === 'gavel') {
+          const handle = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.wood);
+          handle.scale.set(0.05, 0.32, 0.05);
+          handle.rotation.x = Math.PI / 2;
+          handle.position.set(0, -0.5, 0.18);
+          rightArmPivot.add(handle);
+        }
+
+        root.add(leftLeg, rightLeg, torso, headGroup, leftArmPivot, rightArmPivot);
+
+        if (interactiveKey) {
+          root.traverse((obj) => {
+            if (obj.isMesh) obj.userData.tpsKey = interactiveKey;
+          });
+        }
+
+        const charData = {
+          root, leftLeg, rightLeg, torso, headGroup, leftArmPivot, rightArmPivot,
+          action, phase, walkBounds,
+          basePos: new THREE.Vector3(),
+          chapterIndex: -1
+        };
+        this.characters.push(charData);
+        return charData;
+      }
+
+      update(time, activeChapter) {
+        for (let i = 0; i < this.characters.length; i++) {
+          const c = this.characters[i];
+          if (Math.abs(c.chapterIndex - activeChapter) > 1) continue;
+
+          const t = time * 2.2 + c.phase;
+          switch (c.action) {
+            case 'walk':
+              c.leftLeg.rotation.x = Math.sin(t * 1.4) * 0.45;
+              c.rightLeg.rotation.x = -Math.sin(t * 1.4) * 0.45;
+              c.leftArmPivot.rotation.x = -Math.sin(t * 1.4) * 0.35;
+              c.rightArmPivot.rotation.x = Math.sin(t * 1.4) * 0.35;
+              if (c.walkBounds) {
+                const span = c.walkBounds.max - c.walkBounds.min;
+                const progress = (Math.sin(time * 0.45 + c.phase) + 1) * 0.5;
+                if (c.walkBounds.axis === 'x') {
+                  c.root.position.x = c.walkBounds.min + progress * span;
+                  c.root.rotation.y = Math.cos(time * 0.45 + c.phase) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+                } else {
+                  c.root.position.z = c.walkBounds.min + progress * span;
+                  c.root.rotation.y = Math.cos(time * 0.45 + c.phase) >= 0 ? 0 : Math.PI;
+                }
+              }
+              break;
+
+            case 'talk':
+            case 'gesture':
+              c.rightArmPivot.rotation.x = -0.65 + Math.sin(t * 1.3) * 0.35;
+              c.rightArmPivot.rotation.z = -0.15 + Math.cos(t) * 0.12;
+              c.leftArmPivot.rotation.x = -0.25 + Math.cos(t * 1.1) * 0.2;
+              c.headGroup.rotation.y = Math.sin(t * 0.6) * 0.22;
+              break;
+
+            case 'holdDoc':
+              c.rightArmPivot.rotation.x = -0.85 + Math.sin(t * 0.7) * 0.08;
+              c.leftArmPivot.rotation.x = -0.65;
+              c.headGroup.rotation.x = 0.12 + Math.sin(t * 0.5) * 0.05;
+              break;
+
+            case 'countBallot':
+              c.rightArmPivot.rotation.x = -1.35 + Math.sin(t * 1.1) * 0.45;
+              c.leftArmPivot.rotation.x = -0.5;
+              c.headGroup.rotation.y = Math.sin(t * 0.8) * 0.35;
+              break;
+
+            case 'oath':
+              c.rightArmPivot.rotation.x = -1.55 + Math.sin(t * 0.3) * 0.04;
+              c.rightArmPivot.rotation.z = -0.12;
+              c.leftArmPivot.rotation.x = -0.1;
+              c.headGroup.rotation.y = Math.sin(t * 0.25) * 0.08;
+              break;
+
+            case 'gavel':
+              c.rightArmPivot.rotation.x = -0.9 + Math.abs(Math.sin(t * 1.4)) * 0.45;
+              c.headGroup.rotation.x = 0.08;
+              break;
+
+            case 'voteCycle': {
+              // 9-step animated voter loop inside TPS (Chapter 7)
+              const cyc = (time * 0.14 + c.phase) % 1;
+              // Path: entrance -> registration desk -> booth -> ballot box -> ink table -> exit
+              let x = -4.2, z = 4.0, ry = 0;
+              if (cyc < 0.22) {
+                const p = cyc / 0.22;
+                x = THREE.MathUtils.lerp(-4.5, -2.6, p);
+                z = THREE.MathUtils.lerp(4.2, 2.2, p);
+                ry = Math.PI * 0.75;
+              } else if (cyc < 0.48) {
+                const p = (cyc - 0.22) / 0.26;
+                x = THREE.MathUtils.lerp(-2.6, -1.8, p);
+                z = THREE.MathUtils.lerp(2.2, -2.0, p);
+                ry = Math.PI;
+              } else if (cyc < 0.62) {
+                // Inside voting booth marking ballot
+                x = -1.8; z = -2.0; ry = Math.PI;
+              } else if (cyc < 0.84) {
+                const p = (cyc - 0.62) / 0.22;
+                x = THREE.MathUtils.lerp(-1.8, 2.2, p);
+                z = THREE.MathUtils.lerp(-2.0, -0.4, p);
+                ry = Math.PI * 0.35;
+              } else {
+                const p = (cyc - 0.84) / 0.16;
+                x = THREE.MathUtils.lerp(2.2, 4.4, p);
+                z = THREE.MathUtils.lerp(-0.4, 3.8, p);
+                ry = 0.2;
+              }
+              c.root.position.set(x, 0, z);
+              c.root.rotation.y = ry;
+              const moving = !(cyc >= 0.48 && cyc < 0.62);
+              c.leftLeg.rotation.x = moving ? Math.sin(t * 2.2) * 0.42 : 0;
+              c.rightLeg.rotation.x = moving ? -Math.sin(t * 2.2) * 0.42 : 0;
+              c.rightArmPivot.rotation.x = (cyc >= 0.62 && cyc < 0.88) ? -1.05 : -0.35;
+              break;
+            }
+
+            default: // idle / stand
+              c.torso.position.y = 1.04 + Math.sin(t * 0.8) * 0.015;
+              c.headGroup.rotation.y = Math.sin(t * 0.4) * 0.12;
+              break;
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. ENVIRONMENT MANAGER (14 PROCEDURAL CHAPTER SCENES)
+    // =========================================================================
+    class EnvironmentManager {
+      constructor(scene, assets, charMgr) {
+        this.scene = scene;
+        this.assets = assets;
+        this.charMgr = charMgr;
+        this.chapterGroups = [];
+        this.dynamicRefs = {
+          quietBanners: [],
+          recapPackets: [],
+          nationalBars: {},
+          provinceLights: [],
+          treePaths: { pass: [], runoff: [] },
+          flagSegments: [],
+          tpsInteractables: []
+        };
+      }
+
+      addBox(parent, w, h, d, x, y, z, mat, cast = false) {
+        const m = new THREE.Mesh(this.assets.geo.box1, mat);
+        m.scale.set(w, h, d);
+        m.position.set(x, y, z);
+        m.castShadow = cast;
+        m.receiveShadow = true;
+        parent.add(m);
+        return m;
+      }
+
+      addCharacterToChapter(group, chapterIndex, x, y, z, ry, opts) {
+        const c = this.charMgr.createCharacter(opts);
+        c.root.position.set(x, y, z);
+        c.root.rotation.y = ry;
+        c.basePos.set(x, y, z);
+        c.chapterIndex = chapterIndex;
+        group.add(c.root);
+        return c;
+      }
+
+      buildAllChapters() {
+        for (let i = 0; i < 14; i++) {
+          const g = new THREE.Group();
+          g.position.set(0, 0, CHAPTER_META[i].z);
+          this.scene.add(g);
+          this.chapterGroups.push(g);
+        }
+
+        this.buildChapter1(this.chapterGroups[0]);
+        this.buildChapter2(this.chapterGroups[1]);
+        this.buildChapter3(this.chapterGroups[2]);
+        this.buildChapter4(this.chapterGroups[3]);
+        this.buildChapter5(this.chapterGroups[4]);
+        this.buildChapter6(this.chapterGroups[5]);
+        this.buildChapter7(this.chapterGroups[6]);
+        this.buildChapter8(this.chapterGroups[7]);
+        this.buildChapter9(this.chapterGroups[8]);
+        this.buildChapter10(this.chapterGroups[9]);
+        this.buildChapter11(this.chapterGroups[10]);
+        this.buildChapter12(this.chapterGroups[11]);
+        this.buildChapter13(this.chapterGroups[12]);
+        this.buildChapter14(this.chapterGroups[13]);
+      }
+
+      // BAB 01: Nusantara Archipelago & Citizens
+      buildChapter1(g) {
+        const ocean = new THREE.Mesh(new THREE.PlaneGeometry(58, 40), this.assets.mat.ocean);
+        ocean.rotation.x = -Math.PI / 2;
+        ocean.position.y = -0.3;
+        g.add(ocean);
+
+        // Stylized Indonesian Islands (Sumatra, Java, Kalimantan, Sulawesi, Papua)
+        const islands = [
+          [-11, 0, -2, 6.5, 0.7, 2.4, 0.55],
+          [-2,  0,  3.5, 8.2, 0.7, 2.1, -0.08],
+          [0,   0, -3.5, 5.2, 0.8, 4.6, 0.15],
+          [6.5, 0, -1.5, 3.0, 0.75, 4.2, -0.3],
+          [13,  0,  1.2, 6.2, 0.85, 3.0, 0.2]
+        ];
+        islands.forEach(([x, y, z, w, h, d, ry]) => {
+          const isl = this.addBox(g, w, h, d, x, y, z, this.assets.mat.grass, true);
+          isl.rotation.y = ry;
+        });
+
+        // Instanced skyline buildings on Java
+        const bCount = 26;
+        const bInst = new THREE.InstancedMesh(this.assets.geo.box1, this.assets.mat.warmWhite, bCount);
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < bCount; i++) {
+          const h = 0.8 + (i % 5) * 0.65;
+          dummy.position.set(-4.8 + (i % 9) * 0.85, h / 2 + 0.3, 2.6 + Math.floor(i / 9) * 0.75);
+          dummy.scale.set(0.55, h, 0.55);
+          dummy.updateMatrix();
+          bInst.setMatrixAt(i, dummy.matrix);
+        }
+        g.add(bInst);
+
+        // Citizens standing on foreground civic plaza
+        this.addBox(g, 9, 0.4, 4.5, 1.5, 0.2, 8.2, this.assets.mat.marble);
+        this.addCharacterToChapter(g, 0, -1.0, 0.4, 8.2, 0.3, { shirtColor: 0xc81e2b, headwear: 'peci', action: 'talk' });
+        this.addCharacterToChapter(g, 0, 0.8, 0.4, 8.0, -0.2, { shirtColor: 0xd6a84f, headwear: 'hijab', action: 'gesture' });
+        this.addCharacterToChapter(g, 0, 2.6, 0.4, 8.5, -0.4, { shirtColor: 0x2a4d69, action: 'walk', walkBounds: { axis: 'x', min: 1.8, max: 4.5 } });
+      }
+
+      // BAB 02: KPU & Bawaslu Preparation Office
+      buildChapter2(g) {
+        this.addBox(g, 26, 0.3, 18, 0, -0.15, 0, this.assets.mat.darkSlate);
+        // Modern KPU-inspired Building
+        this.addBox(g, 13, 6.2, 6, 0, 3.1, -4.5, this.assets.mat.warmWhite, true);
+        this.addBox(g, 13.4, 0.7, 6.4, 0, 6.4, -4.5, this.assets.mat.red);
+        this.addBox(g, 9.5, 3.6, 0.2, 0, 3.2, -1.4, this.assets.mat.glass);
+        // Gold emblem bar
+        this.addBox(g, 3.2, 0.6, 0.2, 0, 5.4, -1.35, this.assets.mat.gold);
+
+        // Outdoor planning conference table
+        this.addBox(g, 5.2, 0.18, 2.4, 0, 1.0, 2.5, this.assets.mat.wood, true);
+        this.addBox(g, 4.6, 0.9, 1.8, 0, 0.45, 2.5, this.assets.mat.navy);
+        // Schedule board
+        this.addBox(g, 3.6, 2.1, 0.15, -5.5, 2.1, 1.5, this.assets.mat.navy);
+        this.addBox(g, 3.3, 1.8, 0.18, -5.5, 2.1, 1.54, this.assets.mat.warmWhite);
+
+        // Commissioners & Bawaslu supervisors
+        this.addCharacterToChapter(g, 1, -1.6, 0, 3.8, Math.PI, { shirtColor: 0x132642, headwear: 'peci', prop: 'doc', action: 'holdDoc' });
+        this.addCharacterToChapter(g, 1, 0.2, 0, 3.9, Math.PI, { shirtColor: 0x132642, headwear: 'hijab', action: 'talk' });
+        this.addCharacterToChapter(g, 1, 2.0, 0, 2.5, -Math.PI / 2, { shirtColor: 0x8c1d28, prop: 'doc', action: 'gesture' });
+        this.addCharacterToChapter(g, 1, -4.2, 0, 2.4, -0.6, { shirtColor: 0x2a4d69, action: 'talk' });
+      }
+
+      // BAB 03: Indonesian Neighborhood (Coklit & Voter Registration)
+      buildChapter3(g) {
+        this.addBox(g, 28, 0.3, 18, 0, -0.15, 0, this.assets.mat.grass);
+        // Neighborhood road
+        this.addBox(g, 28, 0.32, 4.2, 0, -0.13, 3.4, this.assets.mat.darkSlate);
+
+        // 3 Indonesian houses with terracotta roofs
+        [-7.5, 0, 7.5].forEach((hx) => {
+          this.addBox(g, 5.2, 3.0, 4.4, hx, 1.5, -2.8, this.assets.mat.warmWhite, true);
+          const roof = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.roof);
+          roof.scale.set(5.4, 1.8, 4.8);
+          roof.rotation.y = Math.PI / 4;
+          roof.position.set(hx, 3.9, -2.8);
+          g.add(roof);
+          this.addBox(g, 1.0, 1.9, 0.15, hx, 0.95, -0.55, this.assets.mat.wood);
+        });
+
+        // Pantarlih officers visiting homes & citizens
+        this.addCharacterToChapter(g, 2, -1.2, 0, 1.2, 0.3, { shirtColor: 0x1f4e79, prop: 'doc', action: 'holdDoc' });
+        this.addCharacterToChapter(g, 2, 0.2, 0, 0.5, -0.4, { shirtColor: 0x8b4513, headwear: 'hijab', action: 'talk' });
+        this.addCharacterToChapter(g, 2, -6.4, 0, 1.4, -0.3, { shirtColor: 0x1f4e79, prop: 'doc', action: 'talk' });
+        this.addCharacterToChapter(g, 2, 4.0, 0, 3.4, 0, { shirtColor: 0xd6a84f, action: 'walk', walkBounds: { axis: 'x', min: 1.5, max: 7.5 } });
+      }
+
+      // BAB 04: Political Party Nomination & KPU Verification
+      buildChapter4(g) {
+        this.addBox(g, 24, 0.3, 18, 0, -0.15, 0, this.assets.mat.marble);
+        this.addBox(g, 16, 6.5, 0.6, 0, 3.25, -5.5, this.assets.mat.navy);
+        this.addBox(g, 16, 0.5, 0.7, 0, 6.3, -5.4, this.assets.mat.gold);
+        // Registration verification desk
+        this.addBox(g, 7.5, 1.15, 1.6, 0, 0.58, -1.5, this.assets.mat.darkWood, true);
+        this.addBox(g, 1.2, 0.35, 0.8, 0, 1.32, -1.5, this.assets.mat.gold);
+
+        // KPU Verification Officers behind desk
+        this.addCharacterToChapter(g, 3, -1.8, 0, -2.9, 0, { shirtColor: 0x132642, headwear: 'peci', prop: 'doc', action: 'holdDoc' });
+        this.addCharacterToChapter(g, 3, 1.8, 0, -2.9, 0, { shirtColor: 0x132642, headwear: 'hijab', action: 'talk' });
+
+        // Fictional candidate pair & party delegation
+        this.addCharacterToChapter(g, 3, -0.8, 0, 0.6, Math.PI, { shirtColor: 0x2a4d69, headwear: 'peci', prop: 'doc', action: 'gesture' });
+        this.addCharacterToChapter(g, 3, 0.8, 0, 0.6, Math.PI, { shirtColor: 0x2a4d69, action: 'talk' });
+        this.addCharacterToChapter(g, 3, -2.8, 0, 2.2, Math.PI * 0.9, { shirtColor: 0x8b4513, action: 'idle' });
+        this.addCharacterToChapter(g, 3, 2.8, 0, 2.2, -Math.PI * 0.9, { shirtColor: 0x3b6e5c, headwear: 'hijab', action: 'idle' });
+      }
+
+      // BAB 05: Public Square Campaign & Neutral Debate Stage
+      buildChapter5(g) {
+        this.addBox(g, 28, 0.3, 20, 0, -0.15, 0, this.assets.mat.darkSlate);
+        // Debate Stage
+        this.addBox(g, 12, 1.0, 5.2, 0, 0.5, -4.2, this.assets.mat.navy, true);
+        this.addBox(g, 12, 4.8, 0.4, 0, 3.4, -6.6, this.assets.mat.red);
+        this.addBox(g, 10.6, 3.4, 0.45, 0, 3.4, -6.52, this.assets.mat.navy);
+        // 3 Neutral Podiums (Paslon A, B, C)
+        [-3.2, 0, 3.2].forEach((px, idx) => {
+          this.addBox(g, 1.1, 1.15, 0.8, px, 1.58, -3.2, this.assets.mat.warmWhite);
+          const col = [0x3b82f6, 0xd6a84f, 0x10b981][idx];
+          this.addCharacterToChapter(g, 4, px, 1.0, -4.0, 0, { shirtColor: col, headwear: idx === 1 ? 'hijab' : 'peci', action: 'gesture', phase: idx * 1.4 });
+        });
+
+        // Journalists & citizens in audience
+        this.addCharacterToChapter(g, 4, -4.5, 0, 1.8, -0.4, { shirtColor: 0x334155, prop: 'camera', action: 'idle' });
+        this.addCharacterToChapter(g, 4, 4.5, 0, 1.8, 0.4, { shirtColor: 0x334155, prop: 'camera', action: 'idle' });
+        for (let i = -3; i <= 3; i++) {
+          this.addCharacterToChapter(g, 4, i * 1.4, 0, 4.0 + (i % 2) * 0.7, Math.PI, {
+            shirtColor: [0x8b4513, 0x2a4d69, 0xd6a84f, 0x4b5563][Math.abs(i) % 4],
+            headwear: i % 2 === 0 ? 'hijab' : 'none',
+            action: 'idle',
+            phase: i
+          });
+        }
+      }
+
+      // BAB 06: Quiet Period (Masa Tenang - banners retract smoothly)
+      buildChapter6(g) {
+        this.addBox(g, 28, 0.3, 18, 0, -0.15, 0, this.assets.mat.darkSlate);
+        this.addBox(g, 18, 0.34, 6.5, 0, -0.12, 0, this.assets.mat.grass);
+
+        // Trees (calm park)
+        [-7, -3.5, 3.5, 7].forEach((tx) => {
+          this.addBox(g, 0.35, 2.2, 0.35, tx, 1.1, -3.8, this.assets.mat.wood);
+          const crown = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.foliage);
+          crown.scale.set(2.2, 2.6, 2.2);
+          crown.position.set(tx, 3.0, -3.8);
+          g.add(crown);
+        });
+
+        // Retracting campaign banners (animated by scroll/time)
+        [-5, 0, 5].forEach((bx) => {
+          const banner = new THREE.Group();
+          banner.position.set(bx, 0, -1.2);
+          this.addBox(banner, 0.14, 3.4, 0.14, -0.9, 1.7, 0, this.assets.mat.warmWhite);
+          this.addBox(banner, 0.14, 3.4, 0.14, 0.9, 1.7, 0, this.assets.mat.warmWhite);
+          this.addBox(banner, 1.9, 1.2, 0.1, 0, 2.5, 0, this.assets.mat.red);
+          g.add(banner);
+          this.dynamicRefs.quietBanners.push(banner);
+        });
+
+        // Citizens walking peacefully
+        this.addCharacterToChapter(g, 5, -2.5, 0, 3.6, Math.PI / 2, { shirtColor: 0x2a4d69, action: 'walk', walkBounds: { axis: 'x', min: -6, max: 6 } });
+        this.addCharacterToChapter(g, 5, 2.0, 0, 4.8, -Math.PI / 2, { shirtColor: 0x8b4513, headwear: 'hijab', action: 'walk', walkBounds: { axis: 'x', min: -5, max: 5 }, phase: 2.4 });
+      }
+
+      // BAB 07: Election Day at TPS (Interactive 3D Raycast Objects + 9-step Voter Animation)
+      buildChapter7(g) {
+        this.addBox(g, 22, 0.3, 16, 0, -0.15, 0, this.assets.mat.marble);
+        // TPS Tent Roof & Poles
+        [[-7, -5], [7, -5], [-7, 5], [7, 5]].forEach(([px, pz]) => {
+          this.addBox(g, 0.22, 4.5, 0.22, px, 2.25, pz, this.assets.mat.warmWhite);
+        });
+        this.addBox(g, 14.8, 0.35, 10.8, 0, 4.5, 0, this.assets.mat.red);
+        this.addBox(g, 14.4, 0.2, 10.4, 0, 4.3, 0, this.assets.mat.warmWhite);
+
+        // Registration Desk (KPPS)
+        this.addBox(g, 3.2, 0.95, 1.1, -3.5, 0.48, 2.8, this.assets.mat.wood, true);
+        // Ballot Paper Stack (Interactive)
+        const ballotMesh = this.addBox(g, 0.85, 0.18, 0.65, -3.2, 1.05, 2.8, this.assets.mat.warmWhite);
+        ballotMesh.userData.tpsKey = 'ballot';
+        this.dynamicRefs.tpsInteractables.push(ballotMesh);
+
+        // 2 Voting Booths / Bilik Suara (Interactive)
+        [-2.2, 0.2].forEach((bx) => {
+          const booth = new THREE.Group();
+          booth.position.set(bx, 0, -2.5);
+          this.addBox(booth, 1.5, 0.9, 1.0, 0, 0.45, 0, this.assets.mat.wood);
+          this.addBox(booth, 1.5, 1.4, 0.12, 0, 1.55, -0.45, this.assets.mat.warmWhite);
+          this.addBox(booth, 0.12, 1.4, 1.0, -0.7, 1.55, 0, this.assets.mat.warmWhite);
+          this.addBox(booth, 0.12, 1.4, 1.0, 0.7, 1.55, 0, this.assets.mat.warmWhite);
+          booth.traverse((m) => { if (m.isMesh) { m.userData.tpsKey = 'booth'; this.dynamicRefs.tpsInteractables.push(m); } });
+          g.add(booth);
+        });
+
+        // Transparent Ballot Box / Kotak Suara (Interactive)
+        this.addBox(g, 1.5, 0.8, 1.1, 2.6, 0.4, -0.4, this.assets.mat.wood);
+        const boxMesh = this.addBox(g, 0.95, 1.05, 0.95, 2.6, 1.32, -0.4, this.assets.mat.glass, true);
+        const boxLid = this.addBox(g, 1.0, 0.12, 1.0, 2.6, 1.88, -0.4, this.assets.mat.red);
+        boxMesh.userData.tpsKey = 'box';
+        boxLid.userData.tpsKey = 'box';
+        this.dynamicRefs.tpsInteractables.push(boxMesh, boxLid);
+
+        // Ink Table
+        this.addBox(g, 1.4, 0.85, 0.9, 4.6, 0.42, 2.6, this.assets.mat.wood);
+        this.addBox(g, 0.24, 0.28, 0.24, 4.6, 0.98, 2.6, this.assets.mat.navy);
+
+        // KPPS Officers (Interactive)
+        const kpps1 = this.addCharacterToChapter(g, 6, -3.5, 0, 1.6, 0, { shirtColor: 0x1f4e79, headwear: 'peci', prop: 'doc', action: 'holdDoc', interactiveKey: 'kpps' });
+        kpps1.root.traverse((m) => { if (m.isMesh) this.dynamicRefs.tpsInteractables.push(m); });
+        this.addCharacterToChapter(g, 6, 4.6, 0, 1.5, 0, { shirtColor: 0x1f4e79, headwear: 'hijab', action: 'talk', interactiveKey: 'kpps' });
+
+        // Animated Voter performing full 9-step cycle (Interactive)
+        const voter1 = this.addCharacterToChapter(g, 6, -4.2, 0, 4.0, 0, { shirtColor: 0xd6a84f, prop: 'ballot', action: 'voteCycle', phase: 0, interactiveKey: 'voter' });
+        voter1.root.traverse((m) => { if (m.isMesh) this.dynamicRefs.tpsInteractables.push(m); });
+        this.addCharacterToChapter(g, 6, -4.2, 0, 4.0, 0, { shirtColor: 0x8b4513, headwear: 'hijab', prop: 'ballot', action: 'voteCycle', phase: 0.5, interactiveKey: 'voter' });
+      }
+
+      // BAB 08: Vote Counting at TPS
+      buildChapter8(g) {
+        this.addBox(g, 20, 0.3, 14, 0, -0.15, 0, this.assets.mat.darkSlate);
+        // C.Hasil Tally Board
+        this.addBox(g, 7.2, 4.2, 0.22, 0, 2.6, -4.2, this.assets.mat.warmWhite, true);
+        this.addBox(g, 7.4, 0.45, 0.28, 0, 4.6, -4.2, this.assets.mat.red);
+        // Counting Table & Opened Ballot Box
+        this.addBox(g, 4.8, 0.95, 1.6, 0, 0.48, -0.6, this.assets.mat.wood);
+        this.addBox(g, 0.9, 0.9, 0.9, -1.4, 1.38, -0.6, this.assets.mat.glass);
+
+        // KPPS Chair holding up ballot + Recorder + Witnesses
+        this.addCharacterToChapter(g, 7, 0.2, 0, -1.8, 0, { shirtColor: 0x1f4e79, headwear: 'peci', prop: 'ballot', action: 'countBallot' });
+        this.addCharacterToChapter(g, 7, 2.4, 0, -3.4, Math.PI, { shirtColor: 0x1f4e79, headwear: 'hijab', prop: 'doc', action: 'talk' });
+        this.addCharacterToChapter(g, 7, -3.2, 0, 2.4, -0.4, { shirtColor: 0x8c1d28, prop: 'doc', action: 'holdDoc' });
+        this.addCharacterToChapter(g, 7, 0, 0, 2.8, Math.PI, { shirtColor: 0x2a4d69, action: 'idle' });
+        this.addCharacterToChapter(g, 7, 3.2, 0, 2.4, 0.4, { shirtColor: 0x3b6e5c, headwear: 'hijab', action: 'idle' });
+      }
+
+      // BAB 09: Hierarchical Vote Recapitulation (TPS -> Nasional + PPLN)
+      buildChapter9(g) {
+        this.addBox(g, 26, 0.25, 16, 0, -0.12, 0, this.assets.mat.navy);
+        const tiers = [
+          { name: 'TPS',      pos: new THREE.Vector3(-9.5, 0.8,  3.5), col: 0x38bdf8, s: 1.0 },
+          { name: 'Kecamatan',pos: new THREE.Vector3(-4.8, 1.6,  1.2), col: 0x60a5fa, s: 1.2 },
+          { name: 'Kab/Kota', pos: new THREE.Vector3( 0.0, 2.5, -0.6), col: 0xd6a84f, s: 1.4 },
+          { name: 'Provinsi', pos: new THREE.Vector3( 4.8, 3.5, -2.0), col: 0xf59e0b, s: 1.6 },
+          { name: 'Nasional', pos: new THREE.Vector3( 9.5, 4.8, -3.2), col: 0xc81e2b, s: 2.1 },
+          { name: 'PPLN',     pos: new THREE.Vector3( 5.5, 2.2,  4.8), col: 0x4ade80, s: 1.1 }
+        ];
+
+        tiers.forEach((t) => {
+          const mat = new THREE.MeshStandardMaterial({ color: t.col, emissive: t.col, emissiveIntensity: 0.35, roughness: 0.3 });
+          const node = new THREE.Mesh(this.assets.geo.cyl, mat);
+          node.scale.set(t.s, 0.55, t.s);
+          node.position.copy(t.pos);
+          g.add(node);
+          // Pillar down to base
+          this.addBox(g, 0.14, t.pos.y, 0.14, t.pos.x, t.pos.y / 2, t.pos.z, this.assets.mat.gold);
+        });
+
+        // Curves + animated data packets
+        const links = [[0,1], [1,2], [2,3], [3,4], [5,4]];
+        links.forEach(([a, b], idx) => {
+          const p0 = tiers[a].pos;
+          const p2 = tiers[b].pos;
+          const mid = p0.clone().lerp(p2, 0.5);
+          mid.y += 1.6;
+          const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
+          const pts = curve.getPoints(20);
+          const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+          const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xd6a84f, transparent: true, opacity: 0.6 }));
+          g.add(line);
+
+          const packet = new THREE.Mesh(this.assets.geo.sphere, this.assets.mat.glowGold);
+          packet.scale.setScalar(0.45);
+          g.add(packet);
+          this.dynamicRefs.recapPackets.push({ mesh: packet, curve, offset: idx * 0.2 });
+        });
+      }
+
+      // BAB 10: National Result Center & 38-Province Distribution Display
+      buildChapter10(g) {
+        this.addBox(g, 22, 0.3, 16, 0, -0.15, 0, this.assets.mat.darkSlate);
+        // Giant 3D Display Frame
+        this.addBox(g, 13, 6.2, 0.4, 0, 3.4, -4.5, this.assets.mat.navy);
+        this.addBox(g, 13.3, 0.3, 0.5, 0, 6.5, -4.5, this.assets.mat.gold);
+
+        // 3D Vote Bars (synchronized with Calculator!)
+        const barA = this.addBox(g, 1.5, 3.6, 0.6, -3.5, 2.2, -3.8, new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.3 }));
+        const barB = this.addBox(g, 1.5, 2.0, 0.6, -1.2, 1.4, -3.8, this.assets.mat.gold);
+        const barC = this.addBox(g, 1.5, 1.2, 0.6, 1.1, 1.0, -3.8, new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.25 }));
+        this.dynamicRefs.nationalBars = { barA, barB, barC };
+
+        // 38-Province Indicator Grid (Right side of display)
+        for (let i = 0; i < 38; i++) {
+          const col = i % 6;
+          const row = Math.floor(i / 6);
+          const m = new THREE.Mesh(this.assets.geo.box1, new THREE.MeshBasicMaterial({ color: i < 24 ? 0x4ade80 : 0x334155 }));
+          m.scale.set(0.36, 0.36, 0.14);
+          m.position.set(3.2 + col * 0.52, 5.4 - row * 0.54, -4.2);
+          g.add(m);
+          this.dynamicRefs.provinceLights.push(m);
+        }
+
+        // Data analysts
+        this.addCharacterToChapter(g, 9, -2.2, 0, 1.6, Math.PI, { shirtColor: 0x132642, prop: 'doc', action: 'holdDoc' });
+        this.addCharacterToChapter(g, 9, 2.0, 0, 1.8, Math.PI, { shirtColor: 0x2a4d69, headwear: 'hijab', action: 'gesture' });
+      }
+
+      // BAB 11: Interactive 3D Decision Tree (Second Round)
+      buildChapter11(g) {
+        this.addBox(g, 22, 0.3, 16, 0, -0.15, 0, this.assets.mat.navy);
+        // Root Decision Node
+        const rootNode = this.addBox(g, 2.8, 1.3, 1.2, 0, 4.6, -2.5, this.assets.mat.gold);
+        // Branch A (Left - Pass / 1 Round)
+        const pathPass = this.addBox(g, 4.4, 0.28, 0.35, -3.2, 3.0, -2.5, this.assets.mat.glowGreen);
+        pathPass.rotation.z = 0.45;
+        const nodePass = this.addBox(g, 3.2, 1.4, 1.2, -5.4, 1.6, -2.5, new THREE.MeshStandardMaterial({ color: 0x2ea043, emissive: 0x2ea043, emissiveIntensity: 0.45 }));
+
+        // Branch B (Right - Runoff / 2nd Round)
+        const pathRunoff = this.addBox(g, 4.4, 0.28, 0.35, 3.2, 3.0, -2.5, this.assets.mat.darkSlate);
+        pathRunoff.rotation.z = -0.45;
+        const nodeRunoff = this.addBox(g, 3.2, 1.4, 1.2, 5.4, 1.6, -2.5, new THREE.MeshStandardMaterial({ color: 0xe09f3e, emissive: 0xe09f3e, emissiveIntensity: 0.1 }));
+
+        this.dynamicRefs.treePaths.pass = [pathPass, nodePass];
+        this.dynamicRefs.treePaths.runoff = [pathRunoff, nodeRunoff];
+
+        this.addCharacterToChapter(g, 10, -5.4, 0, 0.6, 0, { shirtColor: 0x2ea043, action: 'gesture' });
+        this.addCharacterToChapter(g, 10, 5.4, 0, 0.6, 0, { shirtColor: 0xd6a84f, action: 'talk' });
+      }
+
+      // BAB 12: Constitutional Court (Mahkamah Konstitusi)
+      buildChapter12(g) {
+        this.addBox(g, 22, 0.3, 16, 0, -0.15, 0, this.assets.mat.marble);
+        // Iconic Neoclassical Pillars Backdrop
+        this.addBox(g, 16, 6.8, 0.6, 0, 3.4, -5.8, this.assets.mat.darkWood);
+        [-6, -3, 0, 3, 6].forEach((px) => {
+          const pil = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.marble);
+          pil.scale.set(0.65, 6.8, 0.65);
+          pil.position.set(px, 3.4, -5.2);
+          g.add(pil);
+        });
+        // Elevated Bench for 9 Justices
+        this.addBox(g, 11.5, 1.5, 2.2, 0, 0.75, -3.2, this.assets.mat.darkWood, true);
+        this.addBox(g, 11.7, 0.18, 2.4, 0, 1.55, -3.2, this.assets.mat.gold);
+
+        // 5 Stylized Constitutional Justices visible on main bench
+        [-4, -2, 0, 2, 4].forEach((jx, idx) => {
+          this.addCharacterToChapter(g, 11, jx, 0.4, -3.8, 0, {
+            shirtColor: 0x16161d,
+            prop: idx === 2 ? 'gavel' : 'none',
+            action: idx === 2 ? 'gavel' : 'idle'
+          });
+        });
+
+        // Petitioner (Pemohon) & Respondent (Termohon) podiums
+        this.addBox(g, 2.2, 1.0, 1.0, -3.5, 0.5, 1.8, this.assets.mat.wood);
+        this.addBox(g, 2.2, 1.0, 1.0, 3.5, 0.5, 1.8, this.assets.mat.wood);
+        this.addCharacterToChapter(g, 11, -3.5, 0, 2.9, Math.PI, { shirtColor: 0x2a4d69, prop: 'doc', action: 'gesture' });
+        this.addCharacterToChapter(g, 11, 3.5, 0, 2.9, Math.PI, { shirtColor: 0x132642, headwear: 'hijab', prop: 'doc', action: 'holdDoc' });
+      }
+
+      // BAB 13: Official Result Determination (KPU Plenary Hall)
+      buildChapter13(g) {
+        this.addBox(g, 22, 0.3, 16, 0, -0.15, 0, this.assets.mat.navy);
+        this.addBox(g, 14, 5.8, 0.5, 0, 2.9, -4.8, this.assets.mat.red);
+        this.addBox(g, 12.6, 4.4, 0.55, 0, 2.9, -4.74, this.assets.mat.warmWhite);
+        // Official Seal Emblem
+        const seal = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.gold);
+        seal.rotation.x = Math.PI / 2;
+        seal.scale.set(1.6, 0.2, 1.6);
+        seal.position.set(0, 3.6, -4.35);
+        g.add(seal);
+
+        // Announcement Podium & Commissioners
+        this.addBox(g, 6.2, 1.1, 1.5, 0, 0.55, -1.6, this.assets.mat.darkWood, true);
+        this.addCharacterToChapter(g, 12, 0, 0, -2.5, 0, { shirtColor: 0x132642, headwear: 'peci', prop: 'doc', action: 'talk' });
+        this.addCharacterToChapter(g, 12, -2.2, 0, -2.5, 0, { shirtColor: 0x132642, headwear: 'hijab', action: 'idle' });
+        this.addCharacterToChapter(g, 12, 2.2, 0, -2.5, 0, { shirtColor: 0x132642, action: 'idle' });
+        // Press & Observers
+        this.addCharacterToChapter(g, 12, -2.6, 0, 2.6, Math.PI, { shirtColor: 0x334155, prop: 'camera', action: 'idle' });
+        this.addCharacterToChapter(g, 12, 2.6, 0, 2.6, Math.PI, { shirtColor: 0x334155, prop: 'camera', action: 'idle' });
+      }
+
+      // BAB 14: Presidential Inauguration at MPR/DPR Complex
+      buildChapter14(g) {
+        this.addBox(g, 30, 0.3, 22, 0, -0.15, 0, this.assets.mat.marble);
+        // Iconic Curved Green Dome (Gedung Nusantara MPR/DPR)
+        const domeGeo = new THREE.SphereGeometry(7.2, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.45);
+        const dome = new THREE.Mesh(domeGeo, this.assets.mat.mprGreen);
+        dome.scale.set(1.35, 0.65, 0.72);
+        dome.position.set(0, 2.4, -7.2);
+        g.add(dome);
+        this.addBox(g, 18, 2.6, 5.5, 0, 1.3, -7.2, this.assets.mat.warmWhite);
+
+        // Ceremonial Red Carpet & Oath Stage
+        this.addBox(g, 3.6, 0.08, 11.5, 0, 0.06, 1.5, this.assets.mat.red);
+        this.addBox(g, 8.5, 0.7, 4.2, 0, 0.35, -2.0, this.assets.mat.darkWood, true);
+        this.addBox(g, 1.2, 1.15, 0.8, 0, 1.25, -0.6, this.assets.mat.gold);
+
+        // President-elect & Vice-President-elect taking constitutional oath
+        this.addCharacterToChapter(g, 13, -0.9, 0.7, -1.6, 0, { shirtColor: 0x0f172a, headwear: 'peci', action: 'oath' });
+        this.addCharacterToChapter(g, 13, 0.9, 0.7, -1.6, 0, { shirtColor: 0x0f172a, headwear: 'peci', action: 'oath', phase: 0.4 });
+
+        // MPR Members / Audience standing in respect
+        [-4.5, -3.2, 3.2, 4.5].forEach((ax, i) => {
+          this.addCharacterToChapter(g, 13, ax, 0, 2.5 + (i % 2) * 1.4, Math.PI, {
+            shirtColor: i % 2 === 0 ? 0x1e293b : 0x8b4513,
+            headwear: i % 2 === 1 ? 'hijab' : 'peci',
+            action: 'idle'
+          });
+        });
+
+        // Procedural Waving Merah Putih Flag
+        this.addBox(g, 0.14, 6.2, 0.14, 5.5, 3.1, -2.5, this.assets.mat.gold);
+        for (let s = 0; s < 6; s++) {
+          const topSeg = this.addBox(g, 0.46, 0.72, 0.05, 5.8 + s * 0.44, 5.65, -2.5, this.assets.mat.red);
+          const botSeg = this.addBox(g, 0.46, 0.72, 0.05, 5.8 + s * 0.44, 4.93, -2.5, this.assets.mat.warmWhite);
+          this.dynamicRefs.flagSegments.push({ topSeg, botSeg, idx: s });
+        }
+      }
+
+      updateDynamicEffects(time, activeChapter, quietProgress) {
+        // Chapter 6: Retract banners smoothly
+        if (Math.abs(activeChapter - 5) <= 1) {
+          const scaleY = Math.max(0.05, 1 - quietProgress * 0.92);
+          this.dynamicRefs.quietBanners.forEach((b) => {
+            b.scale.y = scaleY;
+            b.visible = scaleY > 0.08;
+          });
+        }
+
+        // Chapter 9: Recapitulation data packets traveling along curves
+        if (Math.abs(activeChapter - 8) <= 1) {
+          this.dynamicRefs.recapPackets.forEach((p) => {
+            const u = (time * 0.28 + p.offset) % 1;
+            p.mesh.position.copy(p.curve.getPointAt(u));
+          });
+        }
+
+        // Chapter 14: Waving Indonesian Flag
+        if (Math.abs(activeChapter - 13) <= 1) {
+          this.dynamicRefs.flagSegments.forEach(({ topSeg, botSeg, idx }) => {
+            const wave = Math.sin(time * 3.4 - idx * 0.65) * 0.12 * (idx / 5);
+            topSeg.position.z = -2.5 + wave;
+            botSeg.position.z = -2.5 + wave;
+          });
+        }
+      }
+
+      updateChapterVisibility(activeIndex) {
+        for (let i = 0; i < this.chapterGroups.length; i++) {
+          this.chapterGroups[i].visible = Math.abs(i - activeIndex) <= 1;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. AMBIENT AUDIO SYNTHESIZER (Web Audio API - Zero External Files)
+    // =========================================================================
+    class AudioManager {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.isPlaying = false;
+      }
+
+      toggle() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return false;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 0.0;
+          this.masterGain.connect(this.ctx.destination);
+
+          // Gentle warm chord pad (D major / pentatonic feel)
+          const freqs = [146.83, 220.0, 293.66, 369.99];
+          freqs.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.value = f;
+            g.gain.value = 0.045 / (idx + 1);
+            osc.connect(g);
+            g.connect(this.masterGain);
+            osc.start();
+          });
+        }
+
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.isPlaying = !this.isPlaying;
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.linearRampToValueAtTime(this.isPlaying ? 0.55 : 0.0, now + 0.6);
+        return this.isPlaying;
+      }
+    }
+
+    // =========================================================================
+    // 6. MAIN APPLICATION CONTROLLER
+    // =========================================================================
+    class DemocracyApp {
+      constructor() {
+        this.canvas = document.getElementById('webgl-canvas');
+        this.activeChapter = 0;
+        this.isPaused = false;
+        this.orbitMode = false;
+        this.quietProgress = 0;
+        this.clock = new THREE.Clock();
+        this.elapsed = 0;
+        this.camState = {
+          x: CHAPTER_META[0].cam[0], y: CHAPTER_META[0].cam[1], z: CHAPTER_META[0].cam[2],
+          lx: CHAPTER_META[0].look[0], ly: CHAPTER_META[0].look[1], lz: CHAPTER_META[0].look[2]
+        };
+
+        this.audio = new AudioManager();
+        this.initThree();
+        if (!this.renderer) return;
+
+        this.assets = new AssetLibrary();
+        this.charMgr = new CharacterManager(this.assets);
+        this.envMgr = new EnvironmentManager(this.scene, this.assets, this.charMgr);
+
+        this.runLoaderAndBuild();
+      }
+
+      initThree() {
+        try {
+          this.renderer = new THREE.WebGLRenderer({
+            canvas: this.canvas,
+            antialias: true,
+            powerPreference: 'default'
+          });
+        } catch (err) {
+          document.getElementById('loading-screen').classList.add('hidden');
+          document.getElementById('webgl-error').style.display = 'flex';
+          return;
+        }
+
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.BasicShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.05;
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(CHAPTER_META[0].bg);
+        this.scene.fog = new THREE.FogExp2(CHAPTER_META[0].fog, CHAPTER_META[0].fogD);
+
+        this.camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.2, 160);
+        this.camera.position.set(this.camState.x, this.camState.y, this.camState.z);
+        this.camera.lookAt(this.camState.lx, this.camState.ly, this.camState.lz);
+
+        // LightingManager
+        this.hemiLight = new THREE.HemisphereLight(0xcfe8ff, 0x162238, 0.72);
+        this.scene.add(this.hemiLight);
+
+        this.sunLight = new THREE.DirectionalLight(0xffe4b5, 1.55);
+        this.sunLight.position.set(14, 24, 16);
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.set(512, 512);
+        this.scene.add(this.sunLight);
+        this.scene.add(this.sunLight.target);
+
+        // Optional OrbitControls
+        this.controls = new OrbitControls(this.camera, this.canvas);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.enableZoom = true;
+        this.controls.enabled = false;
+
+        this.raycaster = new THREE.Raycaster();
+        this.pointer = new THREE.Vector2();
+      }
+
+      runLoaderAndBuild() {
+        const bar = document.getElementById('loader-bar');
+        const status = document.getElementById('loader-status');
+
+        bar.style.width = '35%';
+        status.textContent = 'Membangun 14 lingkungan 3D tahapan pemilu...';
+
+        setTimeout(() => {
+          this.envMgr.buildAllChapters();
+          this.envMgr.updateChapterVisibility(0);
+          bar.style.width = '75%';
+          status.textContent = 'Menyinkronkan narasi scroll & fitur interaktif...';
+
+          setTimeout(() => {
+            this.buildNavigationUI();
+            this.setupScrollStory();
+            this.setupInteractiveWidgets();
+            this.setupEvents();
+            bar.style.width = '100%';
+            status.textContent = 'Siap memulai perjalanan demokrasi!';
+            setTimeout(() => {
+              document.getElementById('loading-screen').classList.add('hidden');
+            }, 350);
+            this.animate();
+          }, 120);
+        }, 120);
+      }
+
+      buildNavigationUI() {
+        const timeline = document.getElementById('side-timeline');
+        const drawerList = document.getElementById('drawer-list');
+
+        CHAPTER_META.forEach((ch, idx) => {
+          // Side Timeline Dot
+          const dot = document.createElement('button');
+          dot.className = 'timeline-dot' + (idx === 0 ? ' active' : '');
+          dot.setAttribute('data-label', `Bab ${ch.num}: ${ch.title}`);
+          dot.setAttribute('aria-label', `Lompat ke Bab ${ch.num}`);
+          dot.addEventListener('click', () => this.jumpToChapter(idx));
+          timeline.appendChild(dot);
+
+          // Drawer Item
+          const item = document.createElement('button');
+          item.className = 'drawer-item' + (idx === 0 ? ' active' : '');
+          item.innerHTML = `<span class="drawer-num">${ch.num}</span><span class="drawer-title">${ch.title}</span>`;
+          item.addEventListener('click', () => {
+            this.jumpToChapter(idx);
+            document.getElementById('chapter-drawer').classList.remove('open');
+          });
+          drawerList.appendChild(item);
+        });
+      }
+
+      jumpToChapter(idx) {
+        const targetEl = document.getElementById(CHAPTER_META[idx].id);
+        if (!targetEl) return;
+        gsap.to(window, { duration: 1.0, scrollTo: { y: targetEl, offsetY: 20 }, ease: 'power2.inOut' });
+      }
+
+      transitionToChapter(idx) {
+        if (this.activeChapter === idx && idx !== 0) return;
+        this.activeChapter = idx;
+        this.envMgr.updateChapterVisibility(idx);
+
+        const cfg = CHAPTER_META[idx];
+        // Update UI active states
+        document.querySelectorAll('.timeline-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+        document.querySelectorAll('.drawer-item').forEach((d, i) => d.classList.toggle('active', i === idx));
+        document.querySelectorAll('.chapter-card').forEach((c, i) => c.classList.toggle('active-card', i === idx));
+
+        // Smooth camera transition (only when not manually orbiting)
+        if (!this.orbitMode) {
+          gsap.to(this.camState, {
+            x: cfg.cam[0], y: cfg.cam[1], z: cfg.cam[2],
+            lx: cfg.look[0], ly: cfg.look[1], lz: cfg.look[2],
+            duration: 1.25,
+            ease: 'power2.out',
+            overwrite: 'auto'
+          });
+        }
+
+        // Move directional light target to current chapter
+        this.sunLight.position.set(14, 24, cfg.z + 16);
+        this.sunLight.target.position.set(0, 0, cfg.z);
+
+        // Smooth lighting & fog color transition
+        const bgCol = new THREE.Color(cfg.bg);
+        const fogCol = new THREE.Color(cfg.fog);
+        const sunCol = new THREE.Color(cfg.sunCol);
+
+        gsap.to(this.scene.background, { r: bgCol.r, g: bgCol.g, b: bgCol.b, duration: 1.1 });
+        gsap.to(this.scene.fog.color, { r: fogCol.r, g: fogCol.g, b: fogCol.b, duration: 1.1 });
+        gsap.to(this.scene.fog, { density: cfg.fogD, duration: 1.1 });
+        gsap.to(this.sunLight.color, { r: sunCol.r, g: sunCol.g, b: sunCol.b, duration: 1.1 });
+        gsap.to(this.sunLight, { intensity: cfg.sunInt, duration: 1.1 });
+        gsap.to(this.hemiLight, { intensity: cfg.ambInt, duration: 1.1 });
+      }
+
+      setupScrollStory() {
+        // Global scroll progress bar
+        ScrollTrigger.create({
+          trigger: '#story-scroll',
+          start: 'top top',
+          end: 'bottom bottom',
+          onUpdate: (self) => {
+            document.getElementById('top-progress').style.width = `${(self.progress * 100).toFixed(2)}%`;
+          }
+        });
+
+        // Chapter triggers
+        CHAPTER_META.forEach((ch, idx) => {
+          const el = document.getElementById(ch.id);
+          ScrollTrigger.create({
+            trigger: el,
+            start: 'top 58%',
+            end: 'bottom 42%',
+            onEnter: () => this.transitionToChapter(idx),
+            onEnterBack: () => this.transitionToChapter(idx),
+            onUpdate: (self) => {
+              if (idx === 5) {
+                this.quietProgress = self.progress; // Retract banners in Masa Tenang
+              }
+              // Subtle cinematic camera drift while scrolling inside chapter
+              if (!this.orbitMode && this.activeChapter === idx) {
+                const drift = (self.progress - 0.5) * 3.2;
+                this.camState.x = ch.cam[0] - drift * 0.9;
+                if (idx === 13) {
+                  // Aerial rise at inauguration conclusion
+                  this.camState.y = ch.cam[1] + self.progress * 5.5;
+                }
+              }
+            }
+          });
+        });
+      }
+
+      setupInteractiveWidgets() {
+        // 1. TPS Interactive Explorer (Ch 7)
+        const tpsInfo = {
+          voter: '<strong>Pemilih:</strong> Warga negara yang memenuhi syarat dan telah diverifikasi di meja pendaftaran. Pemilih berhak mendapat akses yang ramah, termasuk pendampingan bagi pemilih disabilitas sesuai prosedur kerahasiaan.',
+          kpps: '<strong>Petugas KPPS:</strong> Kelompok Penyelenggara Pemungutan Suara (7 anggota per TPS) yang melayani pendaftaran, menyerahkan surat suara yang ditandatangani Ketua KPPS, mengatur antrean, serta menghitung suara secara terbuka.',
+          ballot: '<strong>Surat Suara:</strong> Dokumen resmi memuat nomor urut, foto, dan nama pasangan calon Presiden & Wakil Presiden. Pemilih wajib memeriksa keutuhan surat suara sebelum masuk bilik.',
+          booth: '<strong>Bilik Suara:</strong> Ruang tertutup tiga sisi untuk menjaga asas <em>Rahasia</em>. Pemilih mencoblos pilihan secara mandiri tanpa boleh mendokumentasikan pilihan di dalam bilik.',
+          box: '<strong>Kotak Suara:</strong> Wadah transparan tersegel tempat menyimpan seluruh surat suara hasil pencoblosan hingga waktu penghitungan suara dibuka secara terbuka.'
+        };
+        const outEl = document.getElementById('tps-info-output');
+        document.querySelectorAll('[data-tps]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-tps');
+            document.querySelectorAll('[data-tps]').forEach((b) => b.classList.toggle('active', b === btn));
+            outEl.innerHTML = tpsInfo[key];
+          });
+        });
+
+        // 2. Interactive Vote Counting Demo (Ch 8)
+        let counts = { a: 42, b: 35, c: 19, inv: 4 };
+        const renderTally = (msg) => {
+          const total = counts.a + counts.b + counts.c + counts.inv;
+          const pct = (v) => `${Math.round((v / total) * 100)}%`;
+          document.getElementById('bar-a').style.width = pct(counts.a);
+          document.getElementById('bar-b').style.width = pct(counts.b);
+          document.getElementById('bar-c').style.width = pct(counts.c);
+          document.getElementById('bar-inv').style.width = pct(counts.inv);
+          document.getElementById('cnt-a').textContent = counts.a;
+          document.getElementById('cnt-b').textContent = counts.b;
+          document.getElementById('cnt-c').textContent = counts.c;
+          document.getElementById('cnt-inv').textContent = counts.inv;
+          if (msg) document.getElementById('count-log').textContent = msg;
+        };
+
+        document.getElementById('btn-count-one').addEventListener('click', () => {
+          const r = Math.random();
+          let label = '';
+          if (r < 0.42) { counts.a++; label = 'Surat suara sah untuk Paslon A dicatat pada formulir C.Hasil.'; }
+          else if (r < 0.77) { counts.b++; label = 'Surat suara sah untuk Paslon B dicatat pada formulir C.Hasil.'; }
+          else if (r < 0.94) { counts.c++; label = 'Surat suara sah untuk Paslon C dicatat pada formulir C.Hasil.'; }
+          else { counts.inv++; label = 'Surat suara dinyatakan TIDAK SAH (tercoblos ganda / tidak tercoblos).'; }
+          renderTally(`[Simulasi] ${label}`);
+        });
+
+        document.getElementById('btn-count-reset').addEventListener('click', () => {
+          counts = { a: 42, b: 35, c: 19, inv: 4 };
+          renderTally('Catatan: Angka di atas murni simulasi edukatif, bukan hasil pemilu nyata.');
+        });
+
+        // 3. National Election Formula Calculator (Ch 10)
+        const sVote = document.getElementById('slider-vote');
+        const sProv = document.getElementById('slider-prov');
+        const updateFormula = () => {
+          const v = Number(sVote.value);
+          const p = Number(sProv.value);
+          document.getElementById('val-vote').textContent = `${v}%`;
+          document.getElementById('val-prov').textContent = `${p} Provinsi`;
+
+          const passVote = v > 50;
+          const passProv = p >= 20; // > 50% dari 38 provinsi = minimal 20 provinsi
+          const verdictEl = document.getElementById('calc-verdict');
+
+          if (passVote && passProv) {
+            verdictEl.className = 'calc-verdict pass';
+            verdictEl.textContent = `✓ MEMENUHI SYARAT SATU PUTARAN: Suara nasional > 50% (${v}%) dan tersebar ≥ 20% di ${p} provinsi (minimal 20 dari 38 provinsi).`;
+          } else {
+            verdictEl.className = 'calc-verdict runoff';
+            const reason = !passVote && !passProv
+              ? 'suara nasional belum melebihi 50% dan sebaran provinsi kurang dari 20 provinsi'
+              : !passVote ? 'suara nasional belum melebihi 50%' : 'sebaran provinsi ≥20% masih kurang dari 20 provinsi';
+            verdictEl.textContent = `⚠ LANJUT PUTARAN KEDUA: Syarat Pasal 6A (3) belum terpenuhi karena ${reason}.`;
+          }
+
+          // Update 3D Bars & 38 Province Lights in Chapter 10
+          const { barA, barB, barC } = this.envMgr.dynamicRefs.nationalBars;
+          if (barA) {
+            const rem = 100 - v;
+            const vB = Math.round(rem * 0.62);
+            const vC = rem - vB;
+            const hA = Math.max(0.4, (v / 100) * 5.2);
+            const hB = Math.max(0.4, (vB / 100) * 5.2);
+            const hC = Math.max(0.4, (vC / 100) * 5.2);
+            barA.scale.y = hA; barA.position.y = 0.4 + hA / 2;
+            barB.scale.y = hB; barB.position.y = 0.4 + hB / 2;
+            barC.scale.y = hC; barC.position.y = 0.4 + hC / 2;
+          }
+          this.envMgr.dynamicRefs.provinceLights.forEach((m, idx) => {
+            m.material.color.setHex(idx < p ? 0x4ade80 : 0x334155);
+          });
+        };
+        sVote.addEventListener('input', updateFormula);
+        sProv.addEventListener('input', updateFormula);
+
+        // 4. Interactive Decision Tree (Ch 11)
+        const setTreeMode = (isPass) => {
+          document.getElementById('btn-tree-pass').classList.toggle('active', isPass);
+          document.getElementById('btn-tree-runoff').classList.toggle('active', !isPass);
+          document.getElementById('branch-pass').classList.toggle('selected', isPass);
+          document.getElementById('branch-runoff').classList.toggle('selected', !isPass);
+
+          const [pLine, pNode] = this.envMgr.dynamicRefs.treePaths.pass;
+          const [rLine, rNode] = this.envMgr.dynamicRefs.treePaths.runoff;
+          if (pLine && rLine) {
+            pLine.material = isPass ? this.assets.mat.glowGreen : this.assets.mat.darkSlate;
+            rLine.material = !isPass ? this.assets.mat.glowGold : this.assets.mat.darkSlate;
+            pNode.material.emissiveIntensity = isPass ? 0.55 : 0.08;
+            rNode.material.emissiveIntensity = !isPass ? 0.55 : 0.08;
+          }
+        };
+        document.getElementById('btn-tree-pass').addEventListener('click', () => setTreeMode(true));
+        document.getElementById('btn-tree-runoff').addEventListener('click', () => setTreeMode(false));
+
+        // Store TPS dictionary for 3D raycasting
+        this.tpsInfo = tpsInfo;
+      }
+
+      setupEvents() {
+        // Resize
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Pause when tab hidden (performance optimization)
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) this.clock.stop();
+          else if (!this.isPaused) this.clock.start();
+        });
+
+        // Play / Pause
+        const btnPlay = document.getElementById('btn-play-pause');
+        btnPlay.addEventListener('click', () => {
+          this.isPaused = !this.isPaused;
+          btnPlay.textContent = this.isPaused ? '▶ Lanjut' : '⏸ Jeda';
+          btnPlay.classList.toggle('active', this.isPaused);
+          if (this.isPaused) this.clock.stop();
+          else this.clock.start();
+        });
+
+        // Orbit Exploration Toggle
+        const btnOrbit = document.getElementById('btn-orbit');
+        btnOrbit.addEventListener('click', () => {
+          this.orbitMode = !this.orbitMode;
+          this.controls.enabled = this.orbitMode;
+          btnOrbit.classList.toggle('active', this.orbitMode);
+          btnOrbit.textContent = this.orbitMode ? '🔒 Kunci Kamera' : '🧭 Eksplorasi 3D';
+          document.getElementById('webgl-container').style.zIndex = this.orbitMode ? '15' : '1';
+          if (this.orbitMode) {
+            const cfg = CHAPTER_META[this.activeChapter];
+            this.controls.target.set(cfg.look[0], cfg.look[1], cfg.look[2]);
+            this.controls.update();
+          }
+        });
+
+        // Audio Toggle
+        const btnAudio = document.getElementById('btn-audio');
+        btnAudio.addEventListener('click', () => {
+          const on = this.audio.toggle();
+          btnAudio.textContent = on ? '🔊 Audio' : '🔇 Audio';
+          btnAudio.classList.toggle('active', on);
+        });
+
+        // Quality Selector (Low / Medium / High)
+        document.getElementById('select-quality').addEventListener('change', (e) => {
+          const mode = e.target.value;
+          if (mode === 'low') {
+            this.renderer.setPixelRatio(0.85);
+            this.renderer.shadowMap.enabled = false;
+          } else if (mode === 'medium') {
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
+            this.renderer.shadowMap.enabled = true;
+          } else {
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+            this.renderer.shadowMap.enabled = true;
+          }
+        });
+
+        // Fullscreen
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen?.();
+          } else {
+            document.exitFullscreen?.();
+          }
+        });
+
+        // Reset & Start & Replay
+        const scrollTop = () => gsap.to(window, { duration: 1.1, scrollTo: { y: 0 }, ease: 'power2.inOut' });
+        document.getElementById('btn-reset').addEventListener('click', scrollTop);
+        document.getElementById('brand-home').addEventListener('click', (e) => { e.preventDefault(); scrollTop(); });
+        document.getElementById('btn-start-journey').addEventListener('click', () => this.jumpToChapter(0));
+        document.getElementById('btn-replay-top').addEventListener('click', () => this.jumpToChapter(0));
+
+        // Drawer Menu
+        const drawer = document.getElementById('chapter-drawer');
+        document.getElementById('btn-menu').addEventListener('click', () => drawer.classList.toggle('open'));
+        document.getElementById('btn-open-menu-end').addEventListener('click', () => drawer.classList.add('open'));
+        document.getElementById('btn-close-drawer').addEventListener('click', () => drawer.classList.remove('open'));
+
+        // Raycasting on 3D Canvas (Interactive TPS objects in Chapter 7)
+        window.addEventListener('click', (ev) => {
+          if (this.activeChapter !== 6) return;
+          if (ev.target.closest('.chapter-card, .top-bar, .chapter-drawer, .side-timeline')) return;
+
+          this.pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
+          this.pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+          this.raycaster.setFromCamera(this.pointer, this.camera);
+          const hits = this.raycaster.intersectObjects(this.envMgr.dynamicRefs.tpsInteractables, false);
+          if (hits.length > 0) {
+            const key = hits[0].object.userData.tpsKey;
+            if (key && this.tpsInfo[key]) {
+              const hud = document.getElementById('raycast-hud');
+              document.getElementById('hud-title').textContent = 'Objek TPS Terpilih';
+              document.getElementById('hud-desc').innerHTML = this.tpsInfo[key];
+              hud.style.display = 'block';
+              document.getElementById('tps-info-output').innerHTML = this.tpsInfo[key];
+              clearTimeout(this.hudTimer);
+              this.hudTimer = setTimeout(() => { hud.style.display = 'none'; }, 5500);
+            }
+          }
+        });
+      }
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        if (document.hidden) return;
+
+        if (!this.isPaused) {
+          const dt = Math.min(this.clock.getDelta(), 0.05);
+          this.elapsed += dt;
+          this.charMgr.update(this.elapsed, this.activeChapter);
+          this.envMgr.updateDynamicEffects(this.elapsed, this.activeChapter, this.quietProgress);
+        }
+
+        if (this.orbitMode) {
+          this.controls.update();
+        } else {
+          this.camera.position.set(this.camState.x, this.camState.y, this.camState.z);
+          this.camera.lookAt(this.camState.lx, this.camState.ly, this.camState.lz);
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      new DemocracyApp();
+    });
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>

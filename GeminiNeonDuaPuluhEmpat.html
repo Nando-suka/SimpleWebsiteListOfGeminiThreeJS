@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hiroshima & Nagasaki — Historical Nuclear Explosion 3D Simulation</title>
+
+  <!-- Fonts: Inter for UI, JetBrains Mono for scientific telemetry -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obs: {
+              950: '#050811',
+              900: '#0a0f1d',
+              800: '#121826',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050811;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    /* Observatory Glassmorphic Panels */
+    .glass-panel {
+      background: rgba(8, 12, 22, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(251, 146, 60, 0.18);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .glass-btn {
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      transition: all 0.2s ease;
+    }
+    .glass-btn:hover {
+      background: rgba(234, 88, 12, 0.22);
+      border-color: rgba(251, 146, 60, 0.6);
+      color: #fff7ed;
+    }
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(234, 88, 12, 0.36), rgba(194, 65, 12, 0.28));
+      border-color: rgba(251, 146, 60, 0.9);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.28);
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(5, 8, 17, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(251, 146, 60, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(251, 146, 60, 0.65); }
+
+    /* Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(51, 65, 85, 0.65);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fb923c;
+      cursor: pointer;
+      border: 2px solid #fff7ed;
+      box-shadow: 0 0 10px rgba(249, 115, 22, 0.75);
+    }
+
+    /* Panel Transitions */
+    .side-panel {
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    .side-panel.hidden-left {
+      transform: translateX(-115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .side-panel.hidden-right {
+      transform: translateX(115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Phase Indicator Pills */
+    .phase-pill {
+      transition: all 0.2s ease;
+    }
+    .phase-pill.active-phase {
+      background: rgba(249, 115, 22, 0.28);
+      border-color: rgba(251, 146, 60, 0.9);
+      color: #fff7ed;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Historical Context & Content Warning Modal -->
+  <div id="context-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-opacity duration-300">
+    <div class="glass-panel rounded-2xl max-w-2xl w-full p-6 sm:p-8 border border-orange-400/30 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center gap-2.5 mb-3">
+        <span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span>
+        <span class="text-xs font-mono uppercase tracking-widest text-orange-300">Historical Education & Content Advisory</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight mb-3">
+        Hiroshima &amp; Nagasaki — August 1945
+      </h1>
+      <p class="text-sm text-slate-300 leading-relaxed mb-4">
+        This interactive 3D simulation is a solemn, educational visualization of the observable atmospheric phenomena associated with the atomic bombings of <strong class="text-white">Hiroshima (August 6, 1945)</strong> and <strong class="text-white">Nagasaki (August 9, 1945)</strong>. These events resulted in profound human loss and reshaped modern history.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5 text-xs">
+        <div class="bg-obs-900/80 border border-white/10 rounded-xl p-3.5">
+          <h2 class="font-semibold text-orange-300 uppercase tracking-wider mb-1.5">Historical Reconstruction</h2>
+          <p class="text-slate-300 leading-relaxed">
+            The 3D cities are <strong class="text-white">artistic, historically inspired reconstructions</strong> reflecting Hiroshima’s flat Ota River delta and Nagasaki’s mountainous Urakami valley. Individual building placements are procedural, not literal architectural maps. No graphic depictions of people are included.
+          </p>
+        </div>
+        <div class="bg-obs-900/80 border border-white/10 rounded-xl p-3.5">
+          <h2 class="font-semibold text-orange-300 uppercase tracking-wider mb-1.5">Scientific &amp; Visual Scope</h2>
+          <p class="text-slate-300 leading-relaxed">
+            All visual effects (flash, thermal dome, shockwave, fireball, mushroom cloud) are <strong class="text-white">simplified real-time procedural approximations</strong> for educational clarity—not full computational fluid dynamics (CFD) and not a weapon-engineering model. Flash exposure is smoothly eased to avoid stroboscopic effects.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+        <span class="text-[11px] font-mono text-slate-400">Timeline: 70s Educational Sequence (Non-literal duration)</span>
+        <button id="btn-enter-sim" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold tracking-wide transition shadow-lg shadow-orange-900/40">
+          Enter Historical Simulation
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WebGL Error Fallback Box -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-obs-950/95">
+    <div class="glass-panel rounded-2xl max-w-md p-6 text-center">
+      <h2 class="text-lg font-bold text-orange-400 mb-2">WebGL Rendering Unavailable</h2>
+      <p id="webgl-error-msg" class="text-sm text-slate-300">Your browser or device does not appear to support WebGL. Please use a modern desktop browser with hardware acceleration enabled.</p>
+    </div>
+  </div>
+
+  <!-- Top Observatory Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & City Switcher -->
+    <div class="glass-panel rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-3 pointer-events-auto">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-orange-400"></span>
+          <h1 class="text-xs sm:text-sm font-semibold tracking-wider text-white uppercase">Hiroshima &amp; Nagasaki 1945</h1>
+        </div>
+        <p class="text-[10px] font-mono text-orange-300/80 hidden sm:block">HISTORICAL ATMOSPHERIC 3D SIMULATION</p>
+      </div>
+      <div class="h-5 w-px bg-white/10 hidden sm:block"></div>
+      <div class="flex items-center gap-1" role="group" aria-label="City Selection">
+        <button data-city="hiroshima" class="city-btn glass-btn active rounded-lg px-2.5 py-1 text-xs font-medium">Hiroshima</button>
+        <button data-city="nagasaki" class="city-btn glass-btn rounded-lg px-2.5 py-1 text-xs font-medium">Nagasaki</button>
+      </div>
+    </div>
+
+    <!-- Right Controls: Quality, Context, Panels, Fullscreen -->
+    <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <select id="quality-select" class="glass-btn rounded-lg px-2 py-1 text-[11px] font-mono text-orange-200 bg-obs-900 outline-none cursor-pointer" title="Rendering Quality">
+        <option value="low">Quality: Low</option>
+        <option value="medium" selected>Quality: Medium</option>
+        <option value="high">Quality: High</option>
+      </select>
+      <button id="btn-toggle-panels" class="glass-btn active rounded-lg px-2.5 py-1 text-[11px] font-medium" title="Toggle Info Panels">Panels</button>
+      <button id="btn-open-context" class="glass-btn rounded-lg px-2.5 py-1 text-[11px] font-medium text-orange-200" title="Historical Context & Advisory">Context</button>
+      <button id="btn-fullscreen" class="glass-btn rounded-lg px-2 py-1 text-xs" title="Toggle Fullscreen">⛶</button>
+    </div>
+  </header>
+
+  <!-- Left Panel: Historical Information -->
+  <aside id="left-panel" class="side-panel fixed top-20 left-3 bottom-32 w-72 sm:w-80 max-w-[85vw] z-20 flex flex-col gap-3 overflow-y-auto pr-1">
+    <section class="glass-panel rounded-xl p-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-2.5">
+        <span class="text-[10px] font-mono uppercase tracking-widest text-orange-300">Historical Record</span>
+        <span id="hist-date" class="text-[11px] font-mono text-slate-300">August 6, 1945</span>
+      </div>
+      <h2 id="hist-event" class="text-base font-bold text-white mb-0.5">Atomic Bombing of Hiroshima</h2>
+      <p id="hist-city-sub" class="text-xs text-orange-200/90 mb-3">Hiroshima, Japan — Ota River Delta</p>
+
+      <div class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+        <div>
+          <h3 class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">Historical Context</h3>
+          <p id="hist-context"></p>
+        </div>
+        <div>
+          <h3 class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">Geographic Setting</h3>
+          <p id="hist-geography"></p>
+        </div>
+      </div>
+
+      <div class="mt-3 pt-2.5 border-t border-white/10 text-[11px] text-slate-400 leading-relaxed">
+        <strong class="text-orange-300/90">Reconstruction Note:</strong> Terrain, river channels, and urban density are procedurally reconstructed for educational context rather than exact street-level mapping.
+      </div>
+    </section>
+  </aside>
+
+  <!-- Right Panel: Physics & Live Telemetry -->
+  <aside id="right-panel" class="side-panel fixed top-20 right-3 bottom-32 w-72 sm:w-80 max-w-[85vw] z-20 flex flex-col gap-3 overflow-y-auto pl-1">
+    <!-- Physics Explanation -->
+    <section class="glass-panel rounded-xl p-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-2.5">
+        <span class="text-[10px] font-mono uppercase tracking-widest text-orange-300">Atmospheric Physics</span>
+        <span id="phase-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-500/20 text-orange-200 border border-orange-400/30">PHASE 1 / 7</span>
+      </div>
+      <h2 id="phase-title" class="text-sm font-bold text-white uppercase tracking-wide mb-2">Before Event</h2>
+      <p id="phase-desc" class="text-xs text-slate-300 leading-relaxed mb-3"></p>
+
+      <div class="bg-obs-900/75 border border-white/10 rounded-lg p-2.5 mb-2.5">
+        <div class="text-[10px] font-mono uppercase tracking-wider text-orange-300 mb-1">Simplified Physical Model</div>
+        <p id="phase-model" class="text-[11px] text-slate-300 leading-relaxed"></p>
+      </div>
+
+      <div class="text-[10px] text-slate-400 leading-relaxed">
+        <strong class="text-slate-300">Scientific Limitation:</strong> Visualized using real-time procedural shaders and particle advection—not a full Navier-Stokes CFD solver.
+      </div>
+    </section>
+
+    <!-- Live Simulation Telemetry -->
+    <section class="glass-panel rounded-xl p-3.5">
+      <div class="text-[10px] font-mono uppercase tracking-widest text-slate-400 mb-2">Simulation Telemetry</div>
+      <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
+        <div class="bg-obs-900/70 rounded-lg p-2 border border-white/5">
+          <div class="text-[9px] text-slate-400">TIMELINE</div>
+          <div id="tel-time" class="text-white mt-0.5">00.0s / 70.0s</div>
+        </div>
+        <div class="bg-obs-900/70 rounded-lg p-2 border border-white/5">
+          <div class="text-[9px] text-slate-400">PERFORMANCE</div>
+          <div id="tel-fps" class="text-emerald-400 mt-0.5">60 FPS</div>
+        </div>
+        <div class="bg-obs-900/70 rounded-lg p-2 border border-white/5">
+          <div class="text-[9px] text-slate-400">CAMERA MODE</div>
+          <div id="tel-camera" class="text-orange-200 mt-0.5 truncate">WIDE CITY</div>
+        </div>
+        <div class="bg-obs-900/70 rounded-lg p-2 border border-white/5">
+          <div class="text-[9px] text-slate-400">PARTICLES</div>
+          <div id="tel-particles" class="text-slate-200 mt-0.5">0</div>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Bottom Control Dock: Timeline, Playback & Camera Modes -->
+  <footer class="fixed bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+    <div class="glass-panel rounded-2xl px-4 py-3 w-full max-w-5xl pointer-events-auto flex flex-col gap-2.5">
+      <!-- Top Row: Phase Jump Pills & Timeline Scrubber -->
+      <div class="flex flex-col gap-1.5">
+        <div id="phase-pills" class="grid grid-cols-7 gap-1">
+          <!-- Populated by UIController -->
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="time-current" class="text-[11px] font-mono text-orange-300 w-10">00.0s</span>
+          <input id="timeline-slider" type="range" min="0" max="70" step="0.05" value="0" class="flex-1" aria-label="Simulation Timeline" />
+          <span class="text-[11px] font-mono text-slate-400 w-10 text-right">70.0s</span>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Playback, Speed, Camera Presets, Camera Speed -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+        <!-- Playback & Speed -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-play-pause" class="glass-btn active rounded-lg px-3 py-1.5 text-xs font-semibold min-w-[74px]">▶ Play</button>
+          <button id="btn-replay" class="glass-btn rounded-lg px-2.5 py-1.5 text-xs" title="Replay from Start">↺ Replay</button>
+          <button id="btn-reset" class="glass-btn rounded-lg px-2.5 py-1.5 text-xs" title="Reset to Before Event">Reset</button>
+
+          <div class="flex items-center gap-1 ml-1 bg-obs-900/70 p-0.5 rounded-lg border border-white/10">
+            <button data-speed="0.25" class="speed-btn glass-btn rounded-md px-1.5 py-1 text-[10px] font-mono">0.25x</button>
+            <button data-speed="0.5" class="speed-btn glass-btn rounded-md px-1.5 py-1 text-[10px] font-mono">0.5x</button>
+            <button data-speed="1" class="speed-btn glass-btn active rounded-md px-1.5 py-1 text-[10px] font-mono">1x</button>
+            <button data-speed="2" class="speed-btn glass-btn rounded-md px-1.5 py-1 text-[10px] font-mono">2x</button>
+          </div>
+        </div>
+
+        <!-- Camera Presets -->
+        <div class="flex flex-wrap items-center gap-1">
+          <button data-cam="WIDE_CITY" class="cam-btn glass-btn active rounded-lg px-2 py-1 text-[10px] font-medium">Wide City</button>
+          <button data-cam="DISTANT_OBS" class="cam-btn glass-btn rounded-lg px-2 py-1 text-[10px] font-medium">Distant Obs</button>
+          <button data-cam="SKY_VIEW" class="cam-btn glass-btn rounded-lg px-2 py-1 text-[10px] font-medium">Sky View</button>
+          <button data-cam="ENV_VIEW" class="cam-btn glass-btn rounded-lg px-2 py-1 text-[10px] font-medium">Environment</button>
+          <button data-cam="AFTERMATH" class="cam-btn glass-btn rounded-lg px-2 py-1 text-[10px] font-medium">Aftermath</button>
+        </div>
+
+        <!-- Camera Speed -->
+        <div class="hidden md:flex items-center gap-2">
+          <span class="text-[10px] font-mono text-slate-400">CAM SPD</span>
+          <input id="cam-speed-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" class="w-16" title="Camera Orbit & Transition Speed" />
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Main Three.js Application -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. HISTORICAL & EDUCATIONAL PHASE DATA
+    // =========================================================================
+    const CITY_DATA = {
+      hiroshima: {
+        name: 'Hiroshima',
+        event: 'Atomic Bombing of Hiroshima',
+        date: 'August 6, 1945 — 08:15 JST',
+        subtitle: 'Hiroshima, Japan — Ota River Delta',
+        context: 'On the morning of August 6, 1945, during the final stage of World War II, a nuclear weapon was detonated above central Hiroshima. The city was a major urban center built across the flat alluvial delta of the Ota River, with predominantly wooden residential and commercial structures.',
+        geography: 'Flat coastal delta divided by multiple branching channels of the Ota River, connected by numerous bridges (including the historically notable T-shaped bridge near the city center) and ringed by distant hills.'
+      },
+      nagasaki: {
+        name: 'Nagasaki',
+        event: 'Atomic Bombing of Nagasaki',
+        date: 'August 9, 1945 — 11:02 JST',
+        subtitle: 'Nagasaki, Japan — Urakami Valley',
+        context: 'Three days later, on August 9, 1945, a second nuclear detonation occurred above the Urakami district of Nagasaki. Steep surrounding mountains partially shielded outer sections of the city while channeling atmospheric blast effects along the narrow valley floor.',
+        geography: 'Deeply carved urban valley flanked by steep forested mountain ridges, with the Urakami River flowing southward into Nagasaki Harbor.'
+      }
+    };
+
+    const TIMELINE_PHASES = [
+      {
+        id: 1, key: 'BEFORE', short: '1. Before', title: 'Before Event', start: 0, end: 6,
+        desc: 'Calm late-summer morning across the city. Clear August sky, natural sunlight, and everyday urban geography before the event.',
+        model: 'Baseline atmospheric equilibrium: standard daytime Rayleigh sky scattering, calm surface winds, and undisturbed ambient illumination.'
+      },
+      {
+        id: 2, key: 'FLASH', short: '2. Flash', title: 'Initial Luminous Flash', start: 6, end: 11,
+        desc: 'An intense burst of visible and ultraviolet light illuminates the sky and terrain almost instantaneously. Camera exposure adapts smoothly without stroboscopic flickering.',
+        model: 'Radiative light pulse propagating at the speed of light (c), modeled via an expanding luminous sphere and smoothly eased ACES tone-mapping exposure adaptation.'
+      },
+      {
+        id: 3, key: 'THERMAL', short: '3. Thermal', title: 'Thermal Radiation', start: 11, end: 18,
+        desc: 'An expanding orange-white radiative dome and atmospheric heat shimmer bathe exposed surfaces in intense thermal energy prior to the arrival of the acoustic pressure wave.',
+        model: 'Radiative heat transfer following an inverse-square attenuation approximation (I ∝ 1/r²), visualized with a custom GLSL thermal dome and refractive heat-distortion shell.'
+      },
+      {
+        id: 4, key: 'SHOCKWAVE', short: '4. Shockwave', title: 'Shockwave Propagation', start: 18, end: 26,
+        desc: 'A hemispherical atmospheric pressure front expands rapidly outward from ground zero, kicking up dense surface dust, displacing debris, and visibly damaging urban structures.',
+        model: 'Simplified spherical pressure-front propagation and ground-reflected Mach-stem dust ring driving radial particle advection and progressive structural transitions.'
+      },
+      {
+        id: 5, key: 'FIREBALL', short: '5. Fireball', title: 'Fireball Development', start: 26, end: 36,
+        desc: 'Superheated air forms a turbulent, incandescent plasma fireball that glows white-hot at its core and yellow-orange along its churning outer surface as thermal buoyancy lifts it skyward.',
+        model: 'Procedural 3D FBM noise displacement with blackbody-inspired color gradients, dynamic point-light scattering, and rising fire/ember particle emissions.'
+      },
+      {
+        id: 6, key: 'MUSHROOM', short: '6. Cloud', title: 'Mushroom Cloud Formation', start: 36, end: 54,
+        desc: 'Intense thermal buoyancy pulls a dense central stem of smoke and debris upward, curling outward at altitude into a billowing toroidal mushroom cap with internal heat glow and condensation rings.',
+        model: 'Buoyancy-driven convection and toroidal vortex advection approximated via GPU-efficient multi-layered smoke, turbulence, and condensation particle systems.'
+      },
+      {
+        id: 7, key: 'AFTERMATH', short: '7. Aftermath', title: 'Atmospheric Aftermath', start: 54, end: 70,
+        desc: 'The upper smoke column disperses into high-altitude haze while surface dust settles over the quiet, damaged urban landscape under muted, solemn light.',
+        model: 'Atmospheric mixing, gravitational settling of heavier dust particles, elevated optical depth (exponential haze), and gradual thermal cooling.'
+      }
+    ];
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const smoothstep = (edge0, edge1, x) => {
+      const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const lerp = (a, b, t) => a + (b - a) * t;
+
+    // =========================================================================
+    // 2. HISTORICAL TIMELINE CLASS
+    // =========================================================================
+    class HistoricalTimeline {
+      constructor() {
+        this.duration = 70.0;
+        this.currentTime = 0.0;
+        this.isPlaying = false;
+        this.speed = 1.0;
+      }
+
+      update(dt) {
+        if (!this.isPlaying) return;
+        this.currentTime += dt * this.speed;
+        if (this.currentTime >= this.duration) {
+          this.currentTime = this.duration;
+          this.isPlaying = false;
+        }
+      }
+
+      setTime(t) {
+        this.currentTime = clamp(t, 0, this.duration);
+      }
+
+      play() {
+        if (this.currentTime >= this.duration - 0.05) this.currentTime = 0;
+        this.isPlaying = true;
+      }
+
+      pause() {
+        this.isPlaying = false;
+      }
+
+      togglePlay() {
+        if (this.isPlaying) this.pause();
+        else this.play();
+        return this.isPlaying;
+      }
+
+      replay() {
+        this.currentTime = 0;
+        this.isPlaying = true;
+      }
+
+      reset() {
+        this.currentTime = 0;
+        this.isPlaying = false;
+      }
+
+      setSpeed(s) {
+        this.speed = s;
+      }
+
+      getCurrentPhase() {
+        for (let i = TIMELINE_PHASES.length - 1; i >= 0; i--) {
+          if (this.currentTime >= TIMELINE_PHASES[i].start) {
+            return TIMELINE_PHASES[i];
+          }
+        }
+        return TIMELINE_PHASES[0];
+      }
+    }
+
+    // =========================================================================
+    // 3. HISTORICAL ENVIRONMENT CLASS (Hiroshima & Nagasaki 1945)
+    // =========================================================================
+    class HistoricalEnvironment {
+      constructor(scene) {
+        this.scene = scene;
+        this.currentCity = 'hiroshima';
+        this.envGroup = new THREE.Group();
+        this.scene.add(this.envGroup);
+
+        // Building instance state for progressive shockwave damage
+        this.buildingMesh = null;
+        this.roofMesh = null;
+        this.buildingsData = [];
+        this.lastDamageRadius = -1;
+        this.dummy = new THREE.Object3D();
+        this.tempColor = new THREE.Color();
+
+        this.createSkyAndLighting();
+        this.loadCity('hiroshima');
+      }
+
+      createSkyAndLighting() {
+        // Procedural Sky Dome Shader
+        this.skyUniforms = {
+          uTopColor: { value: new THREE.Color('#1d4ed8') },
+          uHorizonColor: { value: new THREE.Color('#93c5fd') },
+          uFlashIntensity: { value: 0.0 },
+          uWarmTint: { value: 0.0 },
+          uDarken: { value: 0.0 }
+        };
+
+        const skyGeo = new THREE.SphereGeometry(680, 32, 20);
+        const skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: this.skyUniforms,
+          vertexShader: `
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vWorldPos;
+            uniform vec3 uTopColor;
+            uniform vec3 uHorizonColor;
+            uniform float uFlashIntensity;
+            uniform float uWarmTint;
+            uniform float uDarken;
+
+            void main() {
+              float h = normalize(vWorldPos).y;
+              float grad = pow(max(h, 0.0), 0.55);
+              vec3 col = mix(uHorizonColor, uTopColor, grad);
+
+              // Warm atmospheric scattering during thermal/fireball phases
+              vec3 warmCol = mix(vec3(0.95, 0.45, 0.16), vec3(0.28, 0.12, 0.08), grad);
+              col = mix(col, warmCol, uWarmTint * 0.72);
+
+              // Darkening & solemn haze during mushroom cloud & aftermath
+              vec3 hazeCol = mix(vec3(0.22, 0.21, 0.23), vec3(0.08, 0.09, 0.13), grad);
+              col = mix(col, hazeCol, uDarken * 0.85);
+
+              // Smooth luminous flash brightening
+              col = mix(col, vec3(1.0, 0.98, 0.93), uFlashIntensity * 0.88);
+
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+        this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+        this.scene.add(this.skyDome);
+
+        // Lighting
+        this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.85);
+        this.scene.add(this.hemiLight);
+
+        this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.65);
+        this.sunLight.position.set(110, 145, 85);
+        this.scene.add(this.sunLight);
+
+        // Exponential Atmospheric Fog
+        this.scene.fog = new THREE.FogExp2(0x93c5fd, 0.0022);
+      }
+
+      disposeCurrentEnvironment() {
+        while (this.envGroup.children.length > 0) {
+          const child = this.envGroup.children[0];
+          this.envGroup.remove(child);
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) {
+            if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+            else child.material.dispose();
+          }
+        }
+        this.buildingMesh = null;
+        this.roofMesh = null;
+        this.buildingsData = [];
+        this.lastDamageRadius = -1;
+      }
+
+      loadCity(cityKey) {
+        this.currentCity = cityKey;
+        this.disposeCurrentEnvironment();
+
+        if (cityKey === 'hiroshima') {
+          this.buildHiroshima();
+        } else {
+          this.buildNagasaki();
+        }
+        this.updateUrbanDamage(0);
+      }
+
+      getTerrainHeight(x, z, city) {
+        const r = Math.hypot(x, z);
+        if (city === 'hiroshima') {
+          // Flat Ota River delta with distant hills beyond r > 125
+          if (r < 118) return 0;
+          const hillFactor = smoothstep(118, 220, r);
+          const ridge = Math.sin(x * 0.035) * Math.cos(z * 0.03) * 14 + Math.sin((x + z) * 0.02) * 10;
+          return Math.max(0, hillFactor * (28 + ridge));
+        } else {
+          // Nagasaki: Narrow Urakami Valley running North-South (along Z) flanked by steep mountains
+          const valleyWidth = 34 + Math.sin(z * 0.025) * 6;
+          const distFromValley = Math.max(0, Math.abs(x) - valleyWidth);
+          const harborCut = z > 75 ? smoothstep(75, 130, z) : 0; // Harbor bay to the south
+          const mountainHeight = Math.pow(distFromValley * 0.095, 1.38) * 14.0;
+          const northHills = z < -70 ? smoothstep(-70, -160, z) * 34 : 0;
+          const noise = Math.sin(x * 0.06) * Math.cos(z * 0.05) * 4.5 + Math.cos(x * 0.11 - z * 0.08) * 2.2;
+          let h = (mountainHeight + northHills + (distFromValley > 4 ? noise : 0)) * (1.0 - harborCut * 0.85);
+          return Math.max(0, h);
+        }
+      }
+
+      isWater(x, z, city) {
+        if (city === 'hiroshima') {
+          // Branching Ota River channels
+          const mainBranch = Math.abs(x - (Math.sin(z * 0.018) * 10 - 6)) < 6.5;
+          const westBranch = Math.abs(x - (-34 + z * 0.16)) < 4.5 && z > -80;
+          const eastBranch = Math.abs(x - (28 - z * 0.12)) < 4.2 && z > -70;
+          const southBay = z > 115;
+          return mainBranch || westBranch || eastBranch || southBay;
+        } else {
+          // Urakami River + Southern Harbor Bay
+          const river = Math.abs(x - Math.sin(z * 0.025) * 6) < 4.5 && z > -90;
+          const harbor = z > 82 && Math.abs(x) < 55;
+          return river || harbor;
+        }
+      }
+
+      buildTerrainMesh(city) {
+        const size = 440;
+        const segs = 110;
+        const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+        geo.rotateX(-Math.PI / 2);
+
+        const pos = geo.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const cUrban = new THREE.Color('#5a5850');
+        const cGrass = new THREE.Color('#3f5a38');
+        const cForest = new THREE.Color('#253b26');
+        const cWaterBed = new THREE.Color('#1e3a4c');
+        const tmp = new THREE.Color();
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          let y = this.getTerrainHeight(x, z, city);
+
+          if (this.isWater(x, z, city) && y < 1.5) {
+            y = -1.6;
+            tmp.copy(cWaterBed);
+          } else if (y > 8) {
+            tmp.lerpColors(cGrass, cForest, clamp((y - 8) / 28, 0, 1));
+          } else if (y > 1.2) {
+            tmp.lerpColors(cUrban, cGrass, clamp(y / 8, 0, 1));
+          } else {
+            tmp.copy(cUrban);
+          }
+
+          pos.setY(i, y);
+          colors[i * 3] = tmp.r;
+          colors[i * 3 + 1] = tmp.g;
+          colors[i * 3 + 2] = tmp.b;
+        }
+
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.92,
+          metalness: 0.04
+        });
+        const terrain = new THREE.Mesh(geo, mat);
+        this.envGroup.add(terrain);
+
+        // Water Surface Plane
+        const waterGeo = new THREE.PlaneGeometry(size, size);
+        waterGeo.rotateX(-Math.PI / 2);
+        const waterMat = new THREE.MeshStandardMaterial({
+          color: 0x1d4e68,
+          roughness: 0.28,
+          metalness: 0.35,
+          transparent: true,
+          opacity: 0.88
+        });
+        const water = new THREE.Mesh(waterGeo, waterMat);
+        water.position.y = -0.35;
+        this.envGroup.add(water);
+      }
+
+      buildHiroshima() {
+        this.buildTerrainMesh('hiroshima');
+
+        // Road grid & Bridges (including historically inspired T-shaped bridge)
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.9 });
+        const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.8 });
+
+        // T-Shaped Bridge near center
+        const tMain = new THREE.Mesh(new THREE.BoxGeometry(22, 0.55, 2.8), bridgeMat);
+        tMain.position.set(-6, 0.25, 0);
+        this.envGroup.add(tMain);
+        const tStem = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 14), bridgeMat);
+        tStem.position.set(-6, 0.25, 7);
+        this.envGroup.add(tStem);
+
+        // Additional River Bridges
+        [-40, 32, -70].forEach(zPos => {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(20, 0.5, 2.2), bridgeMat);
+          b.position.set(-6 + Math.sin(zPos * 0.018) * 10, 0.22, zPos);
+          this.envGroup.add(b);
+        });
+
+        // Main Avenues
+        [-45, 0, 45].forEach(offset => {
+          const r1 = new THREE.Mesh(new THREE.PlaneGeometry(180, 2.4), roadMat);
+          r1.rotation.x = -Math.PI / 2;
+          r1.position.set(0, 0.05, offset);
+          this.envGroup.add(r1);
+        });
+
+        this.populateBuildings('hiroshima', 1150);
+      }
+
+      buildNagasaki() {
+        this.buildTerrainMesh('nagasaki');
+
+        // Valley bridges across Urakami River
+        const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.82 });
+        [-45, -10, 25, 58].forEach(zPos => {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(14, 0.5, 2.2), bridgeMat);
+          b.position.set(Math.sin(zPos * 0.025) * 6, 0.25, zPos);
+          this.envGroup.add(b);
+        });
+
+        this.populateBuildings('nagasaki', 880);
+      }
+
+      populateBuildings(city, maxCount) {
+        const placements = [];
+        // Seeded-like deterministic spread for consistent historical look
+        let seed = city === 'hiroshima' ? 19450806 : 19450809;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          return seed / 4294967296;
+        };
+
+        let attempts = 0;
+        while (placements.length < maxCount && attempts < maxCount * 6) {
+          attempts++;
+          let x, z;
+          if (city === 'hiroshima') {
+            x = (rand() - 0.5) * 195;
+            z = (rand() - 0.5) * 185;
+            if (Math.hypot(x, z) > 105) continue;
+          } else {
+            x = (rand() - 0.5) * 76;
+            z = (rand() - 0.5) * 155;
+            if (z > 76) continue;
+          }
+
+          if (this.isWater(x, z, city)) continue;
+          const y = this.getTerrainHeight(x, z, city);
+          if (y > 4.2) continue;
+
+          const isIndustrial = rand() < 0.14;
+          const w = isIndustrial ? 3.2 + rand() * 3.8 : 1.6 + rand() * 1.8;
+          const d = isIndustrial ? 3.0 + rand() * 4.2 : 1.6 + rand() * 1.8;
+          const h = isIndustrial ? 2.6 + rand() * 3.4 : 1.2 + rand() * 1.6;
+          const rotY = (Math.floor(rand() * 4) * Math.PI) / 2 + (rand() - 0.5) * 0.12;
+
+          // Base colors: warm timber/plaster for residential, muted concrete/brick for industrial
+          const baseColor = isIndustrial
+            ? new THREE.Color().setHSL(0.08, 0.12, 0.42 + rand() * 0.12)
+            : new THREE.Color().setHSL(0.08 + rand() * 0.03, 0.24, 0.36 + rand() * 0.16);
+
+          const roofColor = isIndustrial
+            ? new THREE.Color('#475569')
+            : new THREE.Color().setHSL(0.6, 0.08, 0.22 + rand() * 0.08);
+
+          placements.push({
+            x, y, z, w, h, d, rotY,
+            dist: Math.hypot(x, z),
+            tiltDirX: (rand() - 0.5) * 0.65,
+            tiltDirZ: (rand() - 0.5) * 0.65,
+            baseColor,
+            roofColor
+          });
+        }
+
+        this.buildingsData = placements;
+        const count = placements.length;
+
+        const wallGeo = new THREE.BoxGeometry(1, 1, 1);
+        const wallMat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.05 });
+        this.buildingMesh = new THREE.InstancedMesh(wallGeo, wallMat, count);
+
+        // Pitched Japanese-style roof prism (4-sided cone)
+        const roofGeo = new THREE.ConeGeometry(0.76, 0.55, 4);
+        roofGeo.rotateY(Math.PI / 4);
+        const roofMat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.08 });
+        this.roofMesh = new THREE.InstancedMesh(roofGeo, roofMat, count);
+
+        this.envGroup.add(this.buildingMesh);
+        this.envGroup.add(this.roofMesh);
+      }
+
+      /**
+       * Deterministically updates urban building states as the shockwave front passes.
+       * Scrubbing backward restores intact buildings cleanly.
+       */
+      updateUrbanDamage(shockRadius) {
+        if (!this.buildingMesh || !this.roofMesh) return;
+        if (Math.abs(shockRadius - this.lastDamageRadius) < 0.35) return;
+        this.lastDamageRadius = shockRadius;
+
+        const scorchedColor = new THREE.Color('#231f1e');
+        const dummy = this.dummy;
+
+        for (let i = 0; i < this.buildingsData.length; i++) {
+          const b = this.buildingsData[i];
+          // Damage intensity falls off with distance from ground zero
+          const distAtten = 1.0 - smoothstep(18, 105, b.dist);
+          const wavePassed = smoothstep(b.dist - 6, b.dist + 8, shockRadius);
+          const dmg = wavePassed * distAtten;
+
+          const curH = b.h * (1.0 - dmg * 0.68);
+          dummy.position.set(b.x, b.y + curH * 0.5, b.z);
+          dummy.rotation.set(b.tiltDirX * dmg, b.rotY, b.tiltDirZ * dmg);
+          dummy.scale.set(b.w * (1.0 + dmg * 0.15), curH, b.d * (1.0 + dmg * 0.15));
+          dummy.updateMatrix();
+          this.buildingMesh.setMatrixAt(i, dummy.matrix);
+
+          this.tempColor.lerpColors(b.baseColor, scorchedColor, dmg * 0.85);
+          this.buildingMesh.setColorAt(i, this.tempColor);
+
+          // Roof sinks / collapses with damage
+          const roofScale = Math.max(0.01, 1.0 - dmg * 0.92);
+          dummy.position.set(b.x, b.y + curH + 0.25 * roofScale, b.z);
+          dummy.rotation.set(b.tiltDirX * dmg * 1.4, b.rotY, b.tiltDirZ * dmg * 1.4);
+          dummy.scale.set(b.w * roofScale, b.h * 0.5 * roofScale, b.d * roofScale);
+          dummy.updateMatrix();
+          this.roofMesh.setMatrixAt(i, dummy.matrix);
+
+          this.tempColor.lerpColors(b.roofColor, scorchedColor, dmg * 0.9);
+          this.roofMesh.setColorAt(i, this.tempColor);
+        }
+
+        this.buildingMesh.instanceMatrix.needsUpdate = true;
+        if (this.buildingMesh.instanceColor) this.buildingMesh.instanceColor.needsUpdate = true;
+        this.roofMesh.instanceMatrix.needsUpdate = true;
+        if (this.roofMesh.instanceColor) this.roofMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // =========================================================================
+    // 4. FIREBALL SYSTEM CLASS (3D FBM Plasma Shader + Fire & Ember Particles)
+    // =========================================================================
+    class FireballSystem {
+      constructor(scene) {
+        this.scene = scene;
+        this.group = new THREE.Group();
+        this.scene.add(this.group);
+
+        this.uniforms = {
+          uTime: { value: 0 },
+          uCoolFactor: { value: 0 },
+          uOpacity: { value: 0 }
+        };
+
+        // Turbulent Plasma Fireball Mesh
+        const geo = new THREE.IcosahedronGeometry(1.0, 5);
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: this.uniforms,
+          vertexShader: `
+            uniform float uTime;
+            varying vec3 vNormal;
+            varying vec3 vPos;
+            varying float vNoise;
+
+            float hash(vec3 p) {
+              p = fract(p * 0.3183099 + 0.1);
+              p *= 17.0;
+              return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+            }
+            float noise(vec3 x) {
+              vec3 i = floor(x);
+              vec3 f = fract(x);
+              f = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+                    mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+                mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                    mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+                f.z
+              );
+            }
+            float fbm(vec3 p) {
+              float v = 0.0;
+              float a = 0.5;
+              for (int i = 0; i < 4; i++) {
+                v += a * noise(p);
+                p = p * 2.05 + vec3(0.0, -uTime * 0.35, 0.0);
+                a *= 0.5;
+              }
+              return v;
+            }
+
+            void main() {
+              vNormal = normalize(normalMatrix * normal);
+              float n = fbm(position * 2.6 + vec3(0.0, -uTime * 0.7, 0.0));
+              vNoise = n;
+              vec3 displaced = position + normal * (n - 0.45) * 0.36;
+              vPos = displaced;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uCoolFactor;
+            uniform float uOpacity;
+            varying vec3 vNormal;
+            varying vec3 vPos;
+            varying float vNoise;
+
+            void main() {
+              float fresnel = 1.0 - max(dot(vNormal, vec3(0.0, 0.0, 1.0)), 0.0);
+              float heat = clamp(vNoise * 1.35 - uCoolFactor * 0.75, 0.0, 1.0);
+
+              vec3 darkCrust = vec3(0.18, 0.06, 0.04);
+              vec3 fieryOrange = vec3(0.98, 0.36, 0.05);
+              vec3 brightYellow = vec3(1.0, 0.78, 0.25);
+              vec3 whiteHot = vec3(1.0, 0.98, 0.9);
+
+              vec3 col = mix(darkCrust, fieryOrange, smoothstep(0.05, 0.4, heat));
+              col = mix(col, brightYellow, smoothstep(0.4, 0.72, heat));
+              col = mix(col, whiteHot, smoothstep(0.72, 0.95, heat));
+              col += vec3(1.0, 0.45, 0.1) * pow(fresnel, 2.0) * (1.0 - uCoolFactor * 0.7) * 0.6;
+
+              gl_FragColor = vec4(col * 1.45, uOpacity);
+            }
+          `
+        });
+        this.fireballMesh = new THREE.Mesh(geo, mat);
+        this.group.add(this.fireballMesh);
+
+        // Dynamic Fireball PointLight
+        this.light = new THREE.PointLight(0xffb266, 0, 320, 1.2);
+        this.group.add(this.light);
+
+        // Category 1 & 5: Fire & Glowing Ember Particles (pre-allocated)
+        this.maxParticles = 1800;
+        this.createFireEmberParticles();
+      }
+
+      createFireEmberParticles() {
+        const count = this.maxParticles;
+        const positions = new Float32Array(count * 3);
+        const seeds = new Float32Array(count * 4); // x: angle, y: radius, z: heightFactor, w: isEmber
+
+        for (let i = 0; i < count; i++) {
+          positions[i * 3] = 0;
+          positions[i * 3 + 1] = 0;
+          positions[i * 3 + 2] = 0;
+          seeds[i * 4] = Math.random() * Math.PI * 2;
+          seeds[i * 4 + 1] = 0.2 + Math.random() * 1.0;
+          seeds[i * 4 + 2] = Math.random();
+          seeds[i * 4 + 3] = Math.random() < 0.35 ? 1.0 : 0.0;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
+
+        this.particleUniforms = {
+          uTimeline: { value: 0 },
+          uCenterY: { value: 18 },
+          uRadius: { value: 10 },
+          uOpacity: { value: 0 },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        };
+
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: this.particleUniforms,
+          vertexShader: `
+            attribute vec4 aSeed;
+            uniform float uTimeline;
+            uniform float uCenterY;
+            uniform float uRadius;
+            uniform float uPixelRatio;
+            varying float vHeat;
+            varying float vIsEmber;
+
+            void main() {
+              vIsEmber = aSeed.w;
+              float age = fract(aSeed.z + uTimeline * (0.14 + aSeed.w * 0.12));
+              float ang = aSeed.x + uTimeline * (0.4 + aSeed.y * 0.5);
+              float rad = uRadius * aSeed.y * (0.7 + age * (0.8 + aSeed.w * 1.4));
+              float yOff = (age - 0.25) * uRadius * (1.8 + aSeed.w * 1.6);
+
+              vec3 pos = vec3(cos(ang) * rad, uCenterY + yOff, sin(ang) * rad);
+              vHeat = 1.0 - age;
+
+              vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+              float baseSize = aSeed.w > 0.5 ? 6.0 : 28.0;
+              gl_PointSize = baseSize * (0.6 + vHeat * 0.8) * uPixelRatio * (180.0 / max(-mvPos.z, 2.0));
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            uniform float uOpacity;
+            varying float vHeat;
+            varying float vIsEmber;
+
+            void main() {
+              float d = length(gl_PointCoord - vec2(0.5));
+              if (d > 0.5) discard;
+              float alpha = smoothstep(0.5, 0.05, d) * vHeat * uOpacity;
+              vec3 col = vIsEmber > 0.5
+                ? vec3(1.0, 0.72, 0.22)
+                : mix(vec3(0.95, 0.22, 0.03), vec3(1.0, 0.85, 0.4), vHeat);
+              gl_FragColor = vec4(col, alpha * (vIsEmber > 0.5 ? 0.95 : 0.42));
+            }
+          `
+        });
+
+        this.particles = new THREE.Points(geo, mat);
+        this.group.add(this.particles);
+      }
+
+      setQualityRatio(ratio) {
+        const count = Math.floor(this.maxParticles * ratio);
+        this.particles.geometry.setDrawRange(0, count);
+        return count;
+      }
+
+      update(t) {
+        // Active from Initial Flash (6s) through Mushroom Cloud cooling (52s)
+        const appear = smoothstep(6.0, 8.2, t);
+        const fadeOut = 1.0 - smoothstep(42.0, 54.0, t);
+        const opacity = appear * fadeOut;
+
+        this.fireballMesh.visible = opacity > 0.01;
+        this.particles.visible = opacity > 0.01;
+
+        if (opacity <= 0.01) {
+          this.light.intensity = 0;
+          return;
+        }
+
+        // Fireball grows rapidly then rises via thermal buoyancy
+        const growth = smoothstep(6.0, 32.0, t);
+        const radius = lerp(2.5, 19.5, growth);
+        const rise = smoothstep(18.0, 52.0, t);
+        const centerY = lerp(18.0, 74.0, rise);
+
+        this.fireballMesh.position.set(0, centerY, 0);
+        this.fireballMesh.scale.setScalar(radius);
+
+        this.uniforms.uTime.value = t;
+        this.uniforms.uCoolFactor.value = smoothstep(28.0, 50.0, t);
+        this.uniforms.uOpacity.value = opacity;
+
+        this.light.position.set(0, centerY, 0);
+        this.light.intensity = opacity * (4.5 - this.uniforms.uCoolFactor.value * 3.0);
+
+        this.particleUniforms.uTimeline.value = t;
+        this.particleUniforms.uCenterY.value = centerY;
+        this.particleUniforms.uRadius.value = radius * 0.95;
+        this.particleUniforms.uOpacity.value = opacity;
+      }
+    }
+
+    // =========================================================================
+    // 5. SHOCKWAVE SYSTEM CLASS (Pressure Front + Ground Dust & Debris Particles)
+    // =========================================================================
+    class ShockwaveSystem {
+      constructor(scene) {
+        this.scene = scene;
+        this.group = new THREE.Group();
+        this.scene.add(this.group);
+
+        // Hemispherical Atmospheric Pressure Front Shader
+        this.waveUniforms = { uOpacity: { value: 0 } };
+        const domeGeo = new THREE.SphereGeometry(1.0, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.52);
+        const domeMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          uniforms: this.waveUniforms,
+          vertexShader: `
+            varying vec3 vNormal;
+            varying vec3 vViewDir;
+            void main() {
+              vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+              vNormal = normalize(normalMatrix * normal);
+              vViewDir = normalize(-mvPos.xyz);
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            uniform float uOpacity;
+            varying vec3 vNormal;
+            varying vec3 vViewDir;
+            void main() {
+              float fresnel = pow(1.0 - abs(dot(vNormal, vViewDir)), 2.6);
+              vec3 col = mix(vec3(0.75, 0.85, 0.98), vec3(1.0, 0.92, 0.82), fresnel);
+              gl_FragColor = vec4(col, fresnel * uOpacity * 0.72);
+            }
+          `
+        });
+        this.pressureDome = new THREE.Mesh(domeGeo, domeMat);
+        this.group.add(this.pressureDome);
+
+        // Ground Mach-Stem Dust Ring
+        const ringGeo = new THREE.RingGeometry(0.86, 1.0, 64);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xd6cfc7,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        this.groundRing = new THREE.Mesh(ringGeo, ringMat);
+        this.groundRing.position.y = 0.6;
+        this.group.add(this.groundRing);
+
+        // Category 3 & 4: Ground Dust & Atmospheric Debris Particles
+        this.maxParticles = 3200;
+        this.createDustDebrisParticles();
+      }
+
+      createDustDebrisParticles() {
+        const count = this.maxParticles;
+        const positions = new Float32Array(count * 3);
+        const seeds = new Float32Array(count * 4); // x: angle, y: radialFactor, z: liftSpeed, w: isDebris
+
+        for (let i = 0; i < count; i++) {
+          seeds[i * 4] = Math.random() * Math.PI * 2;
+          seeds[i * 4 + 1] = 0.15 + Math.random() * 0.85;
+          seeds[i * 4 + 2] = 0.3 + Math.random() * 1.2;
+          seeds[i * 4 + 3] = Math.random() < 0.25 ? 1.0 : 0.0;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
+
+        this.dustUniforms = {
+          uShockRadius: { value: 0 },
+          uSettle: { value: 0 },
+          uOpacity: { value: 0 },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        };
+
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: this.dustUniforms,
+          vertexShader: `
+            attribute vec4 aSeed;
+            uniform float uShockRadius;
+            uniform float uSettle;
+            uniform float uPixelRatio;
+            varying float vIsDebris;
+            varying float vAlpha;
+
+            void main() {
+              vIsDebris = aSeed.w;
+              float r = uShockRadius * aSeed.y;
+              float ang = aSeed.x;
+              // Dust rises sharply as shockwave passes then settles in aftermath
+              float lift = (1.0 - uSettle * 0.72) * aSeed.z * (4.0 + aSeed.w * 12.0) * smoothstep(5.0, 45.0, r);
+              vec3 pos = vec3(cos(ang) * r, max(0.4, lift), sin(ang) * r);
+
+              vAlpha = (1.0 - uSettle * 0.45) * smoothstep(145.0, 20.0, r);
+
+              vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+              float sz = aSeed.w > 0.5 ? 7.0 : 38.0;
+              gl_PointSize = sz * uPixelRatio * (190.0 / max(-mvPos.z, 2.0));
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            uniform float uOpacity;
+            varying float vIsDebris;
+            varying float vAlpha;
+            void main() {
+              float d = length(gl_PointCoord - vec2(0.5));
+              if (d > 0.5) discard;
+              float soft = smoothstep(0.5, 0.08, d);
+              vec3 col = vIsDebris > 0.5 ? vec3(0.24, 0.21, 0.19) : vec3(0.52, 0.47, 0.42);
+              gl_FragColor = vec4(col, soft * vAlpha * uOpacity * (vIsDebris > 0.5 ? 0.85 : 0.34));
+            }
+          `
+        });
+
+        this.dustParticles = new THREE.Points(geo, mat);
+        this.group.add(this.dustParticles);
+      }
+
+      setQualityRatio(ratio) {
+        const count = Math.floor(this.maxParticles * ratio);
+        this.dustParticles.geometry.setDrawRange(0, count);
+        return count;
+      }
+
+      update(t) {
+        // Shockwave expands primarily from t=17.5s to t=30s
+        const active = smoothstep(17.5, 18.5, t);
+        const progress = clamp((t - 17.5) / 12.5, 0, 1);
+        const radius = progress * 145.0;
+
+        const waveFade = active * (1.0 - smoothstep(23.5, 31.0, t));
+        this.pressureDome.visible = waveFade > 0.01;
+        this.groundRing.visible = waveFade > 0.01;
+
+        if (waveFade > 0.01) {
+          this.pressureDome.scale.setScalar(Math.max(1, radius));
+          this.waveUniforms.uOpacity.value = waveFade;
+          this.groundRing.scale.setScalar(Math.max(1, radius));
+          this.groundRing.material.opacity = waveFade * 0.45;
+        }
+
+        const dustOpacity = active * (1.0 - smoothstep(66.0, 70.0, t) * 0.25);
+        this.dustParticles.visible = dustOpacity > 0.01;
+        this.dustUniforms.uShockRadius.value = radius;
+        this.dustUniforms.uSettle.value = smoothstep(38.0, 68.0, t);
+        this.dustUniforms.uOpacity.value = dustOpacity;
+
+        return radius;
+      }
+    }
+
+    // =========================================================================
+    // 6. SMOKE SIMULATION CLASS (Mushroom Stem, Toroidal Cap, Turbulence)
+    // =========================================================================
+    class SmokeSimulation {
+      constructor(scene) {
+        this.scene = scene;
+        this.group = new THREE.Group();
+        this.scene.add(this.group);
+
+        // Category 2 & 6: Multi-layered Smoke + Cloud Turbulence / Condensation Particles
+        this.maxParticles = 6500;
+        this.createMushroomCloudParticles();
+      }
+
+      createMushroomCloudParticles() {
+        const count = this.maxParticles;
+        const positions = new Float32Array(count * 3);
+        // aParam: x = role (0: stem, 1: toroidal cap, 2: condensation skirt/turbulence), y = angle, z = rand1, w = rand2
+        const params = new Float32Array(count * 4);
+
+        for (let i = 0; i < count; i++) {
+          const r = Math.random();
+          const role = r < 0.38 ? 0.0 : r < 0.86 ? 1.0 : 2.0;
+          params[i * 4] = role;
+          params[i * 4 + 1] = Math.random() * Math.PI * 2;
+          params[i * 4 + 2] = Math.random();
+          params[i * 4 + 3] = Math.random();
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('aParam', new THREE.BufferAttribute(params, 4));
+
+        this.uniforms = {
+          uTimeline: { value: 0 },
+          uGrowth: { value: 0 },
+          uDisperse: { value: 0 },
+          uInternalGlow: { value: 0 },
+          uOpacity: { value: 0 },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        };
+
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: this.uniforms,
+          vertexShader: `
+            attribute vec4 aParam;
+            uniform float uTimeline;
+            uniform float uGrowth;
+            uniform float uDisperse;
+            uniform float uPixelRatio;
+            varying float vRole;
+            varying float vHeightNorm;
+            varying float vGlowMask;
+            varying float vSeed;
+
+            void main() {
+              float role = aParam.x;
+              float theta = aParam.y;
+              float r1 = aParam.z;
+              float r2 = aParam.w;
+              vRole = role;
+              vSeed = r1;
+
+              // Wind drift at high altitude
+              float windX = uDisperse * 16.0;
+              float maxStemH = mix(22.0, 96.0, uGrowth);
+              vec3 pos = vec3(0.0);
+
+              if (role < 0.5) {
+                // Central Rising Stem Column with buoyancy & turbulent curl
+                float hNorm = r1;
+                float y = hNorm * maxStemH;
+                float stemRadius = mix(15.0, 7.5, smoothstep(0.0, 0.35, hNorm)) + r2 * 4.5 + uDisperse * 6.0;
+                float swirl = theta + uTimeline * 0.14 + hNorm * 3.0;
+                float turb = sin(uTimeline * 0.6 + r1 * 12.0) * 2.2;
+                pos = vec3(
+                  cos(swirl) * (stemRadius + turb) + windX * hNorm,
+                  y,
+                  sin(swirl) * (stemRadius + turb)
+                );
+                vHeightNorm = hNorm;
+                vGlowMask = smoothstep(0.3, 0.95, hNorm) * (1.0 - r2 * 0.5);
+              } else if (role < 1.5) {
+                // Expanding Toroidal Mushroom Cap with rolling vortex advection
+                float majorR = mix(8.0, 34.0, uGrowth) + uDisperse * 14.0;
+                float minorR = mix(5.0, 17.5, uGrowth) * (0.55 + r2 * 0.65);
+                // Toroidal poloidal angle rolls outward & downward over time
+                float phi = r1 * 6.28318 + uTimeline * 0.28;
+                float tubeR = majorR + cos(phi) * minorR;
+                float capY = maxStemH + sin(phi) * minorR * 0.78;
+                float curl = sin(theta * 5.0 + uTimeline * 0.4) * 2.4;
+
+                pos = vec3(
+                  cos(theta) * (tubeR + curl) + windX,
+                  max(12.0, capY),
+                  sin(theta) * (tubeR + curl)
+                );
+                vHeightNorm = 1.0;
+                // Underside of toroidal cap catches warm internal glow
+                vGlowMask = smoothstep(0.2, -0.8, sin(phi));
+              } else {
+                // Condensation Collar / Skirt Rings & Upper Cloud Turbulence
+                float ringLevel = r2 > 0.5 ? 0.68 : 0.48;
+                float y = maxStemH * ringLevel + (r1 - 0.5) * 4.0;
+                float ringR = mix(10.0, 26.0, uGrowth) * (0.85 + r1 * 0.35) + uDisperse * 10.0;
+                pos = vec3(
+                  cos(theta + uTimeline * 0.08) * ringR + windX * ringLevel,
+                  y,
+                  sin(theta + uTimeline * 0.08) * ringR
+                );
+                vHeightNorm = ringLevel;
+                vGlowMask = 0.15;
+              }
+
+              vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+              float baseSz = role > 1.5 ? 46.0 : (role > 0.5 ? 64.0 : 52.0);
+              gl_PointSize = baseSz * (0.65 + r2 * 0.7) * uPixelRatio * (210.0 / max(-mvPos.z, 3.0));
+              gl_PointSize = clamp(gl_PointSize, 4.0, 130.0);
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            uniform float uInternalGlow;
+            uniform float uOpacity;
+            uniform float uDisperse;
+            varying float vRole;
+            varying float vHeightNorm;
+            varying float vGlowMask;
+            varying float vSeed;
+
+            void main() {
+              float d = length(gl_PointCoord - vec2(0.5));
+              if (d > 0.5) discard;
+              float puff = pow(1.0 - d * 2.0, 1.65);
+
+              // Color transition from dark charcoal stem to sunlit grey/white cap & internal orange glow
+              vec3 darkSmoke = vec3(0.18, 0.17, 0.18);
+              vec3 lightSmoke = vec3(0.62, 0.59, 0.57);
+              vec3 condWhite = vec3(0.84, 0.85, 0.88);
+              vec3 innerFire = vec3(1.0, 0.48, 0.14);
+
+              vec3 col = vRole > 1.5
+                ? condWhite
+                : mix(darkSmoke, lightSmoke, smoothstep(0.15, 0.95, vHeightNorm) * (0.55 + vSeed * 0.45));
+
+              col = mix(col, innerFire, vGlowMask * uInternalGlow * 0.75);
+
+              float alphaScale = vRole > 1.5 ? 0.24 : 0.34;
+              float finalAlpha = puff * uOpacity * alphaScale * (1.0 - uDisperse * 0.38);
+              gl_FragColor = vec4(col, finalAlpha);
+            }
+          `
+        });
+
+        this.cloudPoints = new THREE.Points(geo, mat);
+        this.group.add(this.cloudPoints);
+      }
+
+      setQualityRatio(ratio) {
+        const count = Math.floor(this.maxParticles * ratio);
+        this.cloudPoints.geometry.setDrawRange(0, count);
+        return count;
+      }
+
+      update(t) {
+        const appear = smoothstep(26.0, 34.0, t);
+        this.cloudPoints.visible = appear > 0.01;
+        if (appear <= 0.01) return;
+
+        this.uniforms.uTimeline.value = t;
+        this.uniforms.uGrowth.value = smoothstep(26.0, 56.0, t);
+        this.uniforms.uDisperse.value = smoothstep(54.0, 70.0, t);
+        this.uniforms.uInternalGlow.value = smoothstep(28.0, 38.0, t) * (1.0 - smoothstep(46.0, 62.0, t));
+        this.uniforms.uOpacity.value = appear;
+      }
+    }
+
+    // =========================================================================
+    // 7. THERMAL EFFECT SYSTEM CLASS (Flash Sphere, Thermal Dome, Heat Distortion)
+    // =========================================================================
+    class ThermalEffectSystem {
+      constructor(scene) {
+        this.scene = scene;
+        this.group = new THREE.Group();
+        this.scene.add(this.group);
+
+        // Expanding Luminous Flash & Thermal Radiation Dome
+        this.domeUniforms = {
+          uTime: { value: 0 },
+          uOpacity: { value: 0 },
+          uColor: { value: new THREE.Color('#fff7ed') }
+        };
+        const geo = new THREE.SphereGeometry(1.0, 40, 28);
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: this.domeUniforms,
+          vertexShader: `
+            uniform float uTime;
+            varying vec3 vNormal;
+            varying vec3 vViewDir;
+            varying vec3 vPos;
+            void main() {
+              vPos = position;
+              // Subtle heat-wave shimmer distortion
+              vec3 p = position + normal * sin(position.y * 14.0 + uTime * 9.0) * 0.015;
+              vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+              vNormal = normalize(normalMatrix * normal);
+              vViewDir = normalize(-mvPos.xyz);
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            uniform float uOpacity;
+            uniform vec3 uColor;
+            uniform float uTime;
+            varying vec3 vNormal;
+            varying vec3 vViewDir;
+            varying vec3 vPos;
+            void main() {
+              float fresnel = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.8);
+              float shimmer = 0.85 + 0.15 * sin(vPos.y * 24.0 - uTime * 12.0);
+              gl_FragColor = vec4(uColor * shimmer, (0.28 + fresnel * 0.72) * uOpacity);
+            }
+          `
+        });
+
+        this.thermalDome = new THREE.Mesh(geo, mat);
+        this.thermalDome.position.set(0, 18, 0);
+        this.group.add(this.thermalDome);
+      }
+
+      update(t) {
+        // Phase 2: Initial Flash (6s - 11s) — smoothly eased, non-stroboscopic
+        const flashIn = smoothstep(6.0, 7.6, t);
+        const flashOut = 1.0 - smoothstep(8.4, 11.5, t);
+        const flashIntensity = flashIn * flashOut;
+
+        // Phase 3: Thermal Radiation Dome (10s - 20s)
+        const thermalIn = smoothstep(9.5, 12.0, t);
+        const thermalOut = 1.0 - smoothstep(16.5, 21.5, t);
+        const thermalIntensity = thermalIn * thermalOut;
+
+        const combined = Math.max(flashIntensity, thermalIntensity);
+        this.thermalDome.visible = combined > 0.01;
+
+        if (combined > 0.01) {
+          const radius = lerp(4.0, 95.0, smoothstep(6.0, 20.0, t));
+          this.thermalDome.scale.setScalar(radius);
+          this.domeUniforms.uTime.value = t;
+          this.domeUniforms.uOpacity.value = combined * 0.72;
+          this.domeUniforms.uColor.value.lerpColors(
+            new THREE.Color('#fffbeb'),
+            new THREE.Color('#fb923c'),
+            smoothstep(8.5, 13.5, t)
+          );
+        }
+
+        return { flashIntensity, thermalIntensity };
+      }
+    }
+
+    // =========================================================================
+    // 8. EXPLOSION VISUALIZER (Master Coordinator across 7 Phases)
+    // =========================================================================
+    class ExplosionVisualizer {
+      constructor(scene, renderer, environment) {
+        this.scene = scene;
+        this.renderer = renderer;
+        this.environment = environment;
+
+        this.fireball = new FireballSystem(scene);
+        this.shockwave = new ShockwaveSystem(scene);
+        this.smoke = new SmokeSimulation(scene);
+        this.thermal = new ThermalEffectSystem(scene);
+
+        this.activeParticleCount = 0;
+        this.baseFogColor = new THREE.Color('#93c5fd');
+        this.warmFogColor = new THREE.Color('#d97706');
+        this.aftermathFogColor = new THREE.Color('#322f32');
+      }
+
+      setQualityRatio(ratio) {
+        this.activeParticleCount =
+          this.fireball.setQualityRatio(ratio) +
+          this.shockwave.setQualityRatio(ratio) +
+          this.smoke.setQualityRatio(ratio);
+        return this.activeParticleCount;
+      }
+
+      update(t, bloomPass) {
+        const { flashIntensity, thermalIntensity } = this.thermal.update(t);
+        this.fireball.update(t);
+        const shockRadius = this.shockwave.update(t);
+        this.smoke.update(t);
+
+        // Update progressive urban structural transition
+        this.environment.updateUrbanDamage(shockRadius);
+
+        // Smooth non-stroboscopic dynamic exposure adaptation
+        const baseExposure = 1.05;
+        const aftermathDim = smoothstep(42.0, 62.0, t) * 0.22;
+        this.renderer.toneMappingExposure = baseExposure + flashIntensity * 1.15 - aftermathDim;
+
+        // Sky & Atmospheric Lighting transitions
+        const warmTint = Math.max(thermalIntensity, smoothstep(22.0, 32.0, t) * (1.0 - smoothstep(42.0, 56.0, t)));
+        const darken = smoothstep(34.0, 56.0, t);
+
+        this.environment.skyUniforms.uFlashIntensity.value = flashIntensity;
+        this.environment.skyUniforms.uWarmTint.value = warmTint;
+        this.environment.skyUniforms.uDarken.value = darken;
+
+        this.environment.sunLight.intensity = lerp(1.65, 0.55, darken) + flashIntensity * 2.2;
+        this.environment.hemiLight.intensity = lerp(0.85, 0.42, darken) + flashIntensity * 0.8;
+
+        // Atmospheric Haze / Fog transition
+        if (this.scene.fog) {
+          this.scene.fog.color.copy(this.baseFogColor);
+          this.scene.fog.color.lerp(this.warmFogColor, warmTint * 0.55);
+          this.scene.fog.color.lerp(this.aftermathFogColor, darken * 0.88);
+          this.scene.fog.density = lerp(0.0022, 0.0058, darken);
+        }
+
+        // Dynamic Bloom Strength
+        if (bloomPass) {
+          bloomPass.strength = 0.42 + flashIntensity * 0.65 + warmTint * 0.25;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. CAMERA CONTROLLER CLASS (OrbitControls + 5 Cinematic Presets)
+    // =========================================================================
+    class CameraController {
+      constructor(camera, domElement) {
+        this.camera = camera;
+        this.controls = new OrbitControls(camera, domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.maxPolarAngle = Math.PI * 0.485;
+        this.controls.minDistance = 20;
+        this.controls.maxDistance = 360;
+
+        this.speedMultiplier = 1.0;
+        this.currentMode = 'WIDE_CITY';
+
+        this.presets = {
+          WIDE_CITY: { label: 'WIDE CITY', pos: new THREE.Vector3(115, 62, 130), target: new THREE.Vector3(0, 12, 0) },
+          DISTANT_OBS: { label: 'DISTANT OBS', pos: new THREE.Vector3(175, 58, 195), target: new THREE.Vector3(0, 42, 0) },
+          SKY_VIEW: { label: 'SKY VIEW', pos: new THREE.Vector3(95, 28, 115), target: new THREE.Vector3(0, 74, 0) },
+          ENV_VIEW: { label: 'ENVIRONMENT', pos: new THREE.Vector3(48, 22, 62), target: new THREE.Vector3(0, 14, 0) },
+          AFTERMATH: { label: 'AFTERMATH', pos: new THREE.Vector3(-125, 44, 125), target: new THREE.Vector3(0, 18, 0) }
+        };
+
+        this.transition = {
+          active: false,
+          progress: 0,
+          duration: 1.4,
+          startPos: new THREE.Vector3(),
+          endPos: new THREE.Vector3(),
+          startTarget: new THREE.Vector3(),
+          endTarget: new THREE.Vector3()
+        };
+
+        this.applyPresetImmediate('WIDE_CITY');
+      }
+
+      applyPresetImmediate(modeKey) {
+        const p = this.presets[modeKey] || this.presets.WIDE_CITY;
+        this.currentMode = modeKey;
+        this.camera.position.copy(p.pos);
+        this.controls.target.copy(p.target);
+        this.controls.update();
+      }
+
+      setMode(modeKey) {
+        const p = this.presets[modeKey];
+        if (!p) return;
+        this.currentMode = modeKey;
+        this.transition.active = true;
+        this.transition.progress = 0;
+        this.transition.startPos.copy(this.camera.position);
+        this.transition.endPos.copy(p.pos);
+        this.transition.startTarget.copy(this.controls.target);
+        this.transition.endTarget.copy(p.target);
+      }
+
+      setSpeed(mult) {
+        this.speedMultiplier = mult;
+        this.controls.rotateSpeed = mult;
+        this.controls.zoomSpeed = mult;
+      }
+
+      update(dt) {
+        if (this.transition.active) {
+          this.transition.progress += (dt * this.speedMultiplier) / this.transition.duration;
+          const t = clamp(this.transition.progress, 0, 1);
+          const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+          this.camera.position.lerpVectors(this.transition.startPos, this.transition.endPos, ease);
+          this.controls.target.lerpVectors(this.transition.startTarget, this.transition.endTarget, ease);
+          if (t >= 1) this.transition.active = false;
+        }
+        this.controls.update();
+      }
+    }
+
+    // =========================================================================
+    // 10. PERFORMANCE MANAGER CLASS
+    // =========================================================================
+    class PerformanceManager {
+      constructor(renderer, visualizer, bloomPass) {
+        this.renderer = renderer;
+        this.visualizer = visualizer;
+        this.bloomPass = bloomPass;
+        this.quality = 'medium';
+        this.frames = 0;
+        this.lastTime = performance.now();
+        this.fps = 60;
+        this.applyQuality('medium');
+      }
+
+      applyQuality(level) {
+        this.quality = level;
+        const ratios = { low: 0.35, medium: 0.68, high: 1.0 };
+        const prCaps = { low: 1.0, medium: 1.5, high: 2.0 };
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, prCaps[level] || 1.5));
+        if (this.bloomPass) {
+          this.bloomPass.enabled = level !== 'low';
+        }
+        return this.visualizer.setQualityRatio(ratios[level] || 0.68);
+      }
+
+      update() {
+        this.frames++;
+        const now = performance.now();
+        if (now - this.lastTime >= 500) {
+          this.fps = Math.round((this.frames * 1000) / (now - this.lastTime));
+          this.frames = 0;
+          this.lastTime = now;
+          return true;
+        }
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // 11. UI CONTROLLER CLASS
+    // =========================================================================
+    class UIController {
+      constructor(environment, timeline, cameraController, performanceManager, visualizer) {
+        this.environment = environment;
+        this.timeline = timeline;
+        this.cameraController = cameraController;
+        this.performanceManager = performanceManager;
+        this.visualizer = visualizer;
+
+        this.lastPhaseId = -1;
+        this.panelsVisible = true;
+
+        this.buildPhasePills();
+        this.bindEvents();
+        this.updateCityInfo('hiroshima');
+        this.syncUI();
+      }
+
+      buildPhasePills() {
+        const container = document.getElementById('phase-pills');
+        TIMELINE_PHASES.forEach(p => {
+          const btn = document.createElement('button');
+          btn.dataset.phaseId = p.id;
+          btn.className = 'phase-pill glass-btn rounded-md px-1.5 py-1 text-[10px] font-mono text-slate-300 truncate';
+          btn.textContent = p.short;
+          btn.title = `${p.title} (${p.start}s–${p.end}s)`;
+          btn.addEventListener('click', () => {
+            this.timeline.setTime(p.start + 0.05);
+            this.syncUI();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      bindEvents() {
+        // Context Warning Modal
+        const modal = document.getElementById('context-modal');
+        document.getElementById('btn-enter-sim').addEventListener('click', () => {
+          modal.style.opacity = '0';
+          setTimeout(() => modal.classList.add('hidden'), 300);
+          this.timeline.play();
+          this.updatePlayButton();
+        });
+        document.getElementById('btn-open-context').addEventListener('click', () => {
+          this.timeline.pause();
+          this.updatePlayButton();
+          modal.classList.remove('hidden');
+          requestAnimationFrame(() => { modal.style.opacity = '1'; });
+        });
+
+        // City Switcher
+        document.querySelectorAll('.city-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const city = btn.dataset.city;
+            document.querySelectorAll('.city-btn').forEach(b => b.classList.toggle('active', b === btn));
+            this.environment.loadCity(city);
+            this.updateCityInfo(city);
+          });
+        });
+
+        // Quality Selector
+        document.getElementById('quality-select').addEventListener('change', (e) => {
+          const count = this.performanceManager.applyQuality(e.target.value);
+          document.getElementById('tel-particles').textContent = count.toLocaleString();
+        });
+
+        // Toggle Side Panels
+        const leftPanel = document.getElementById('left-panel');
+        const rightPanel = document.getElementById('right-panel');
+        const togglePanelsBtn = document.getElementById('btn-toggle-panels');
+        togglePanelsBtn.addEventListener('click', () => {
+          this.panelsVisible = !this.panelsVisible;
+          leftPanel.classList.toggle('hidden-left', !this.panelsVisible);
+          rightPanel.classList.toggle('hidden-right', !this.panelsVisible);
+          togglePanelsBtn.classList.toggle('active', this.panelsVisible);
+        });
+
+        // Fullscreen
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen?.().catch(() => {});
+          } else {
+            document.exitFullscreen?.().catch(() => {});
+          }
+        });
+
+        // Playback Controls
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
+          this.timeline.togglePlay();
+          this.updatePlayButton();
+        });
+        document.getElementById('btn-replay').addEventListener('click', () => {
+          this.timeline.replay();
+          this.updatePlayButton();
+        });
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          this.timeline.reset();
+          this.updatePlayButton();
+          this.syncUI();
+        });
+
+        // Speed Buttons
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', b === btn));
+            this.timeline.setSpeed(parseFloat(btn.dataset.speed));
+          });
+        });
+
+        // Timeline Scrubber
+        const slider = document.getElementById('timeline-slider');
+        slider.addEventListener('input', () => {
+          this.timeline.setTime(parseFloat(slider.value));
+          this.syncUI();
+        });
+
+        // Camera Presets
+        document.querySelectorAll('.cam-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b === btn));
+            const mode = btn.dataset.cam;
+            this.cameraController.setMode(mode);
+            document.getElementById('tel-camera').textContent = this.cameraController.presets[mode].label;
+          });
+        });
+
+        // Camera Speed Slider
+        document.getElementById('cam-speed-slider').addEventListener('input', (e) => {
+          this.cameraController.setSpeed(parseFloat(e.target.value));
+        });
+      }
+
+      updateCityInfo(cityKey) {
+        const d = CITY_DATA[cityKey];
+        document.getElementById('hist-date').textContent = d.date;
+        document.getElementById('hist-event').textContent = d.event;
+        document.getElementById('hist-city-sub').textContent = d.subtitle;
+        document.getElementById('hist-context').textContent = d.context;
+        document.getElementById('hist-geography').textContent = d.geography;
+      }
+
+      updatePlayButton() {
+        const btn = document.getElementById('btn-play-pause');
+        btn.textContent = this.timeline.isPlaying ? '⏸ Pause' : '▶ Play';
+        btn.classList.toggle('active', this.timeline.isPlaying);
+      }
+
+      syncUI() {
+        const t = this.timeline.currentTime;
+        const tStr = `${t.toFixed(1).padStart(4, '0')}s`;
+        document.getElementById('time-current').textContent = tStr;
+        document.getElementById('tel-time').textContent = `${tStr} / 70.0s`;
+        document.getElementById('timeline-slider').value = t.toFixed(2);
+        document.getElementById('tel-particles').textContent = this.visualizer.activeParticleCount.toLocaleString();
+
+        const phase = this.timeline.getCurrentPhase();
+        if (phase.id !== this.lastPhaseId) {
+          this.lastPhaseId = phase.id;
+          document.getElementById('phase-badge').textContent = `PHASE ${phase.id} / 7`;
+          document.getElementById('phase-title').textContent = phase.title;
+          document.getElementById('phase-desc').textContent = phase.desc;
+          document.getElementById('phase-model').textContent = phase.model;
+
+          document.querySelectorAll('.phase-pill').forEach(el => {
+            el.classList.toggle('active-phase', parseInt(el.dataset.phaseId, 10) === phase.id);
+          });
+        }
+      }
+
+      updateFPS(fps) {
+        const el = document.getElementById('tel-fps');
+        el.textContent = `${fps} FPS`;
+        el.className = fps >= 45 ? 'text-emerald-400 mt-0.5' : fps >= 25 ? 'text-amber-400 mt-0.5' : 'text-rose-400 mt-0.5';
+      }
+    }
+
+    // =========================================================================
+    // 12. APPLICATION BOOTSTRAP
+    // =========================================================================
+    async function initApp() {
+      const container = document.getElementById('canvas-container');
+      try {
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 1200);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        container.appendChild(renderer.domElement);
+
+        // Optional UnrealBloomPass with graceful fallback
+        let composer = null;
+        let bloomPass = null;
+        try {
+          const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }] = await Promise.all([
+            import('three/addons/postprocessing/EffectComposer.js'),
+            import('three/addons/postprocessing/RenderPass.js'),
+            import('three/addons/postprocessing/UnrealBloomPass.js')
+          ]);
+          composer = new EffectComposer(renderer);
+          composer.addPass(new RenderPass(scene, camera));
+          bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            0.45, 0.5, 0.55
+          );
+          composer.addPass(bloomPass);
+        } catch (err) {
+          console.warn('Post-processing unavailable; using standard WebGLRenderer:', err);
+        }
+
+        // Instantiate Core Modules
+        const environment = new HistoricalEnvironment(scene);
+        const timeline = new HistoricalTimeline();
+        const visualizer = new ExplosionVisualizer(scene, renderer, environment);
+        const cameraController = new CameraController(camera, renderer.domElement);
+        const performanceManager = new PerformanceManager(renderer, visualizer, bloomPass);
+        const uiController = new UIController(environment, timeline, cameraController, performanceManager, visualizer);
+
+        // Responsive Resize
+        window.addEventListener('resize', () => {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+          if (composer) composer.setSize(w, h);
+        });
+
+        // Main Real-Time Loop
+        const clock = new THREE.Clock();
+        let uiAccum = 0;
+
+        function animate() {
+          requestAnimationFrame(animate);
+          const dt = Math.min(clock.getDelta(), 0.1);
+
+          timeline.update(dt);
+          visualizer.update(timeline.currentTime, bloomPass);
+          cameraController.update(dt);
+
+          uiAccum += dt;
+          if (uiAccum >= 0.08) {
+            uiAccum = 0;
+            uiController.syncUI();
+            uiController.updatePlayButton();
+          }
+
+          if (performanceManager.update()) {
+            uiController.updateFPS(performanceManager.fps);
+          }
+
+          if (composer && bloomPass && bloomPass.enabled) {
+            composer.render();
+          } else {
+            renderer.render(scene, camera);
+          }
+        }
+
+        animate();
+      } catch (err) {
+        console.error('WebGL Initialization Error:', err);
+        document.getElementById('context-modal').classList.add('hidden');
+        document.getElementById('webgl-error').classList.remove('hidden');
+      }
+    }
+
+    window.addEventListener('load', initApp);
+  </script>
+<script src="autoplay.js" defer></script>
+</body>
+</html>
